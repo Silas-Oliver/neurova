@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 400" width="1200" height="400" role="img" aria-label="Neurova Reach — electrode contact measurement for surface EMG">
+  <!-- Banner for the README. Self-contained on purpose: GitHub renders this through an
+       image proxy, which blocks web fonts and scripts, so everything here is plain SVG
+       using font stacks that resolve on any machine. The background is dark and opaque
+       so the banner reads identically in GitHub's light and dark themes rather than
+       needing two files. -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#132420"/>
+      <stop offset="55%" stop-color="#0F1F1B"/>
+      <stop offset="100%" stop-color="#0B1714"/>
+    </linearGradient>
+    <linearGradient id="rule" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#8ED8B7" stop-opacity="0"/>
+      <stop offset="50%" stop-color="#8ED8B7" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#8ED8B7" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="30%" r="55%">
+      <stop offset="0%" stop-color="#8ED8B7" stop-opacity="0.13"/>
+      <stop offset="100%" stop-color="#8ED8B7" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <rect width="1200" height="400" fill="url(#bg)"/>
+  <rect width="1200" height="400" fill="url(#glow)"/>
+
+  <!-- A faint trace across the field: the shape of a contact reading settling. Decorative,
+       but it is the project's own subject rather than generic ornament. -->
+  <path d="M0 378 H190 L214 362 L238 384 L262 356 L286 378 H430 L452 344 L474 378 H650
+           L672 366 L694 378 H900 L924 352 L948 378 H1200"
+        fill="none" stroke="#8ED8B7" stroke-opacity="0.18" stroke-width="2"
+        stroke-linejoin="round" stroke-linecap="round"/>
+
+  <!-- The mark, drawn on the site's own 24-unit grid and scaled into place. -->
+  <g transform="translate(600,118) scale(5.2) translate(-12,-12)">
+    <circle cx="6" cy="12" r="3" fill="none" stroke="#8ED8B7" stroke-width="1.6"/>
+    <circle cx="18" cy="12" r="3" fill="none" stroke="#8ED8B7" stroke-width="1.6"/>
+    <path d="M9 12H15" stroke="#8ED8B7" stroke-width="1.6" stroke-linecap="round"/>
+  </g>
+
+  <text x="600" y="258" text-anchor="middle"
+        font-family="Helvetica Neue, Helvetica, Arial, sans-serif"
+        font-size="58" font-weight="600" letter-spacing="13" fill="#F4F6F4">NEUROVA REACH</text>
+
+  <rect x="470" y="286" width="260" height="1.5" fill="url(#rule)"/>
+
+  <text x="600" y="322" text-anchor="middle"
+        font-family="Helvetica Neue, Helvetica, Arial, sans-serif"
+        font-size="23" letter-spacing="1.5" fill="#93AEA5">Electrode contact measurement for surface EMG</text>
+</svg>

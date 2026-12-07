@@ -6,7 +6,23 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="color-scheme" content="light">
-<title>Neurova — Mobile</title>
+<title>Neurova Reach — A Glove That Tracks Nerve Recovery</title>
+<meta name="description" content="Neurova Reach is a compression glove that measures electrode contact and logs nerve recovery sessions over time. A student engineering project, built in the open.">
+<!-- Canonical points at the root, not at this file. desktop.html and mobile.html are
+     the same content at two addresses, which is duplicate content to a search engine,
+     and the ?v= cache-busting query multiplies each of them again. One canonical URL
+     collapses all of that onto the address people actually share. -->
+<link rel="canonical" href="https://neurovatech.me/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Neurova">
+<meta property="og:title" content="Neurova Reach — A Glove That Tracks Nerve Recovery">
+<meta property="og:description" content="A compression glove that measures electrode contact and logs nerve recovery sessions over time.">
+<meta property="og:url" content="https://neurovatech.me/">
+<meta property="og:image" content="https://neurovatech.me/icons/touch-512.png">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Neurova Reach — A Glove That Tracks Nerve Recovery">
+<meta name="twitter:description" content="A compression glove that measures electrode contact and logs nerve recovery sessions over time.">
+<meta name="twitter:image" content="https://neurovatech.me/icons/touch-512.png">
 <link rel="icon" type="image/png" sizes="96x96" href="/favicon-96x96.png">
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#f4f6f4">
@@ -38,7 +54,7 @@
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="shared.css?v=20261124-70">
+<link rel="stylesheet" href="shared.css?v=20261207-71">
 <script>
   // Hold the first paint until we know whether this visitor gets the site or the sign-in
   // page. Firebase reports auth state asynchronously, so without this the home page
@@ -757,7 +773,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js"></script>
-<script src="shared.js?v=20261124-70"></script>
+<script src="shared.js?v=20261207-71"></script>
 <script>
 // Keeps the phone dashboard's status tile in step with the header chip that shared.js
 // already maintains, rather than duplicating connection logic. The metric tiles read the

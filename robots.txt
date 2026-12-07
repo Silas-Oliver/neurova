@@ -1,0 +1,11 @@
+# Neurova — https://neurovatech.me/
+#
+# Everything is crawlable. The two layout files are deliberately absent from the
+# sitemap rather than blocked here: they carry a canonical tag pointing at the root,
+# and a blocked page cannot be read, so its canonical is never seen and the duplicate
+# is never resolved. Allow, then canonicalise.
+
+User-agent: *
+Allow: /
+
+Sitemap: https://neurovatech.me/sitemap.xml

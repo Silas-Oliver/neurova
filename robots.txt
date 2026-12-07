@@ -1,9 +1,9 @@
 # Neurova — https://neurovatech.me/
 #
-# Everything is crawlable. The two layout files are deliberately absent from the
-# sitemap rather than blocked here: they carry a canonical tag pointing at the root,
-# and a blocked page cannot be read, so its canonical is never seen and the duplicate
-# is never resolved. Allow, then canonicalise.
+# Everything is crawlable. desktop.html and mobile.html are deliberately not blocked
+# here: they are redirect stubs carrying a canonical tag and a noindex, and a blocked
+# page is never read, so neither signal would ever be seen and the duplicates would
+# never be resolved. Allow, then let the page say what it is.
 
 User-agent: *
 Allow: /

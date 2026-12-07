@@ -168,3 +168,53 @@ DEFS4 = ('<linearGradient id="vign" x1="0" y1="0" x2="0" y2="1">'
          '<stop offset="70%" stop-color="#0b1714" stop-opacity="0.55"/>'
          '<stop offset="100%" stop-color="#0b1714" stop-opacity="0.95"/></linearGradient>')
 write("hero-signal.svg", body, DEFS4)
+
+
+# ---------- Readout, reworked ----------
+# The first readout variant put a single frozen measurement in the card, which reads as
+# a live number that is not live. These keep the layout and replace the number with
+# things that are permanently true about the device.
+
+def lockup(wm_s=52, tag_s=19):
+    wm, ww = outline(SG, "NEUROVA REACH", wm_s, 0.03, 600)
+    tg, tw = outline(SAN, TAG, tag_s, 0.01)
+    return (mark(104, 150, 3.6, "#8ED8B7") + txt(wm, 150, 166, "#f4f6f4")
+            + txt(tg, 72, 232, "#93AEA5"))
+
+BASE = ('<rect width="1200" height="400" fill="#0f1f1b"/>'
+        + grid(1200, 400, "#8ED8B7", 0.04)
+        + trace(396, 34, "#5FBF8F", 0.16, 2))
+
+# A. the verdict scale: the vocabulary every contact test resolves into
+seg = ["#c24b3e", "#d98a3d", "#b9c6c0", "#3f8f5f", "#7FD3A0"]
+bar = "".join(
+    f'<rect x="{822 + i*58}" y="188" width="50" height="12" rx="6" fill="{c}" fill-opacity="0.85"/>'
+    for i, c in enumerate(seg))
+lab_a, _ = outline(MON, "CONTACT SCALE", 15, 0.16)
+lo, _    = outline(MON, "NONE", 14, 0.08)
+hi, hiw  = outline(MON, "EXCELLENT", 14, 0.08)
+write("hero-verdicts.svg", BASE + lockup()
+      + '<rect x="790" y="96" width="330" height="208" rx="14" fill="#16302a" stroke="#27403a"/>'
+      + txt(lab_a, 822, 140, "#7FA396") + bar
+      + txt(lo, 822, 232, "#93AEA5") + txt(hi, 1088 - hiw, 232, "#93AEA5"))
+
+# B. the three signals the glove carries
+rows = ["CONTACT", "SURFACE EMG", "FINGER FLEX"]
+body_b = ""
+for i, r in enumerate(rows):
+    y = 170 + i * 44
+    d, _ = outline(MON, r, 17, 0.06)
+    body_b += (f'<circle cx="830" cy="{y-6}" r="4.5" fill="#8ED8B7" fill-opacity="0.85"/>'
+               + txt(d, 850, y, "#dfeae5"))
+write("hero-signals.svg", BASE + lockup()
+      + '<rect x="790" y="96" width="330" height="208" rx="14" fill="#16302a" stroke="#27403a"/>'
+      + txt(outline(MON, "SIGNALS", 15, 0.16)[0], 822, 140, "#7FA396") + body_b)
+
+# C. no card at all, just the lockup given room
+wm_c, ww_c = outline(SG, "NEUROVA REACH", 58, 0.035, 600)
+tg_c, _    = outline(SAN, TAG, 21, 0.012)
+write("hero-lockup.svg", BASE
+      + mark(110, 162, 4.0, "#8ED8B7")
+      + txt(wm_c, 162, 182, "#f4f6f4")
+      + '<rect x="72" y="224" width="120" height="1.25" fill="#5FBF8F" fill-opacity="0.45"/>'
+      + txt(tg_c, 72, 268, "#93AEA5"))

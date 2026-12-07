@@ -1,14 +1,16 @@
 # SEO plan
 
-Four steps, in this order. Steps 1 and 2 decide whether there is anything to rank
-at all; steps 3 and 4 are wasted effort before them. Nothing here is started.
+Four steps, in this order. Steps 1 and 2 decided whether there was anything to rank
+at all; 3 and 4 would have been wasted effort before them.
 
-## The problem, measured
+**Steps 1, 2 and 3 are done.** Step 4 is the remaining work.
 
-| What a crawler gets at `https://neurovatech.me/` | Text |
-|---|---|
-| Without running JavaScript | **143 characters** — "Redirecting requires JavaScript" |
-| After running JavaScript | **297 characters** — the sign-in form |
+## The problem, as it was and as it is
+
+| What a crawler gets at `https://neurovatech.me/` | Before | After |
+|---|---|---|
+| Without running JavaScript | **143 characters** — "Redirecting requires JavaScript" | **8,927** |
+| After running JavaScript | **297 characters** — the sign-in form | **1,738** — the home page |
 
 `desktop.html` holds 9,165 characters of real content, but that is not the canonical
 URL and it is not what renders. Measuring that file instead of the root is what made
@@ -212,8 +214,30 @@ a real, uncrowded niche, and it is true.
 
 ---
 
-## Already done
+## Done
 
-Titles, meta descriptions, canonical tags, Open Graph and Twitter cards, `robots.txt`
-and `sitemap.xml` (commit `93dabec`). All of it correct and all of it inert until the
-root serves something.
+- Titles, meta descriptions, canonicals, Open Graph and Twitter cards, `robots.txt`,
+  `sitemap.xml` — `93dabec`
+- **Step 1** — one responsive page at the root; `desktop.html` and `mobile.html` kept as
+  `noindex` redirect stubs — `23c8de5`
+- **Step 2** — Home, Specs and Contact public; Test menu and Data still gated — `23c8de5`
+- **Step 3** — Search Console verified, sitemap submitted, URL Inspection confirmed the
+  rendered page is the home page rather than the sign-in form — `6869120`
+- Off-site: README, banner, repository homepage, description and topics
+
+## Deferred, deliberately
+
+**A `LICENSE` file.** Without one the repository is all-rights-reserved by default, which
+discourages the stars, forks and reuse that feed GitHub's own ranking — and the repository
+is now a front door in its own right. MIT is one file and the conventional choice. Left
+out for now; nothing depends on it.
+
+**A Search Console Domain property.** Considered and dropped. It would cover every
+subdomain and both protocols, but it verifies only by DNS TXT record, and the URL-prefix
+property already in place answers the question this work was asking. Not worth the
+registrar trip.
+
+**Bing Webmaster Tools.** Imports from Search Console in one step and feeds DuckDuckGo.
+
+**Project pages on Hackaday.io or Hackster.io.** Real backlinks from domains whose
+audience is exactly this project's.

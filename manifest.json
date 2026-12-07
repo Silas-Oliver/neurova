@@ -2,7 +2,7 @@
   "name": "Neurova Reach",
   "short_name": "Neurova",
   "description": "A compression glove that tracks nerve recovery in your hand.",
-  "start_url": "/mobile.html",
+  "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "any",

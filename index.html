@@ -2,7 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="color-scheme" content="light">
 <title>Neurova Reach — A Glove That Tracks Nerve Recovery</title>
 <meta name="description" content="Neurova Reach is a compression glove that measures electrode contact and logs nerve recovery sessions over time. A student engineering project, built in the open.">
 <!-- Canonical points at the root, not at this file. desktop.html and mobile.html are
@@ -49,79 +52,802 @@
     });
   }
 </script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="shared.css?v=20261207-74">
 <script>
-(function(){
-  var SITE_VERSION = '20261207-73';
-  try{
-    // An explicit ?view= in the address overrides, and replaces, whatever was stored.
-    // Without this the stored preference is a one-way door: it is written only by the
-    // two footer links, it is consulted before any device detection, so a stale 'mobile'
-    // outranks a desktop monitor for ever -- and the link that would undo it lives in a
-    // footer that the sign-in screen hides. Anyone who ended up on the wrong layout and
-    // was not signed in had no way back at all. ?view=desktop is that way back.
-    var forced = null;
+  // Hold the first paint until we know whether this visitor gets the site or the sign-in
+  // page. Firebase reports auth state asynchronously, so without this the home page
+  // renders and is then replaced a moment later — visible as a flash.
+  //
+  // Set on <html> because <body> does not exist yet, and via script rather than markup so
+  // the page is never left hidden for someone with JavaScript disabled. The timeout is a
+  // floor under it: if the Firebase SDK fails to load or never answers, the site still
+  // appears rather than staying blank.
+  document.documentElement.classList.add('auth-pending');
+  setTimeout(function(){
+    // The floor used to simply unhide whatever page was active, which handed the whole
+    // site to anyone whose Firebase load failed -- and to anyone who could arrange for
+    // it to fail. It still refuses to leave the page blank, but it now surfaces the
+    // account page rather than the site, so a broken sign-in degrades to "you cannot
+    // sign in" instead of "you are in".
     try{
-      var m = /[?&]view=(desktop|mobile)\b/.exec(window.location.search);
-      if(m) forced = m[1];
+      if(!(window.Neurova && window.Neurova.authSettled)){
+        if(window.Neurova && window.Neurova.goToPage) window.Neurova.goToPage('account');
+        else if(location.hash !== '#account') location.hash = '#account';
+      }
     }catch(e){}
-    if(forced){
-      try{ localStorage.setItem('neurovaSiteVersion', forced); }catch(e){}
+    document.documentElement.classList.remove('auth-pending');
+  }, 2500);
+</script>
+<noscript>
+  <!-- Without scripting there is no Firebase, so there is no sign-in and nothing to
+       check against -- every page would simply be readable. The markup is hidden and
+       replaced with an explanation, which is also honest: none of the app works
+       without JavaScript anyway. -->
+  <style>
+    .site-header, main.wrap, .ios-tabbar, footer{display:none !important;}
+    .noscript-note{
+      max-width:460px; margin:18vh auto; padding:0 24px;
+      font-family:'IBM Plex Sans', system-ui, sans-serif; color:#1c2b27; line-height:1.6;
     }
+    .noscript-note h1{font-family:'Space Grotesk', sans-serif; font-size:22px; margin:0 0 12px;}
+    .noscript-note p{color:#5c6d68; font-size:15px; margin:0 0 12px;}
+    .noscript-note a{color:#2f6e63;}
+  </style>
+  <div class="noscript-note">
+    <h1>JavaScript is required</h1>
+    <p>Neurova signs you in, talks to the glove and draws your results entirely in the
+       browser, so none of it runs without JavaScript. Enable it for this site and
+       reload.</p>
+    <p>The <a href="privacy.html">Privacy Policy</a> and
+       <a href="terms.html">Terms of Service</a> are plain pages and read fine without it.</p>
+  </div>
+</noscript>
+</head>
+<body class="app">
 
-    var remembered = forced || localStorage.getItem('neurovaSiteVersion');
-    var target;
-    if(remembered === 'desktop' || remembered === 'mobile'){
-      target = remembered + '.html';
-    } else {
-      // Tablets get the desktop layout. The old test matched iPad at any size, so an
-      // iPad in landscape loaded the phone layout across 1024px: cards, metric tabs and
-      // the chart strung edge to edge. Capping that column only traded stretched for
-      // squished -- a phone layout is the wrong layout for a tablet either way, and the
-      // desktop one has no horizontal overflow at 768 or 1024.
-      //
-      // iPad is gone from the list and the width test drops to 700px, which is below an
-      // iPad in portrait (768) and above any phone. Android is gone too: Android phones
-      // send "Mobi" and are still caught, while Android tablets do not and now get the
-      // desktop layout like every other tablet. iPadOS 13+ reports itself as Macintosh
-      // anyway, so for those the width test was always the one doing the work.
-      var looksMobile = window.matchMedia('(max-width: 700px)').matches
-        || /Mobi|iPhone|iPod/i.test(navigator.userAgent);
-      target = looksMobile ? 'mobile.html' : 'desktop.html';
-    }
-    // Bumping ?v= on a release changes the URL, which is the only thing that reliably
-    // busts a cached HTML page -- the asset version inside it can only bust the CSS and
-    // JS it links to, never the page holding those links.
-    //
-    // The hash has to be carried across by hand. It is not part of what gets replaced
-    // here, so without this line every deep link into the site -- neurovatech.me/#contact
-    // in an email, #data in a message, the links out of privacy.html -- silently landed
-    // on the home page, because the redirect dropped the one part of the URL saying
-    // where to go.
-    // Deferred to DOMContentLoaded rather than fired here in the head. Running it
-    // inline aborts the document the moment the parser reaches this script, which
-    // means anything reading this page for metadata -- an icon, a manifest, a title --
-    // is reading a document that navigates away underneath it. The delay is a single
-    // tick and nobody sees it.
-    var go = function(){
-      location.replace(target + '?v=' + SITE_VERSION + (window.location.hash || ''));
-    };
-    if(document.readyState === 'loading'){
-      document.addEventListener('DOMContentLoaded', go);
-    } else { go(); }
-  } catch(e){
-    location.replace('desktop.html?v=' + SITE_VERSION + (window.location.hash || ''));
+<div class="site-header">
+  <div class="topbar">
+    <div class="brand" style="cursor:pointer;" data-nav="home">
+      <svg class="brand-mark" viewBox="0 0 24 24" fill="none">
+        <circle cx="6" cy="12" r="3" stroke="#2f6e63" stroke-width="1.6"/>
+        <circle cx="18" cy="12" r="3" stroke="#2f6e63" stroke-width="1.6"/>
+        <path d="M9 12H15" stroke="#2f6e63" stroke-width="1.6"/>
+      </svg>
+      Neurova
+    </div>
+    <div class="topnav">
+      <a href="#home" data-nav="home">Home</a>
+      <a href="#test-menu" data-nav="test-menu">Test menu</a>
+      <a href="#data" data-nav="data">Data</a>
+      <a href="#specs" data-nav="specs">Specs / About</a>
+      <a href="#contact" data-nav="contact">Contact</a>
+      <a href="#account" data-nav="account">Account</a>
+    </div>
+    <div class="topbar-right">
+      <div class="status-chip">
+        <span class="status-dot" id="topStatusDot"></span>
+        <span id="topStatusText">No device connected</span>
+      </div>
+      <button class="hamburger" id="hamburgerBtn" aria-label="Open menu" aria-expanded="false" aria-controls="mobileNavPanel">
+        <span></span><span></span><span></span>
+      </button>
+    </div>
+  </div>
+  <div class="mobile-nav-panel" id="mobileNavPanel">
+    <nav>
+      <a href="#home" data-nav="home">Home</a>
+      <a href="#test-menu" data-nav="test-menu">Test menu</a>
+      <a href="#data" data-nav="data">Data</a>
+      <a href="#specs" data-nav="specs">Specs / About</a>
+      <a href="#contact" data-nav="contact">Contact</a>
+      <a href="#account" data-nav="account">Account</a>
+    </nav>
+  </div>
+</div>
+
+<main class="wrap">
+
+<div class="page page-active" data-page="home" id="page-home">
+  <section class="ios-dash">
+    <div class="product-lockup">
+      <span class="lockup-company">NEUROVA</span>
+      <h1 class="dash-title"><span class="product-name">Reach</span></h1>
+      <span class="lockup-descriptor">Nerve recovery glove</span>
+    </div>
+
+    <a class="dash-status" href="#test-menu" data-nav="test-menu">
+      <div class="dash-status-row">
+        <span class="dash-dot" id="dashDot"></span>
+        <span class="dash-status-text" id="dashStatusText">No device connected</span>
+      </div>
+      <div class="dash-status-sub" id="dashStatusSub">Tap to connect and run a test</div>
+    </a>
+
+    <div class="dash-metrics">
+      <div class="dash-metric">
+        <span class="dash-metric-label">Baseline</span>
+        <b id="dashBaseline">—</b>
+      </div>
+      <div class="dash-metric">
+        <span class="dash-metric-label">Last contact</span>
+        <b id="dashContact">—</b>
+      </div>
+    </div>
+
+    <div class="dash-grid">
+      <a class="dash-tile" href="#test-menu" data-nav="test-menu">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h5l2-5 2 10 2-5h5"/></svg>
+        <b>Contact check</b>
+        <span>Verify the electrodes</span>
+      </a>
+      <a class="dash-tile" href="#test-menu" data-nav="test-menu">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>
+        <b>Calibrate</b>
+        <span>Set your baseline</span>
+      </a>
+      <a class="dash-tile" href="#data" data-nav="data">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V11"/><path d="M10 19V5"/><path d="M16 19v-6"/></svg>
+        <b>Sessions</b>
+        <span>Your history</span>
+      </a>
+      <a class="dash-tile" href="#specs" data-nav="specs">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5"/><circle cx="12" cy="7.8" r="0.9" fill="currentColor" stroke="none"/></svg>
+        <b>About</b>
+        <span>How it works</span>
+      </a>
+    </div>
+  </section>
+
+  <!-- 1. HEADING -->
+  <section class="ec-intro">
+    <h1><span class="ec-h-line">Recovery Is Invisible.</span><span class="muted-line">Reach Makes It Visible.</span></h1>
+  </section>
+
+  <!-- 2. HERO PANEL -->
+  <section class="ec-hero" id="heroScope">
+    <svg class="ec-hero-trace" viewBox="0 0 1200 420" preserveAspectRatio="none" aria-hidden="true">
+      <polyline fill="none" stroke="currentColor" stroke-width="2" points="0,260 90,260 110,170 128,350 148,260 300,260 318,140 338,370 356,260 520,260 540,205 558,320 576,260 760,260 780,100 800,390 820,260 1000,260 1020,190 1038,340 1056,260 1200,260"/>
+    </svg>
+    <div class="ec-hero-body">
+      <span class="ec-hero-brand">Neurova <b>Reach</b></span>
+      <p class="ec-hero-lead">A compression glove that tracks nerve recovery in your hand.</p>
+      <p class="ec-hero-note">It calibrates to <em>your</em> body first, then logs every session over time.</p>
+      <button class="btn btn-pill" id="heroConnectBtn">Connect your glove <span class="btn-arrow">&rarr;</span></button>
+    </div>
+    <div class="ec-hero-card">
+      <div class="ec-hero-card-label" id="scopeValueLabel">Contact impedance</div>
+      <div class="ec-hero-card-read">
+        <span id="scopeValueNum">—</span><small id="scopeValueUnit"></small>
+      </div>
+      <div class="ec-hero-card-meta">
+        <span class="status-dot js-panel-dot"></span>
+        <span class="js-panel-status">Not connected</span>
+      </div>
+    </div>
+  </section>
+
+
+  <!-- 3. FEATURES -->
+  <section class="ec-sec">
+    <div class="ec-head ec-head-right">
+      <span class="pill">Features</span>
+      <h2>Three Signals,<br><span class="muted-line">One Recovery Picture</span></h2>
+    </div>
+    <div class="ec-feature-grid">
+      <div class="ec-card ec-card-light">
+        <h3>AC Contact Check</h3>
+        <p>Reads dry electrodes where DC cannot.</p>
+        <div class="ec-stat">500<span>Hz</span></div>
+      </div>
+      <div class="ec-card ec-card-trace">
+        <svg viewBox="0 0 320 200" preserveAspectRatio="none" aria-hidden="true">
+          <polyline fill="none" stroke="currentColor" stroke-width="2" points="0,130 40,130 54,70 68,186 82,130 150,130 164,52 178,196 192,130 260,130 274,86 288,172 302,130 320,130"/>
+        </svg>
+        <span class="pill pill-sm pill-on-dark">EMG</span>
+        <h3>Muscle Activation</h3>
+      </div>
+      <div class="ec-card ec-card-dark">
+        <h3>Repeatability</h3>
+        <p>Tracks your progress, not your fit.</p>
+        <div class="ec-stat">1<span>%</span></div>
+        <svg class="ec-bars" viewBox="0 0 180 60" aria-hidden="true">
+          <rect x="0" y="16" width="26" height="44" rx="4"/><rect x="38" y="8" width="26" height="52" rx="4"/>
+          <rect x="76" y="14" width="26" height="46" rx="4"/><rect x="114" y="4" width="26" height="56" rx="4"/>
+          <rect x="152" y="12" width="26" height="48" rx="4"/>
+        </svg>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. SERVICES -->
+  <section class="ec-sec ec-split">
+    <div class="ec-split-left">
+      <span class="pill">Tests</span>
+      <h2>What The Glove<br><span class="muted-line">Actually Measures</span></h2>
+      <a class="btn btn-pill" href="#test-menu" data-nav="test-menu">Open the test menu <span class="btn-arrow">&rarr;</span></a>
+    </div>
+    <div class="ec-list">
+      <a class="ec-row" href="#test-menu" data-nav="test-menu"><b>Contact check</b><span>Verifies electrode-to-skin contact before anything else.</span><i>&rarr;</i></a>
+      <a class="ec-row" href="#test-menu" data-nav="test-menu"><b>Calibration</b><span>Captures your own best-contact baseline.</span><i>&rarr;</i></a>
+      <a class="ec-row" href="#test-menu" data-nav="test-menu"><b>EMG</b><span>Reads the muscle firing as it works.</span><i>&rarr;</i></a>
+      <a class="ec-row" href="#test-menu" data-nav="test-menu"><b>Flex</b><span>Bend angle across the finger, live.</span><i>&rarr;</i></a>
+      <a class="ec-row" href="#data" data-nav="data"><b>Sessions</b><span>Every run logged and plotted over time.</span><i>&rarr;</i></a>
+    </div>
+  </section>
+
+  <!-- 5. SHOWCASE -->
+  <section class="ec-show" id="ecShow" role="button" tabindex="0">
+    <span class="pill pill-on-dark" id="ecShowPill">Contact</span>
+    <div class="ec-show-body" id="ecShowBody">
+      <h2 id="ecShowTitle">Every Test Starts<br>With Contact Quality</h2>
+      <p id="ecShowSub">Loose contact and a stalled nerve look identical. One of them is fixable in seconds.</p>
+    </div>
+    <div class="ec-show-dots" id="ecShowDots"></div>
+  </section>
+
+  <!-- 6. WHY -->
+  <section class="ec-sec">
+    <div class="ec-head ec-head-center">
+      <span class="pill">Why</span>
+      <h2>Measured, Not Guessed</h2>
+    </div>
+    <div class="ec-why">
+      <div class="ec-card ec-card-light"><h3>Dry electrodes</h3><p>No gel, no single-use pads.</p></div>
+      <div class="ec-card ec-card-mid"><div class="ec-stat">103<span>kΩ</span></div><p>Typical dry contact, measured.</p></div>
+      <div class="ec-card ec-card-light"><h3>Personal baseline</h3><p>Judged against you, not a fixed number.</p></div>
+      <div class="ec-card ec-card-light"><h3>Runs in the browser</h3><p>No install, nothing leaves the tab.</p></div>
+      <div class="ec-card ec-card-light"><h3>Session history</h3><p>Trend over weeks, not one reading.</p></div>
+    </div>
+  </section>
+
+  <!-- 7. HOW IT WORKS -->
+  <section class="ec-sec">
+    <div class="ec-head ec-head-center">
+      <span class="pill">How it works</span>
+      <h2>Four Steps,<br><span class="muted-line">Start To Reading</span></h2>
+    </div>
+    <div class="ec-steps">
+      <div class="ec-step"><div class="ec-step-art"><svg viewBox="0 0 120 90" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><g transform="translate(11 -5) scale(4.1)" stroke-width="0.59"><path d="M8 13v-7.5a1.5 1.5 0 0 1 3 0v6.5"/><path d="M11 5.5v-2a1.5 1.5 0 1 1 3 0v8.5"/><path d="M14 5.5a1.5 1.5 0 0 1 3 0v6.5"/><path d="M17 7.5a1.5 1.5 0 0 1 3 0v8.5a6 6 0 0 1-6 6h-2a6 6 0 0 1-5.01-2.7c-.062-.095-.13-.195-.196-.3c-.312-.479-1.407-2.388-3.286-5.728a1.5 1.5 0 0 1 .536-2.022a1.867 1.867 0 0 1 2.28 .28l1.47 1.47"/></g></svg></div><b>01 — Put it on</b><span>Electrodes seated, glove pulled over.</span></div>
+      <div class="ec-step"><div class="ec-step-art"><svg viewBox="0 0 120 90" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M24 68a36 36 0 1 1 72 0"/><path d="M60 68 82 42"/><circle cx="60" cy="68" r="4" fill="currentColor" stroke="none"/><path d="M24 68h10M86 68h10M60 28v-8"/></svg></div><b>02 — Calibrate</b><span>Capture your own contact baseline.</span></div>
+      <div class="ec-step"><div class="ec-step-art"><svg viewBox="0 0 120 90" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 50h18l8-26 10 44 9-30 8 16h43"/></svg></div><b>03 — Run a test</b><span>Contact, EMG or flex, live in the browser.</span></div>
+      <div class="ec-step"><div class="ec-step-art"><svg viewBox="0 0 120 90" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M16 72V22M16 72h92"/><path d="M30 60l20-12 18 8 24-26"/><circle cx="30" cy="60" r="3.6" fill="currentColor" stroke="none"/><circle cx="50" cy="48" r="3.6" fill="currentColor" stroke="none"/><circle cx="68" cy="56" r="3.6" fill="currentColor" stroke="none"/><circle cx="92" cy="30" r="3.6" fill="currentColor" stroke="none"/></svg></div><b>04 — Track it</b><span>Every session logged against the last.</span></div>
+    </div>
+  </section>
+
+  <!-- 8. FAQ -->
+  <section class="ec-sec">
+    <div class="ec-head ec-head-center">
+      <span class="pill">FAQ</span>
+      <h2>Before You Start</h2>
+    </div>
+    <div class="ec-faq">
+      <details><summary>Why does contact have to be checked first?</summary><p>Every other reading rides on it. Loose contact produces the same result as no recovery.</p></details>
+      <details><summary>Why dry electrodes instead of gel?</summary><p>Gel works better but is single-use. A glove you wear daily cannot depend on it.</p></details>
+      <details><summary>Which devices can connect to the glove?</summary><p>Chrome or Edge on a computer. Phones can view your data, history and account; the live hardware connection runs from a computer.</p></details>
+      <details><summary>Where does my data go?</summary><p>To your account, or nowhere at all if you are not signed in.</p></details>
+    </div>
+  </section>
+
+  <!-- 9. CTA + FOOTER -->
+  <section class="ec-cta">
+    <h2>Ready To See<br>What It Reads?</h2>
+    <a class="btn btn-pill" href="#test-menu" data-nav="test-menu">Open the test menu <span class="btn-arrow">&rarr;</span></a>
+    <span class="ec-ghost">NEUROVA</span>
+  </section>
+
+</div><!-- /page-home -->
+
+<div class="page" data-page="test-menu" id="page-test-menu">
+
+  <!-- PANEL -->
+  <section id="panel" class="panel-section">
+    <div class="wrap">
+      <div class="ec-intro">
+        <h1>Your Hand Recovers.<br><span class="muted-line">The Glove Proves It.</span></h1>
+        <p class="ec-intro-lead">Everything here reads live off the hand you're wearing it on.</p>
+      </div>
+
+      <!-- Filled by renderGuestUpsells() when, and only when, the visitor is a guest.
+           Empty for everyone else, including signed-out visitors, who cannot reach
+           this page at all. -->
+      <div data-upsell="Tests you run will save, but only into this browser — they can't follow you to a phone or a second computer."
+           data-upsell-out="Nothing you run here will be saved. Sign in first if you want to keep the result."></div>
+
+      <div class="mobile-hardware-explainer">
+        <h3>This part needs a laptop</h3>
+        <p>Live connection to the glove uses a browser feature (Web Serial) that only exists in Chrome or Edge on a desktop or laptop — no phone browser supports it, including Safari and Chrome on iPhone and Android. That's a browser limitation, not something this site can work around with layout or design changes.</p>
+        <p>Everything else here works fine on your phone: Home, Data, Specs, and your Account all just aren't wired to live hardware. When you're ready to actually run a calibration or contact test, open this same site in Chrome or Edge on a computer with your glove plugged in.</p>
+      </div>
+
+      <div class="live-hardware-block">
+      <div id="unsupportedNotice" class="unsupported" style="display:none;">
+        This browser doesn't support Web Serial. Open this page in Chrome or Edge on desktop to connect your glove directly.
+      </div>
+
+      <div class="panel-shell">
+        <div class="panel-bar">
+          <span class="label" id="panelStateLabel">STATE: HOME</span>
+          <div style="display:flex; gap:10px; align-items:center;">
+            <span class="status-chip">
+              <span class="status-dot js-panel-dot"></span>
+              <span class="js-panel-status">Not connected</span>
+            </span>
+            <button class="btn btn-ghost" id="panelConnectBtn" style="padding:8px 14px; font-size:13px;">Connect</button>
+          </div>
+        </div>
+
+        <div class="panel-body">
+
+          <!-- HOME -->
+          <div class="screen active" data-screen="HOME">
+            <h3 class="screen-title">Ready</h3>
+            <p class="screen-sub">Connect your glove, then open the menu to run a calibration or a contact test.</p>
+            <div class="screen-actions">
+              <button class="btn btn-primary" id="enterMenuBtn" disabled>Open menu</button>
+            </div>
+          </div>
+
+          <!-- MENU -->
+          <div class="screen" data-screen="MENU">
+            <h3 class="screen-title">Menu</h3>
+            <p class="screen-sub">Choose what to run. Esc returns here from either screen.</p>
+            <div class="menu-options">
+              <button class="menu-option" id="goCalibrateBtn">
+                <span class="menu-step">STEP 1</span>
+                <h3>Calibrate</h3>
+                <p>Place the electrodes at your best contact, then capture your personal baseline.</p>
+              </button>
+              <button class="menu-option" id="goTestBtn" disabled>
+                <span class="menu-step">STEP 2</span>
+                <h3>Contact test</h3>
+                <p id="testOptionHint">Run a calibration first to unlock this.</p>
+              </button>
+              <button class="menu-option is-planned" id="goReactionBtn" disabled>
+                <span class="menu-step">NOT BUILT YET</span>
+                <h3>Reaction-time test</h3>
+                <p id="reactionOptionHint">Run a calibration first to unlock this.</p>
+              </button>
+              <button class="menu-option is-planned" id="goBaselineBtn" disabled>
+                <span class="menu-step">NOT BUILT YET</span>
+                <h3>Baseline recording</h3>
+                <p id="baselineOptionHint">Run a calibration first to unlock this.</p>
+              </button>
+            </div>
+            <button class="menu-option menu-option-aside" id="goFlexBtn">
+              <span class="menu-step">BENCH TOOL</span>
+              <h3>Flex sensor</h3>
+              <p>Calibrate the finger's range and watch the bend angle live.</p>
+            </button>
+            <button class="menu-option menu-option-aside" id="goEmgDebugBtn">
+              <h3>EMG live view</h3>
+              <p>Bench tool &mdash; live plot of the EMG sensor. Not part of the test flow.</p>
+            </button>
+            <div class="screen-actions">
+              <button class="btn btn-ghost" id="menuBackBtn">Back</button>
+            </div>
+          </div>
+
+          <!-- CALIBRATE -->
+          <div class="screen" data-screen="CALIBRATE">
+            <h3 class="screen-title">Calibrate</h3>
+            <p class="screen-sub">Place the electrode using your best, firmest contact, then run the calibration. This captures <em>your</em> personal baseline — skin conductivity varies from person to person, so the contact test judges you against your own skin, not a fixed number.</p>
+            <div class="placement-steps">
+              <div><b>01</b> Clean the skin — wipe away oil or sweat</div>
+              <div><b>02</b> Place along the muscle, not a tendon or bone</div>
+              <div><b>03</b> Press firm and even — snug, not too tight</div>
+              <div><b>04</b> Hold still and keep this contact</div>
+            </div>
+            <div class="meter-row">
+              <div class="meter-panel">
+                <div class="result-icon" id="calibIcon">—</div>
+                <div class="meter-ring" id="calibRing">
+                  <svg viewBox="0 0 120 120">
+                    <circle cx="60" cy="60" r="52" class="ring-track"/>
+                    <circle cx="60" cy="60" r="52" class="ring-progress" id="calibRingProgress"/>
+                  </svg>
+                  <div class="meter-ring-label">
+                    <div class="meter-value mono" id="calibLiveValue">—</div>
+                  </div>
+                </div>
+                <div class="meter-unit mono">Ω baseline</div>
+              </div>
+              <div class="meter-side">
+                <div class="verdict-label">STATUS</div>
+                <div class="verdict-text" id="calibStatusText" style="--accent: var(--muted);">Idle</div>
+                <div class="summary-text" id="calibSummaryText">Run calibration to capture a baseline.</div>
+                <details class="raw-log">
+                  <summary>Raw glove log</summary>
+                  <div class="mini-feed mono" id="calibLog"></div>
+                </details>
+              </div>
+            </div>
+            <div class="screen-actions">
+              <button class="btn btn-primary" id="runCalibrateBtn">Run calibration</button>
+              <button class="btn btn-ghost" id="calibBackBtn">Back</button>
+            </div>
+            <div id="calibAuthNote"></div>
+          </div>
+
+          <!-- CONTACT_TEST -->
+          <div class="screen" data-screen="CONTACT_TEST">
+            <h3 class="screen-title">Contact test</h3>
+            <p class="screen-sub">Place the electrodes, then run the test to get a verdict on this placement.</p>
+            <div class="meter-row">
+              <div class="meter-panel">
+                <div class="result-icon" id="testIcon">—</div>
+                <div class="quality-meter">
+                  <div class="quality-track">
+                    <div class="quality-seg" data-level="NO_CONTACT"></div>
+                    <div class="quality-seg" data-level="POOR"></div>
+                    <div class="quality-seg" data-level="MARGINAL"></div>
+                    <div class="quality-seg" data-level="GOOD"></div>
+                    <div class="quality-seg" data-level="EXCELLENT"></div>
+                  </div>
+                  <div class="quality-labels">
+                    <span>None</span><span>Poor</span><span>Marginal</span><span>Good</span><span>Excellent</span>
+                  </div>
+                </div>
+              </div>
+              <div class="meter-side">
+                <div class="verdict-label">VERDICT</div>
+                <div class="verdict-text" id="verdictText" style="--accent: var(--muted);">Idle</div>
+                <div class="summary-text" id="summaryText">Run the test to sample this placement.</div>
+                <div class="stat-pills" id="statPills"></div>
+                <details class="raw-log">
+                  <summary>Raw glove log</summary>
+                  <div class="mini-feed mono" id="testLog"></div>
+                </details>
+              </div>
+            </div>
+            <div class="screen-actions">
+              <button class="btn btn-primary" id="runTestBtn">Run test</button>
+              <button class="btn btn-ghost" id="testBackBtn">Back</button>
+            </div>
+          </div>
+
+          <!-- REACTION_TIME (placeholder) -->
+          <div class="screen" data-screen="REACTION_TIME">
+            <h3 class="screen-title">Reaction-time test</h3>
+            <p class="screen-sub">Not built yet. This will run a countdown, then a randomly-timed go cue, and measure two things: how long from the cue until the muscle signal fires, and how long from that signal until the finger actually moves — averaged over several trials.</p>
+            <div class="placement-steps">
+              <div><b>01</b> Countdown, then a random 1–4 second wait</div>
+              <div><b>02</b> Go cue appears</div>
+              <div><b>03</b> Move your finger as soon as you see it</div>
+              <div><b>04</b> Repeat for 15–20 trials, then average</div>
+            </div>
+            <div class="screen-actions">
+              <button class="btn btn-ghost" id="reactionBackBtn">Back</button>
+            </div>
+          </div>
+
+          <!-- EMG_DEBUG (dev tool — not a roadmap test, no verdict or logging) -->
+          <div class="screen" data-screen="EMG_DEBUG">
+            <h3 class="screen-title">EMG live view (dev)</h3>
+            <p class="screen-sub">Stay relaxed for a 10-second baseline capture first, then the plot switches to a fixed scale and watches for the moment the signal starts climbing sharply — the onset of a movement, not how high it gets. Faint line is raw; bright line is smoothed; dashed line is your baseline. The smoothed line turns green for as long as the glove judges you to be contracting. Bench tool only — nothing here is logged or scored.</p>
+            <div class="scope emg-scope">
+              <div class="scope-head">
+                <span class="scope-label">EMG LIVE</span>
+                <span class="scope-label" id="emgPhaseLabel">BENCH TOOL</span>
+              </div>
+              <canvas id="emgCanvas" width="600" height="150"></canvas>
+              <div class="scope-foot">
+                <div class="scope-stat">STATE<b id="emgMovementText">Resting</b></div>
+                <div class="scope-stat">RAW<b id="emgLiveValue">&mdash;</b></div>
+                <div class="scope-stat">BASELINE<b id="emgBaselineStat">&mdash;</b></div>
+                <div class="scope-stat">ONSET ABOVE<b id="emgThresholdStat">&mdash;</b></div>
+              </div>
+              <p class="scope-caption mono" id="emgStatusText">Stay relaxed, then capture a baseline to start.</p>
+            </div>
+            <div class="screen-actions">
+              <button class="btn btn-primary" id="emgStreamToggleBtn">Capture baseline (10s)</button>
+              <button class="btn btn-ghost" id="emgDebugBackBtn">Back</button>
+            </div>
+          </div>
+
+
+          <div class="screen" data-screen="FLEX">
+            <h3 class="screen-title">Flex sensor</h3>
+            <p class="screen-sub">The strip's resistance changes as the joint bends, but the raw number depends entirely on how it is sitting on the finger that day — so it means nothing until it is calibrated against your own range. Capture your hand open, then your hand closed, and everything after is reported as a percentage of that range. 0% is flat, 100% is fully closed.</p>
+            <div class="scope emg-scope">
+              <div class="scope-head">
+                <span class="scope-label">FLEX LIVE</span>
+                <span class="scope-label" id="flexPhaseLabel">UNCALIBRATED</span>
+              </div>
+              <canvas id="flexCanvas" width="600" height="150"></canvas>
+              <div class="scope-foot">
+                <div class="scope-stat">BEND<b id="flexPercentStat">&mdash;</b></div>
+                <div class="scope-stat">RAW<b id="flexRawStat">&mdash;</b></div>
+                <div class="scope-stat">FLAT<b id="flexFlatStat">&mdash;</b></div>
+                <div class="scope-stat">CLOSED<b id="flexBentStat">&mdash;</b></div>
+              </div>
+              <p class="scope-caption mono" id="flexStatusText">Calibrate the two ends of your range to begin.</p>
+            </div>
+            <div class="screen-actions">
+              <button class="btn btn-primary" id="flexCalFlatBtn">Capture hand open</button>
+              <button class="btn btn-primary" id="flexCalBentBtn">Capture hand closed</button>
+              <button class="btn btn-ghost" id="flexStreamToggleBtn">Start live view</button>
+              <button class="btn btn-ghost" id="flexBackBtn">Back</button>
+            </div>
+          </div>
+
+          <!-- BASELINE_RECORDING (placeholder) -->
+          <div class="screen" data-screen="BASELINE_RECORDING">
+            <h3 class="screen-title">Baseline recording</h3>
+            <p class="screen-sub">Not built yet. Once contact is confirmed good, this will capture a short reference recording of the tracked channel's signal — the baseline every later session gets compared against to see whether things are trending toward recovery.</p>
+            <div class="screen-actions">
+              <button class="btn btn-ghost" id="baselineBackBtn">Back</button>
+            </div>
+          </div>
+
+        </div>
+      </div>
+      <p style="color:var(--muted); font-size:12px; margin-top:14px;">
+        Keyboard shortcuts work the same as the sketch while this panel is focused: <span class="mono">Esc</span> to go back, <span class="mono">Space</span> to run.
+        Baud rate is set to 9600 below the panel — change it to match your sketch if needed.
+      </p>
+      <div style="margin-top:8px; display:flex; align-items:center; gap:10px;">
+        <label for="baudSelect" style="font-size:12px; color:var(--muted);">Baud rate</label>
+        <select id="baudSelect" class="mono" style="font-size:12px; padding:4px 8px; border-radius:4px; border:1px solid var(--line-strong); background:var(--panel);">
+          <option value="9600" selected>9600</option>
+          <option value="19200">19200</option>
+          <option value="38400">38400</option>
+          <option value="57600">57600</option>
+          <option value="115200">115200</option>
+        </select>
+      </div>
+      </div><!-- /live-hardware-block -->
+    </div>
+  </section>
+
+</div><!-- /page-test-menu -->
+
+<div class="page" data-page="data" id="page-data">
+  <section>
+    <div class="wrap" style="padding-top:56px; padding-bottom:56px;">
+      <div class="section-head">
+        <h2>Recovery data</h2>
+        <p>Every calibration and contact test you run while signed in is saved to your account with the date and the circuit it was measured through. This is that history.</p>
+      </div>
+      <div id="dataAuthBanner"></div>
+      <div class="data-toolbar" id="dataMetricTabs"></div>
+      <div class="data-chart-wrap">
+        <div class="chart-head">
+          <span class="chart-source mono" id="dataSourceLabel">sample data</span>
+          <button class="btn btn-ghost btn-small" id="refreshDataBtn">Refresh</button>
+        </div>
+        <p class="chart-blurb" id="dataMetricBlurb"></p>
+        <div class="chart-scroll" id="chartScroll">
+          <svg id="dataChartSvg"></svg>
+        </div>
+        <p class="chart-empty" id="dataEmpty" hidden>No sessions of this kind yet — run one from the Test menu and it will appear here.</p>
+      </div>
+      <p style="color:var(--muted); font-size:12px; margin-top:14px;">Session log</p>
+      <div class="mini-feed mono" id="dataLog" style="max-height:160px;"></div>
+    </div>
+  </section>
+</div><!-- /page-data -->
+
+<div class="page" data-page="specs" id="page-specs">
+  <section>
+    <div class="wrap" style="padding-top:56px; padding-bottom:56px;">
+      <div class="section-head">
+        <h2>Specs / About</h2>
+        <p>A wearable peripheral nerve recovery tracking glove. Electrode contact is measured on every session, calibrated per person, and tracked over time.</p>
+      </div>
+
+      <div data-upsell-soft data-upsell="Nothing on this page needs an account — but keeping a baseline across devices does."></div>
+
+      <div class="specs">
+        <div style="background:var(--panel); padding:22px;">
+          <h3 style="margin-top:0;">EMG sensing</h3>
+          <p style="color:var(--muted); font-size:14px;">Single channel, 3 contacts total — 2 active electrodes plus 1 reference — read through a MyoWare-style EMG sensor.</p>
+        </div>
+        <div style="background:var(--panel); padding:22px;">
+          <h3 style="margin-top:0;">Flex sensor</h3>
+          <p style="color:var(--muted); font-size:14px;">Mounted on the index finger, spanning the DIP joint (the last knuckle nearest the fingernail) — the joint most directly affected by nerve signal to that finger.</p>
+        </div>
+        <div style="background:var(--panel); padding:22px;">
+          <h3 style="margin-top:0;">Form factor</h3>
+          <p style="color:var(--muted); font-size:14px;">Fingerless compression glove, forearm to knuckles, with a thumb opening. Compression is firm-but-not-tight — just enough to keep electrodes flush against skin without restricting blood flow.</p>
+        </div>
+        <div style="background:var(--panel); padding:22px;">
+          <h3 style="margin-top:0;">Calibration method</h3>
+          <p style="color:var(--muted); font-size:14px;">Baseline is captured on-skin, per person, at the best and firmest electrode placement — not one fixed threshold for everyone, since skin conductivity varies a lot from person to person.</p>
+        </div>
+        <div style="background:var(--panel); padding:22px;">
+          <h3 style="margin-top:0;">Verdict scale</h3>
+          <p style="color:var(--muted); font-size:14px;">Every contact reading resolves to one of five plain verdicts — None, Poor, Marginal, Good, Excellent — judged against your own calibrated baseline, averaged over repeated samples.</p>
+        </div>
+        <div style="background:var(--panel); padding:22px;">
+          <h3 style="margin-top:0;">Interface</h3>
+          <p style="color:var(--muted); font-size:14px;">Connects over Web Serial directly from the browser tab — no app install. Runs in Chrome or Edge on a computer. Default baud rate 9600, adjustable in the test menu.</p>
+        </div>
+      </div>
+
+      <div class="section-head" style="margin-top:44px;">
+        <h2>Current status</h2>
+        <p>What's actually working right now, versus what's still ahead.</p>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:10px; max-width:520px;">
+        <div style="display:flex; align-items:center; gap:12px;"><span class="status-chip-sm st-live">Live</span><span>Electrode contact check</span></div>
+        <div style="display:flex; align-items:center; gap:12px;"><span class="status-chip-sm st-live">Live</span><span>Calibration</span></div>
+        <div style="display:flex; align-items:center; gap:12px;"><span class="status-chip-sm st-next">Next</span><span>Reaction-time test</span></div>
+        <div style="display:flex; align-items:center; gap:12px;"><span class="status-chip-sm st-next">Next</span><span>Baseline recording</span></div>
+        <div style="display:flex; align-items:center; gap:12px;"><span class="status-chip-sm st-live">Live</span><span>Session logging</span></div>
+        <div style="display:flex; align-items:center; gap:12px;"><span class="status-chip-sm st-live">Live</span><span>Recovery tracking over time</span></div>
+      </div>
+
+      <div class="data-note" style="margin-top:28px;">
+        Readings are taken in the browser and stay there. Sign in and your baseline and sessions are saved to your account. The Data page charts your own sessions once you have logged any; until then it shows clearly labelled sample data so the view is never empty.
+      </div>
+    </div>
+  </section>
+</div><!-- /page-specs -->
+
+<div class="page" data-page="contact" id="page-contact">
+  <section>
+    <div class="wrap" style="padding-top:64px; padding-bottom:40px;">
+      <div class="contact-layout">
+        <div class="contact-intro">
+          <h2>Contact</h2>
+          <p>Questions about the glove, the measurements, or the project itself. Every message is read and answered directly.</p>
+        </div>
+
+        <form id="contactForm" class="contact-form auth-card" novalidate>
+          <div class="form-group">
+            <label for="contactName">Name</label>
+            <input type="text" id="contactName" autocomplete="name" maxlength="80" required>
+          </div>
+          <div class="form-group">
+            <label for="contactEmail">Return Address</label>
+            <input type="email" id="contactEmail" autocomplete="email" maxlength="120" placeholder="name@example.com" required>
+          </div>
+          <div class="form-group">
+            <label for="contactMessage">Message</label>
+            <textarea id="contactMessage" rows="9" maxlength="2000" required></textarea>
+          </div>
+          <div class="contact-hp" aria-hidden="true">
+            <label for="contactCompany">Company</label>
+            <input type="text" id="contactCompany" tabindex="-1" autocomplete="off">
+          </div>
+          <div id="contactStatus" class="contact-status" role="status" aria-live="polite"></div>
+          <button type="submit" class="btn btn-primary contact-send" id="contactSubmit">Send message</button>
+        </form>
+      </div>
+    </div>
+  </section>
+</div><!-- /page-contact -->
+
+<div class="page" data-page="account" id="page-account">
+  <section>
+    <div class="wrap" style="padding-top:56px; padding-bottom:56px; max-width:480px; margin:0 auto;">
+      <div class="section-head">
+        <h2>Account</h2>
+        <p>Sign in to keep your calibration baseline and session history tied to you across devices.</p>
+      </div>
+      <div id="accountPanel"></div>
+    </div>
+  </section>
+</div><!-- /page-account -->
+
+  <footer>
+    <a href="privacy.html">Privacy</a><span class="footer-sep">&middot;</span><a href="terms.html">Terms</a>
+    <span class="footer-sep">&middot;</span><span class="site-version" data-version title="Build currently loaded in this tab">&mdash;</span>
+  </footer>
+
+</main>
+
+
+<nav class="ios-tabbar" aria-label="Sections">
+  <a href="#home" data-nav="home" class="ios-tab">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.2 12 3l9 7.2"/><path d="M5.5 9.5V20h13V9.5"/></svg>
+    <span>Home</span>
+  </a>
+  <a href="#test-menu" data-nav="test-menu" class="ios-tab">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3v6.5L4.6 17a2.2 2.2 0 0 0 1.9 3.4h11a2.2 2.2 0 0 0 1.9-3.4L15 9.5V3"/><path d="M8 3h8"/></svg>
+    <span>Tests</span>
+  </a>
+  <a href="#data" data-nav="data" class="ios-tab">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M22 20H2"/></svg>
+    <span>Data</span>
+  </a>
+  <a href="#specs" data-nav="specs" class="ios-tab">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5"/><circle cx="12" cy="7.8" r="0.9" fill="currentColor" stroke="none"/></svg>
+    <span>Specs</span>
+  </a>
+  <a href="#contact" data-nav="contact" class="ios-tab">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="M3.9 7.2 12 13l8.1-5.8"/></svg>
+    <span>Contact</span>
+  </a>
+  <a href="#account" data-nav="account" class="ios-tab">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.5" r="3.7"/><path d="M4.8 20a7.4 7.4 0 0 1 14.4 0"/></svg>
+    <span>Account</span>
+  </a>
+</nav>
+
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script src="shared.js?v=20261207-74"></script>
+<script>
+// Keeps the phone dashboard's status tile in step with the header chip that shared.js
+// already maintains, rather than duplicating connection logic. The metric tiles read the
+// most recent logged session, so the home screen opens on what the device last did.
+(function(){
+  const txt = document.getElementById('dashStatusText');
+  const src = document.getElementById('topStatusText');
+  if(!txt || !src) return;
+  const dot = document.getElementById('dashDot');
+  const srcDot = document.getElementById('topStatusDot');
+  const sub = document.getElementById('dashStatusSub');
+
+  function sync(){
+    const t = src.textContent.trim();
+    txt.textContent = t;
+    const connected = !/no device/i.test(t);
+    if(sub) sub.textContent = connected ? 'Tap to run a test' : 'Tap to connect and run a test';
+    if(dot && srcDot) dot.className = 'dash-dot ' + srcDot.className.replace('status-dot', '').trim();
   }
+  sync();
+  new MutationObserver(sync).observe(src, {childList:true, characterData:true, subtree:true});
+  if(srcDot) new MutationObserver(sync).observe(srcDot, {attributes:true, attributeFilter:['class']});
+
+  const baselineEl = document.getElementById('dashBaseline');
+  const contactEl  = document.getElementById('dashContact');
+  // A prompt is not a reading, so it should not be set like one.
+  function setPlaceholder(el, text){
+    if(!el) return;
+    el.textContent = text;
+    el.classList.add('is-placeholder');
+  }
+  function setValue(el, text){
+    if(!el) return;
+    el.textContent = text;
+    el.classList.remove('is-placeholder');
+  }
+  function ohms(v){
+    if(!(v > 0)) return null;
+    return v >= 1000000 ? (v / 1000000).toFixed(2) + ' MΩ'
+         : v >= 1000    ? Math.round(v / 1000) + ' kΩ'
+         : Math.round(v) + ' Ω';
+  }
+  async function fillMetrics(){
+    if(!window.Neurova || !window.Neurova.loadSessions) return;
+    let rows = null;
+    try{ rows = await window.Neurova.loadSessions(50); }catch(e){ return; }
+    // null means signed out rather than empty, and those deserve different wording.
+    if(rows === null){
+      setPlaceholder(baselineEl, '—');
+      setPlaceholder(contactEl, 'Sign in to see');
+      return;
+    }
+    if(!rows.length){
+      setPlaceholder(baselineEl, '—');
+      setPlaceholder(contactEl, 'No tests yet');
+      return;
+    }
+    if(!rows || !rows.length) return;
+    // loadSessions returns OLDEST first (it reverses the query), so the most recent entry
+    // is at the end. Scanning forwards showed the oldest session on record.
+    const latest = pred => { for(let i = rows.length - 1; i >= 0; i--){ if(pred(rows[i])) return rows[i]; } return null; };
+    const calib = latest(r => r.type === 'calibration' && r.baselineOhms > 0);
+    const test  = latest(r => r.type === 'contact' && r.verdict);
+    if(calib){
+      const s = ohms(calib.baselineOhms);
+      if(s) setValue(baselineEl, s);
+    }
+    if(test){
+      const v = String(test.verdict);
+      setValue(contactEl, v.charAt(0) + v.slice(1).toLowerCase());
+    }
+  }
+  fillMetrics();
+  if(window.Neurova && window.Neurova.onAccountChange) window.Neurova.onAccountChange(fillMetrics);
 })();
 </script>
-</head>
-<body>
-  <!-- Fallback for browsers with JavaScript disabled -->
-  <noscript>
-    <p style="font-family:sans-serif; padding:24px;">
-      Redirecting requires JavaScript. Choose a version manually:
-      <a href="desktop.html">Desktop version</a> &middot; <a href="mobile.html">Mobile version</a>
-    </p>
-  </noscript>
+
 </body>
 </html>
-<!--Blah Blah -->

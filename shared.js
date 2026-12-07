@@ -116,7 +116,10 @@ window.Neurova = window.Neurova || {};
   //
   // 'account' is the sole exception, because it is where the gate sends people and a
   // gate redirecting to a gated page is a loop.
-  const OPEN_PAGES = ['account'];
+  // Public: nothing on these pages reads anyone's data, and a search engine has to be
+  // able to reach them. Test menu and Data stay behind an identity because they are the
+  // ones that touch hardware and stored records.
+  const OPEN_PAGES = ['home', 'specs', 'contact', 'account'];
   function gateArmed(){ return window.Neurova.authSettled === true; }
   function hasIdentity(){ return !!(window.Neurova.getUser && window.Neurova.getUser()); }
 
@@ -150,6 +153,11 @@ window.Neurova = window.Neurova || {};
     // The sign-in page takes over the viewport, but only while it is the page on screen —
     // being signed out must not strip the chrome from the rest of the site.
     document.body.classList.toggle('on-account', name === 'account');
+    // The sign-in takeover is keyed on this class, so the panel has to be re-rendered
+    // after it changes. Without this, arriving at the account page by navigation left
+    // the full-screen treatment off, and arriving by redirect applied it from a stale
+    // reading taken before the class was set.
+    if(window.Neurova.refreshAccountPanel) window.Neurova.refreshAccountPanel();
     document.querySelectorAll('[data-nav]').forEach(a => a.classList.toggle('active', a.dataset.nav === name));
     window.scrollTo(0, 0);
     history.replaceState(null, '', '#' + name);
@@ -2364,15 +2372,20 @@ window.Neurova = window.Neurova || {};
     // Hold on to where they were trying to go before we overwrite it with the sign-in
     // screen, so signing in can finish the journey instead of dumping them on Home.
     const landing = (location.hash || '#home').slice(1);
+    // A public landing is left alone. Bouncing it was what answered every crawler, and
+    // every first-time visitor, with the sign-in form instead of the site.
+    if(OPEN_PAGES.indexOf(landing) !== -1 || landing === ''){ revealSite(); return; }
     if(window.Neurova.rememberDestination) window.Neurova.rememberDestination(landing);
 
     authMode = hasAccountBefore() ? 'login' : 'signup';
     sentToSignIn = true;
-    renderAccountPanel();
+    // goToPage sets on-account and re-renders the panel itself, in that order.
     if(window.Neurova.goToPage) window.Neurova.goToPage('account');
+    else renderAccountPanel();
     revealSite();   // last, so the sign-in page is what appears rather than the home page
   }
 
+  window.Neurova.refreshAccountPanel = () => renderAccountPanel();
   window.Neurova.getUser = () => currentUser;
   window.Neurova.calibLoadFailed = () => calibLoadFailed;
 
@@ -2564,8 +2577,7 @@ window.Neurova = window.Neurova || {};
   // window gets the stacked layout from the media query, and would otherwise show it
   // wrapped around the desktop password form.
   function isMobileLayout(){
-    return document.body.classList.contains('force-mobile')
-      || window.matchMedia('(max-width: 860px)').matches;
+    return window.matchMedia('(max-width: 700px)').matches;
   }
   // Mobile gets the link flow when it is enabled; desktop keeps the password form either
   // way. With the flag off, every layout falls through to the password form.
@@ -3636,7 +3648,12 @@ window.Neurova = window.Neurova || {};
     if(!accountPanel) return;
     // Drives the full-screen treatment. Onboarding counts too — it is still part of
     // getting in, so the site chrome stays out of the way until it is finished.
-    const takeover = !!firebaseReady && (!currentUser || needsOnboarding());
+    // Scoped to the account page. It used to be true on every page while signed out,
+    // and .app.auth-fullscreen .ios-tabbar is display:none, so opening the site to
+    // signed-out visitors would have left anyone arriving on a phone with no navigation
+    // at all.
+    const onAccount = document.body.classList.contains('on-account');
+    const takeover = !!firebaseReady && onAccount && (!currentUser || needsOnboarding());
     document.body.classList.toggle('auth-fullscreen', takeover);
     if(!firebaseReady) return renderNotConfigured();
     if(isGuest()) return renderGuest();
@@ -3880,7 +3897,4 @@ window.Neurova = window.Neurova || {};
   }
 })();
 
-// ---------------- remember a manually-chosen desktop/mobile version ----------------
-function setNeurovaVersion(v){
-  try{ localStorage.setItem('neurovaSiteVersion', v); }catch(e){ /* storage unavailable, link still navigates */ }
-}
+

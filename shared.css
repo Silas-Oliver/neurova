@@ -210,8 +210,7 @@
      dedicated sign-in: form on the left, artwork on the right. Both classes are required,
      so being signed out never strips the nav from the rest of the site. */
   /* All of the site chrome, not just the obvious parts. The header leaves a 1px border
-     and the version-switch link sits outside the footer, and together they were pushing
-     the mobile sign-in 28px past the screen. */
+     The header leaves a 1px border that was pushing the mobile sign-in past the screen. */
   body.auth-fullscreen.on-account .topbar,
   body.auth-fullscreen.on-account .site-header,
   body.auth-fullscreen.on-account .mobile-nav-panel,
@@ -223,39 +222,6 @@
      It was originally hidden along with the rest of the chrome for a real reason -- it
      sits outside the footer, and .auth-split is min-height:100vh, so anything following
      it in flow pushed the sign-in card 28px off the bottom of the screen. Taking it out
-     of flow keeps it reachable without costing those 28px. */
-  body.auth-fullscreen.on-account .version-switch{
-    position:fixed; left:0; right:0; bottom:0; z-index:50;
-    margin:0; padding:9px 12px calc(9px + env(safe-area-inset-bottom));
-    text-align:center; font-size:12px;
-    background:linear-gradient(to top, var(--bg) 60%, rgba(244,246,244,0));
-    pointer-events:none;
-  }
-  body.auth-fullscreen.on-account .version-switch a{pointer-events:auto;}
-  /* Clearance so the fixed bar above cannot sit on top of the last control in the card.
-     On a 640px-tall phone it was covering "Continue as a guest" exactly. The card is
-     min-height:100vh, so this makes the screen scroll by the height of the bar rather
-     than shrinking the card -- which is the right trade: a short scroll is recoverable,
-     a button hidden under a fixed bar is not. */
-  body.auth-fullscreen.on-account .auth-split{
-    /* Clearance for the fixed version-switch bar, taken OUT of the height rather than
-       added as padding. Adding it made this page 46px taller than the screen, and this
-       page is built never to scroll -- one screen, brand at the top, form on the bottom
-       edge. Those 46px of scroll were enough to collapse the mobile browser's toolbar,
-       which changes the viewport height, which resizes the whole flex column and the
-       artwork inside it mid-gesture. */
-    padding-bottom:0;
-  }
-  /* Clearance for the fixed version bar goes on the form, not on the page.
-     As page padding it grew the document past the screen and introduced the scroll
-     that started this. Subtracting it from the column's height instead left the column
-     shorter than its own content, so the content overflowed its box and the last
-     control -- "Continue as a guest" -- ended up underneath the bar.
-     On the form it is absorbed by the artwork above, which is flex:1 1 auto and shrinks
-     to take it, so the column stays exactly one screen and nothing lands under the bar. */
-  body.auth-fullscreen.on-account .auth-split-form{
-    padding-bottom:calc(46px + env(safe-area-inset-bottom));
-  }
   body.auth-fullscreen.on-account{background:var(--bg);}
   body.auth-fullscreen.on-account #page-account section{padding:0;}
   /* Every .wrap in the chain, not just the one inside the page: the site's outer
@@ -793,20 +759,24 @@
     .wiring-grid{grid-template-columns:1fr;}
     .pipeline-grid{grid-template-columns:1fr;}
   }
+@media (min-width: 701px) {
 
-  /* ---------- forced version overrides (desktop.html / mobile.html) ---------- */
-  .force-desktop .topnav{display:flex !important;}
-  .force-desktop .hamburger{display:none !important;}
-  .force-desktop .mobile-nav-panel{display:none !important;}
-  .force-mobile .topnav{display:none !important;}
-  .force-mobile .hamburger{display:flex !important;}
-  .force-mobile .mobile-nav-panel{display:block !important;}
-  .force-mobile .mobile-nav-panel.open{max-height:280px;}
 
-  .version-switch{
-    text-align:center; font-size:12.5px; color:var(--muted); padding:0 0 8px;
-  }
-  .version-switch a{color:var(--primary); text-decoration:underline; cursor:pointer;}
+    /* ---------- forced version overrides (desktop.html / mobile.html) ---------- */
+    .app .topnav{display:flex !important;}
+    .app .hamburger{display:none !important;}
+    .app .mobile-nav-panel{display:none !important;}
+}
+
+@media (max-width: 700px) {
+
+    .app .topnav{display:none !important;}
+    .app .hamburger{display:flex !important;}
+    .app .mobile-nav-panel{display:block !important;}
+    .app .mobile-nav-panel.open{max-height:280px;}
+}
+
+
 
   /* ---------- account / auth ---------- */
   .auth-card{
@@ -945,195 +915,203 @@
   .mobile-hardware-explainer h3{font-size:16px; margin:0 0 10px;}
   .mobile-hardware-explainer p{color:var(--muted); font-size:13.5px; line-height:1.55; margin:0 0 10px;}
   .mobile-hardware-explainer p:last-child{margin-bottom:0;}
-  .force-mobile .mobile-hardware-explainer{display:block;}
-  .force-mobile .live-hardware-block{display:none;}
-/*BlahBlah*/
+@media (max-width: 700px) {
 
-  /* ---------- iOS-flavoured mobile ----------
-     Scoped entirely to .force-mobile, so desktop is untouched. The aim is for the phone
-     version to read as an iOS app rather than as a narrow website: the system typeface,
-     grouped-list backgrounds, a bottom tab bar instead of a hamburger, and controls sized
-     for thumbs. Neurova's green stays as the tint colour -- iOS structure, not Apple's
-     palette, since the brand should still be recognisably itself. */
-  .force-mobile{
-    --ios-grouped:#f2f2f7;      /* the grey behind grouped content */
-    --ios-card:#ffffff;
-    --ios-sep:rgba(60,60,67,0.16);
-    --ios-secondary:rgba(60,60,67,0.62);
-    --radius:10px;
-    --radius-lg:13px;
-    background:var(--ios-grouped);
-    font-family:-apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;
-    -webkit-tap-highlight-color:transparent;   /* iOS draws its own press states below */
-    -webkit-text-size-adjust:100%;
-    /* Clear the tab bar, plus the home indicator on a notched phone. */
-    padding-bottom:calc(76px + env(safe-area-inset-bottom));
-  }
-  .force-mobile h1, .force-mobile h2, .force-mobile h3{
-    font-family:-apple-system, BlinkMacSystemFont, 'SF Pro Display', system-ui, sans-serif;
-    letter-spacing:-0.022em; font-weight:700;
-  }
-  /* Large title: iOS leads a screen with the name set big and flush left. */
-  .force-mobile .hero h1{ font-size:34px; line-height:1.12; }
-  .force-mobile .lede{ font-size:16px; color:var(--ios-secondary); }
-  .force-mobile .eyebrow{ font-size:12px; letter-spacing:0.04em; }
+    .app .mobile-hardware-explainer{display:block;}
+    .app .live-hardware-block{display:none;}
+  /*BlahBlah*/
 
-  /* Grouped-list section headers: small, uppercase, inset, quiet. */
-  .force-mobile .section-head h2{ font-size:20px; }
-  .force-mobile .section-head{ padding-inline:2px; }
+    /* ---------- iOS-flavoured mobile ----------
+       Scoped entirely to .app, so desktop is untouched. The aim is for the phone
+       version to read as an iOS app rather than as a narrow website: the system typeface,
+       grouped-list backgrounds, a bottom tab bar instead of a hamburger, and controls sized
+       for thumbs. Neurova's green stays as the tint colour -- iOS structure, not Apple's
+       palette, since the brand should still be recognisably itself. */
+    .app{
+      --ios-grouped:#f2f2f7;      /* the grey behind grouped content */
+      --ios-card:#ffffff;
+      --ios-sep:rgba(60,60,67,0.16);
+      --ios-secondary:rgba(60,60,67,0.62);
+      --radius:10px;
+      --radius-lg:13px;
+      background:var(--ios-grouped);
+      font-family:-apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;
+      -webkit-tap-highlight-color:transparent;   /* iOS draws its own press states below */
+      -webkit-text-size-adjust:100%;
+      /* Clear the tab bar, plus the home indicator on a notched phone. */
+      padding-bottom:calc(76px + env(safe-area-inset-bottom));
+    }
+    .app h1, .app h2, .app h3{
+      font-family:-apple-system, BlinkMacSystemFont, 'SF Pro Display', system-ui, sans-serif;
+      letter-spacing:-0.022em; font-weight:700;
+    }
+    /* Large title: iOS leads a screen with the name set big and flush left. */
+    .app .hero h1{ font-size:34px; line-height:1.12; }
+    .app .lede{ font-size:16px; color:var(--ios-secondary); }
+    .app .eyebrow{ font-size:12px; letter-spacing:0.04em; }
 
-  /* Cards become inset grouped rows: white on grey, generously rounded, no hard borders. */
-  .force-mobile .scope,
-  .force-mobile .test-card,
-  .force-mobile .test-featured,
-  .force-mobile .wiring-card,
-  .force-mobile .how-step,
-  .force-mobile .meter-panel,
-  .force-mobile .menu-option,
-  .force-mobile .spec,
-  .force-mobile .verdict-box,
-  .force-mobile .data-chart-wrap,
-  .force-mobile .emg-scope,
-  .force-mobile .auth-card{
-    background:var(--ios-card);
-    border:none;
-    border-radius:var(--radius-lg);
-    box-shadow:0 1px 2px rgba(0,0,0,0.05);
-  }
+    /* Grouped-list section headers: small, uppercase, inset, quiet. */
+    .app .section-head h2{ font-size:20px; }
+    .app .section-head{ padding-inline:2px; }
 
-  /* Controls: full width, 17px label, and a press state rather than a hover one --
-     a phone has no pointer to hover with. */
-  .force-mobile .btn{
-    border-radius:var(--radius);
-    font-size:17px;
-    font-weight:590;
-    padding:13px 18px;
-    min-height:48px;              /* comfortably above Apple's 44pt touch minimum */
-    transition:transform .12s ease, opacity .12s ease;
-  }
-  .force-mobile .btn:active{ transform:scale(0.97); opacity:0.85; }
-  .force-mobile .hero-actions .btn{ width:100%; }
-  .force-mobile .btn-ghost{
-    background:rgba(47,110,99,0.10);
-    border:none;
-    color:var(--primary);
-    text-decoration:none;
-  }
-  /* The hero's second action is genuinely a link onward, not a peer of the button above
-     it, so that one stays plain. */
-  .force-mobile .hero-actions .btn-ghost{ background:transparent; }
-  /* Two secondary actions side by side, as they are on desktop, rather than stacked. */
-  .force-mobile .auth-actions{ display:flex; flex-wrap:wrap; gap:10px; }
-  .force-mobile .auth-actions .btn{ flex:1 1 auto; }
+    /* Cards become inset grouped rows: white on grey, generously rounded, no hard borders. */
+    .app .scope,
+    .app .test-card,
+    .app .test-featured,
+    .app .wiring-card,
+    .app .how-step,
+    .app .meter-panel,
+    .app .menu-option,
+    .app .spec,
+    .app .verdict-box,
+    .app .data-chart-wrap,
+    .app .emg-scope,
+    .app .auth-card{
+      background:var(--ios-card);
+      border:none;
+      border-radius:var(--radius-lg);
+      box-shadow:0 1px 2px rgba(0,0,0,0.05);
+    }
 
-  /* The tab bar replaces the hamburger, so the menu affordances go away entirely. */
-  .force-mobile .hamburger,
-  .force-mobile .mobile-nav-panel,
-  .force-mobile .topnav{ display:none !important; }
-  .force-mobile .site-header{
-    background:rgba(242,242,247,0.82);
-    backdrop-filter:saturate(180%) blur(20px);
-    -webkit-backdrop-filter:saturate(180%) blur(20px);
-    border-bottom:0.5px solid var(--ios-sep);   /* hairline, as iOS draws it */
-  }
+    /* Controls: full width, 17px label, and a press state rather than a hover one --
+       a phone has no pointer to hover with. */
+    .app .btn{
+      border-radius:var(--radius);
+      font-size:17px;
+      font-weight:590;
+      padding:13px 18px;
+      min-height:48px;              /* comfortably above Apple's 44pt touch minimum */
+      transition:transform .12s ease, opacity .12s ease;
+    }
+    .app .btn:active{ transform:scale(0.97); opacity:0.85; }
+    .app .hero-actions .btn{ width:100%; }
+    .app .btn-ghost{
+      background:rgba(47,110,99,0.10);
+      border:none;
+      color:var(--primary);
+      text-decoration:none;
+    }
+    /* The hero's second action is genuinely a link onward, not a peer of the button above
+       it, so that one stays plain. */
+    .app .hero-actions .btn-ghost{ background:transparent; }
+    /* Two secondary actions side by side, as they are on desktop, rather than stacked. */
+    .app .auth-actions{ display:flex; flex-wrap:wrap; gap:10px; }
+    .app .auth-actions .btn{ flex:1 1 auto; }
+
+    /* The tab bar replaces the hamburger, so the menu affordances go away entirely. */
+    .app .hamburger,
+    .app .mobile-nav-panel,
+    .app .topnav{ display:none !important; }
+    .app .site-header{
+      background:rgba(242,242,247,0.82);
+      backdrop-filter:saturate(180%) blur(20px);
+      -webkit-backdrop-filter:saturate(180%) blur(20px);
+      border-bottom:0.5px solid var(--ios-sep);   /* hairline, as iOS draws it */
+    }
+}
+
 
   .ios-tabbar{ display:none; }
-  /* Styled after the macOS Dock rather than a flat iOS tab bar: a floating translucent
-     slab inset from the edges, heavy blur behind it, and the active item marked by the
-     small dot the Dock puts under a running app. Icons carry the meaning, so the labels
-     are available to screen readers but not drawn -- the Dock has none either. */
-  .force-mobile .ios-tabbar{
-    display:flex;
-    position:fixed; z-index:60;
-    left:50%; transform:translateX(-50%);
-    bottom:calc(10px + env(safe-area-inset-bottom));
-    padding:7px 9px;
-    gap:3px;
-    border-radius:22px;
-    background:rgba(252,252,253,0.72);
-    backdrop-filter:saturate(180%) blur(22px);
-    -webkit-backdrop-filter:saturate(180%) blur(22px);
-    border:0.5px solid rgba(0,0,0,0.10);
-    box-shadow:0 8px 28px rgba(28,43,39,0.18), 0 1px 2px rgba(28,43,39,0.10);
-  }
-  .force-mobile .ios-tab{
-    position:relative;
-    display:flex; align-items:center; justify-content:center;
-    width:52px; height:44px;
-    border-radius:15px;
-    text-decoration:none;
-    color:var(--muted);
-    transition:transform .16s cubic-bezier(.2,.8,.3,1), color .16s ease, background .16s ease;
-  }
-  .force-mobile .ios-tab svg{ width:25px; height:25px; }
-  /* The label stays in the DOM for assistive tech, but the Dock shows icons only. */
-  .force-mobile .ios-tab span{
-    position:absolute; width:1px; height:1px;
-    overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap;
-  }
-  .force-mobile .ios-tab.active{ color:var(--primary); background:rgba(47,110,99,0.12); }
-  /* The Dock's running-app dot. */
-  .force-mobile .ios-tab.active::after{
-    content:''; position:absolute; bottom:1px; left:50%; transform:translateX(-50%);
-    width:4px; height:4px; border-radius:50%; background:currentColor;
-  }
-  /* Dock magnification, adapted to touch: the item you press lifts. */
-  .force-mobile .ios-tab:active{ transform:scale(1.18) translateY(-2px); }
+@media (max-width: 700px) {
 
-  /* The desktop/mobile switch is a footer link, not a destination -- keep it clear of
-     the tab bar so it cannot be mistaken for one. */
-  .force-mobile .version-switch{ padding-bottom:18px; font-size:13px; }
+    /* Styled after the macOS Dock rather than a flat iOS tab bar: a floating translucent
+       slab inset from the edges, heavy blur behind it, and the active item marked by the
+       small dot the Dock puts under a running app. Icons carry the meaning, so the labels
+       are available to screen readers but not drawn -- the Dock has none either. */
+    .app .ios-tabbar{
+      display:flex;
+      position:fixed; z-index:60;
+      left:50%; transform:translateX(-50%);
+      bottom:calc(10px + env(safe-area-inset-bottom));
+      padding:7px 9px;
+      gap:3px;
+      border-radius:22px;
+      background:rgba(252,252,253,0.72);
+      backdrop-filter:saturate(180%) blur(22px);
+      -webkit-backdrop-filter:saturate(180%) blur(22px);
+      border:0.5px solid rgba(0,0,0,0.10);
+      box-shadow:0 8px 28px rgba(28,43,39,0.18), 0 1px 2px rgba(28,43,39,0.10);
+    }
+    .app .ios-tab{
+      position:relative;
+      display:flex; align-items:center; justify-content:center;
+      width:52px; height:44px;
+      border-radius:15px;
+      text-decoration:none;
+      color:var(--muted);
+      transition:transform .16s cubic-bezier(.2,.8,.3,1), color .16s ease, background .16s ease;
+    }
+    .app .ios-tab svg{ width:25px; height:25px; }
+    /* The label stays in the DOM for assistive tech, but the Dock shows icons only. */
+    .app .ios-tab span{
+      position:absolute; width:1px; height:1px;
+      overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap;
+    }
+    .app .ios-tab.active{ color:var(--primary); background:rgba(47,110,99,0.12); }
+    /* The Dock's running-app dot. */
+    .app .ios-tab.active::after{
+      content:''; position:absolute; bottom:1px; left:50%; transform:translateX(-50%);
+      width:4px; height:4px; border-radius:50%; background:currentColor;
+    }
+    /* Dock magnification, adapted to touch: the item you press lifts. */
+    .app .ios-tab:active{ transform:scale(1.18) translateY(-2px); }
 
-  /* Sign-in and onboarding take over the whole screen: no tabs to navigate away to yet,
-     and the page owns its own spacing. */
-  .force-mobile.auth-fullscreen .ios-tabbar{ display:none !important; }
-  .force-mobile.auth-fullscreen{ padding-bottom:env(safe-area-inset-bottom); }
+    /* The desktop/mobile switch is a footer link, not a destination -- keep it clear of
+       the tab bar so it cannot be mistaken for one. */
 
-  /* Primary actions stack full-width on a phone rather than sitting side by side. */
-  .force-mobile .hero-actions{ flex-direction:column; align-items:stretch; }
-  .force-mobile .btn-ghost{ text-decoration:none; }
-  /* iOS zooms the page when a focused input is under 16px, which throws the layout off
-     and cannot be undone by the user. 17px is the system body size and avoids it. */
-  .force-mobile input, .force-mobile select, .force-mobile textarea{
-    font-size:17px;
-    border-radius:var(--radius);
-  }
-  .force-mobile .status-chip{ font-size:12px; max-width:52vw; }
-  /* Momentum scrolling, as every native list has. */
-  .force-mobile .log, .force-mobile .raw-log, .force-mobile .chart-scroll{
-    -webkit-overflow-scrolling:touch;
-  }
 
-  /* ---------- iOS mobile: horizontal card rows ----------
-     These sets were designed as multi-column rows and were collapsing to one column on a
-     phone, turning the page into a very long scroll. Rows of swipeable cards keep the
-     horizontal reading the content was written for, and match how iOS presents groups of
-     cards. They bleed to the screen edges so a card is visibly cut off, which is what
-     tells you the row scrolls. */
-  .force-mobile .test-grid,
-  .force-mobile .wiring-grid,
-  .force-mobile .how-steps{
-    display:flex;
-    grid-template-columns:none;      /* these are grids at wider widths */
-    gap:12px;
-    overflow-x:auto;
-    scroll-snap-type:x mandatory;
-    -webkit-overflow-scrolling:touch;
-    margin-inline:-18px;             /* matches .wrap's mobile gutter */
-    padding:2px 18px 8px;
-    scroll-padding-left:18px;
-  }
-  .force-mobile .test-grid::-webkit-scrollbar,
-  .force-mobile .wiring-grid::-webkit-scrollbar,
-  .force-mobile .how-steps::-webkit-scrollbar{ display:none; }
-  .force-mobile .test-grid > *,
-  .force-mobile .wiring-grid > *,
-  .force-mobile .how-steps > *{
-    flex:0 0 80%;
-    scroll-snap-align:start;
-  }
-  /* Specs read as a comparison, so they stay a grid -- just two across rather than one. */
-  .force-mobile .specs{ grid-template-columns:1fr 1fr; }
+    /* Sign-in and onboarding take over the whole screen: no tabs to navigate away to yet,
+       and the page owns its own spacing. */
+    .app.auth-fullscreen .ios-tabbar{ display:none !important; }
+    .app.auth-fullscreen{ padding-bottom:env(safe-area-inset-bottom); }
+
+    /* Primary actions stack full-width on a phone rather than sitting side by side. */
+    .app .hero-actions{ flex-direction:column; align-items:stretch; }
+    .app .btn-ghost{ text-decoration:none; }
+    /* iOS zooms the page when a focused input is under 16px, which throws the layout off
+       and cannot be undone by the user. 17px is the system body size and avoids it. */
+    .app input, .app select, .app textarea{
+      font-size:17px;
+      border-radius:var(--radius);
+    }
+    .app .status-chip{ font-size:12px; max-width:52vw; }
+    /* Momentum scrolling, as every native list has. */
+    .app .log, .app .raw-log, .app .chart-scroll{
+      -webkit-overflow-scrolling:touch;
+    }
+
+    /* ---------- iOS mobile: horizontal card rows ----------
+       These sets were designed as multi-column rows and were collapsing to one column on a
+       phone, turning the page into a very long scroll. Rows of swipeable cards keep the
+       horizontal reading the content was written for, and match how iOS presents groups of
+       cards. They bleed to the screen edges so a card is visibly cut off, which is what
+       tells you the row scrolls. */
+    .app .test-grid,
+    .app .wiring-grid,
+    .app .how-steps{
+      display:flex;
+      grid-template-columns:none;      /* these are grids at wider widths */
+      gap:12px;
+      overflow-x:auto;
+      scroll-snap-type:x mandatory;
+      -webkit-overflow-scrolling:touch;
+      margin-inline:-18px;             /* matches .wrap's mobile gutter */
+      padding:2px 18px 8px;
+      scroll-padding-left:18px;
+    }
+    .app .test-grid::-webkit-scrollbar,
+    .app .wiring-grid::-webkit-scrollbar,
+    .app .how-steps::-webkit-scrollbar{ display:none; }
+    .app .test-grid > *,
+    .app .wiring-grid > *,
+    .app .how-steps > *{
+      flex:0 0 80%;
+      scroll-snap-align:start;
+    }
+    /* Specs read as a comparison, so they stay a grid -- just two across rather than one. */
+    .app .specs{ grid-template-columns:1fr 1fr; }
+}
+
 
   /* ---------- iOS mobile: dashboard home ----------
      A device app opens on what the device is doing. The desktop home opens on an
@@ -1143,123 +1121,127 @@
      made the page feel like a desktop site poured into a narrow column, and it still lives
      on desktop and under About. */
   .ios-dash{ display:none; }
-  .force-mobile .ios-dash{ display:block; padding:4px 0 8px; }
-  .force-mobile #page-home .hero,
-  .force-mobile #page-home .status-band,
-  .force-mobile #page-home #how,
-  .force-mobile #page-home #under-the-hood{ display:none; }
+@media (max-width: 700px) {
 
-  .force-mobile .dash-title{ font-size:30px; margin:8px 0 14px; }
+    .app .ios-dash{ display:block; padding:4px 0 8px; }
+    .app #page-home .hero,
+    .app #page-home .status-band,
+    .app #page-home #how,
+    .app #page-home #under-the-hood{ display:none; }
 
-  .force-mobile .dash-status{
-    display:block; text-decoration:none; color:inherit;
-    background:var(--ios-card);
-    border-radius:18px;
-    padding:16px 18px;
-    margin-bottom:10px;
-    transition:transform .12s ease;
-  }
-  .force-mobile .dash-status:active{ transform:scale(0.985); }
-  .force-mobile .dash-status-row{ display:flex; align-items:center; gap:9px; }
-  .force-mobile .dash-dot{
-    width:9px; height:9px; border-radius:50%;
-    background:var(--muted); flex:0 0 auto;
-  }
-  .force-mobile .dash-dot.ok{ background:var(--good); }
-  .force-mobile .dash-dot.bad{ background:var(--bad); }
-  .force-mobile .dash-status-text{ font-size:17px; font-weight:600; }
-  .force-mobile .dash-status-sub{
-    font-size:13px; color:var(--ios-secondary); margin-top:3px; padding-left:18px;
-  }
+    .app .dash-title{ font-size:30px; margin:8px 0 14px; }
 
-  /* Two numbers side by side: the whole point of the screen is what was measured. */
-  .force-mobile .dash-metrics{ display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:10px; }
-  .force-mobile .dash-metric{
-    background:var(--ios-card); border-radius:18px; padding:14px 16px;
-  }
-  .force-mobile .dash-metric-label{
-    display:block; font-size:12px; color:var(--ios-secondary);
-    letter-spacing:0.01em; margin-bottom:4px;
-  }
-  .force-mobile .dash-metric b{ font-size:22px; font-weight:650; letter-spacing:-0.02em; }
+    .app .dash-status{
+      display:block; text-decoration:none; color:inherit;
+      background:var(--ios-card);
+      border-radius:18px;
+      padding:16px 18px;
+      margin-bottom:10px;
+      transition:transform .12s ease;
+    }
+    .app .dash-status:active{ transform:scale(0.985); }
+    .app .dash-status-row{ display:flex; align-items:center; gap:9px; }
+    .app .dash-dot{
+      width:9px; height:9px; border-radius:50%;
+      background:var(--muted); flex:0 0 auto;
+    }
+    .app .dash-dot.ok{ background:var(--good); }
+    .app .dash-dot.bad{ background:var(--bad); }
+    .app .dash-status-text{ font-size:17px; font-weight:600; }
+    .app .dash-status-sub{
+      font-size:13px; color:var(--ios-secondary); margin-top:3px; padding-left:18px;
+    }
 
-  .force-mobile .dash-grid{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
-  .force-mobile .dash-tile{
-    display:flex; flex-direction:column; gap:5px;
-    background:var(--ios-card); border-radius:18px;
-    padding:15px 16px 17px;
-    text-decoration:none; color:inherit;
-    min-height:112px;
-    transition:transform .12s ease;
-  }
-  .force-mobile .dash-tile:active{ transform:scale(0.97); }
-  .force-mobile .dash-tile svg{ width:23px; height:23px; color:var(--primary); margin-bottom:5px; }
-  .force-mobile .dash-tile b{ font-size:15px; font-weight:600; }
-  .force-mobile .dash-tile span{ font-size:12.5px; color:var(--ios-secondary); line-height:1.35; }
+    /* Two numbers side by side: the whole point of the screen is what was measured. */
+    .app .dash-metrics{ display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:10px; }
+    .app .dash-metric{
+      background:var(--ios-card); border-radius:18px; padding:14px 16px;
+    }
+    .app .dash-metric-label{
+      display:block; font-size:12px; color:var(--ios-secondary);
+      letter-spacing:0.01em; margin-bottom:4px;
+    }
+    .app .dash-metric b{ font-size:22px; font-weight:650; letter-spacing:-0.02em; }
 
-  /* ---------- iOS mobile: Data tab ----------
-     The metric switcher was a row of ordinary buttons, and since mobile buttons are 48px
-     tall for thumbs, it wrapped into a stack of large blocks that read as four separate
-     actions rather than one control with four positions. A segmented control says "these
-     are alternatives, one is selected" at a glance, which is what it actually is. */
-  .force-mobile .data-toolbar{
-    display:flex; flex-wrap:nowrap; gap:2px;
-    background:rgba(118,118,128,0.12);
-    border-radius:11px;
-    padding:2px;
-    margin:14px 0 12px;
-    overflow-x:auto;
-    -webkit-overflow-scrolling:touch;
-  }
-  .force-mobile .data-toolbar::-webkit-scrollbar{ display:none; }
-  .force-mobile .data-toolbar .btn{
-    flex:1 0 auto;
-    min-height:34px; padding:6px 14px;
-    font-size:13px; font-weight:600;
-    border-radius:9px; border:none;
-    background:transparent; color:var(--ink);
-    white-space:nowrap;
-  }
-  .force-mobile .data-toolbar .btn-primary{
-    background:var(--panel); color:var(--ink);
-    box-shadow:0 1px 3px rgba(28,43,39,0.16);
-  }
-  /* The explanatory paragraph belongs on desktop; on a phone it pushes the actual data
-     off the first screen. The heading alone carries it. */
-  .force-mobile #page-data .section-head p{ display:none; }
-  /* Every sub-page's wrap carries inline 56px padding meant for desktop, which on a phone
-     is most of a screen of nothing before the content starts. Overriding an inline style
-     needs !important, and this matches any such wrap rather than naming pages one by one
-     -- listing them is how test-menu and account were missed the first time. The home
-     page is unaffected: its .wrap is an ancestor of .page, not a child of its sections. */
-  .force-mobile .page > section > .wrap{
-    padding-top:14px !important;
-    padding-bottom:20px !important;
-  }
-  .force-mobile .data-chart-wrap{ border:none; padding:16px; }
-  .force-mobile .mini-feed{
-    border-radius:var(--radius-lg);
-    padding:12px 14px; font-size:12px;
-  }
+    .app .dash-grid{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+    .app .dash-tile{
+      display:flex; flex-direction:column; gap:5px;
+      background:var(--ios-card); border-radius:18px;
+      padding:15px 16px 17px;
+      text-decoration:none; color:inherit;
+      min-height:112px;
+      transition:transform .12s ease;
+    }
+    .app .dash-tile:active{ transform:scale(0.97); }
+    .app .dash-tile svg{ width:23px; height:23px; color:var(--primary); margin-bottom:5px; }
+    .app .dash-tile b{ font-size:15px; font-weight:600; }
+    .app .dash-tile span{ font-size:12.5px; color:var(--ios-secondary); line-height:1.35; }
 
-  /* The dock floats above the content, so the page has to reserve its full height plus
-     the gap beneath it, or the last rows sit underneath it. */
-  .force-mobile{ padding-bottom:calc(96px + env(safe-area-inset-bottom)); }
-  /* The chart's source label and Refresh sat on one line and fought for width, wrapping
-     the label mid-phrase. Stacked, each gets the room it needs. */
-  .force-mobile .chart-head{
-    flex-direction:column; align-items:flex-start; gap:6px;
-  }
-  .force-mobile .chart-head .btn-small{
-    min-height:32px; padding:5px 12px; font-size:13px; align-self:flex-start;
-  }
-  .force-mobile .chart-source{ font-size:11px; line-height:1.4; }
-  /* The sections wrapping those sub-pages carry desktop top padding too, on top of the
-     wrap's. Excluding home is what keeps this general: home's sections space the dashboard
-     away from what follows it, while every sub-page is a single section whose heading
-     should start where the others do. Naming the sub-pages instead is what left test-menu
-     and account at 56px while data and specs were fixed. */
-  .force-mobile .page:not(#page-home) > section{ padding-top:0; }
+    /* ---------- iOS mobile: Data tab ----------
+       The metric switcher was a row of ordinary buttons, and since mobile buttons are 48px
+       tall for thumbs, it wrapped into a stack of large blocks that read as four separate
+       actions rather than one control with four positions. A segmented control says "these
+       are alternatives, one is selected" at a glance, which is what it actually is. */
+    .app .data-toolbar{
+      display:flex; flex-wrap:nowrap; gap:2px;
+      background:rgba(118,118,128,0.12);
+      border-radius:11px;
+      padding:2px;
+      margin:14px 0 12px;
+      overflow-x:auto;
+      -webkit-overflow-scrolling:touch;
+    }
+    .app .data-toolbar::-webkit-scrollbar{ display:none; }
+    .app .data-toolbar .btn{
+      flex:1 0 auto;
+      min-height:34px; padding:6px 14px;
+      font-size:13px; font-weight:600;
+      border-radius:9px; border:none;
+      background:transparent; color:var(--ink);
+      white-space:nowrap;
+    }
+    .app .data-toolbar .btn-primary{
+      background:var(--panel); color:var(--ink);
+      box-shadow:0 1px 3px rgba(28,43,39,0.16);
+    }
+    /* The explanatory paragraph belongs on desktop; on a phone it pushes the actual data
+       off the first screen. The heading alone carries it. */
+    .app #page-data .section-head p{ display:none; }
+    /* Every sub-page's wrap carries inline 56px padding meant for desktop, which on a phone
+       is most of a screen of nothing before the content starts. Overriding an inline style
+       needs !important, and this matches any such wrap rather than naming pages one by one
+       -- listing them is how test-menu and account were missed the first time. The home
+       page is unaffected: its .wrap is an ancestor of .page, not a child of its sections. */
+    .app .page > section > .wrap{
+      padding-top:14px !important;
+      padding-bottom:20px !important;
+    }
+    .app .data-chart-wrap{ border:none; padding:16px; }
+    .app .mini-feed{
+      border-radius:var(--radius-lg);
+      padding:12px 14px; font-size:12px;
+    }
+
+    /* The dock floats above the content, so the page has to reserve its full height plus
+       the gap beneath it, or the last rows sit underneath it. */
+    .app{ padding-bottom:calc(96px + env(safe-area-inset-bottom)); }
+    /* The chart's source label and Refresh sat on one line and fought for width, wrapping
+       the label mid-phrase. Stacked, each gets the room it needs. */
+    .app .chart-head{
+      flex-direction:column; align-items:flex-start; gap:6px;
+    }
+    .app .chart-head .btn-small{
+      min-height:32px; padding:5px 12px; font-size:13px; align-self:flex-start;
+    }
+    .app .chart-source{ font-size:11px; line-height:1.4; }
+    /* The sections wrapping those sub-pages carry desktop top padding too, on top of the
+       wrap's. Excluding home is what keeps this general: home's sections space the dashboard
+       away from what follows it, while every sub-page is a single section whose heading
+       should start where the others do. Naming the sub-pages instead is what left test-menu
+       and account at 56px while data and specs were fixed. */
+    .app .page:not(#page-home) > section{ padding-top:0; }
+}
+
 
   /* ---------- the product name ----------
      Reach is a name, but it is also an ordinary English word, so in running text it can
@@ -1279,12 +1261,16 @@
     letter-spacing:0.08em;
     font-weight:600;
   }
-  /* On the phone dashboard the name is the page title, so it keeps the ink colour and
-     carries the display face alone -- a green heading there would read as a link. */
-  .force-mobile .dash-title .product-name{
-    color:var(--ink);
-    letter-spacing:-0.025em;
-  }
+@media (max-width: 700px) {
+
+    /* On the phone dashboard the name is the page title, so it keeps the ink colour and
+       carries the display face alone -- a green heading there would read as a link. */
+    .app .dash-title .product-name{
+      color:var(--ink);
+      letter-spacing:-0.025em;
+    }
+}
+
 
   /* ---------- product lockup ----------
      A lone word cannot tell you it is a name. What does the work is the arrangement every
@@ -1306,99 +1292,107 @@
     color:var(--muted);
     margin-top:1px;
   }
-  .force-mobile .product-lockup .dash-title{ margin:0; line-height:1.05; }
+@media (max-width: 700px) {
 
-  /* A prompt sitting where a measurement goes should not be set like a measurement --
-     at full size and weight, "Sign in to see" read as though it were the reading. */
-  .force-mobile .dash-metric b.is-placeholder{
-    font-size:14px;
-    font-weight:500;
-    color:var(--ios-secondary);
-  }
+    .app .product-lockup .dash-title{ margin:0; line-height:1.05; }
 
-  /* ==================================================================
-     Desktop visual overhaul
-     Scoped to .force-desktop so the phone layout is untouched.
+    /* A prompt sitting where a measurement goes should not be set like a measurement --
+       at full size and weight, "Sign in to see" read as though it were the reading. */
+    .app .dash-metric b.is-placeholder{
+      font-size:14px;
+      font-weight:500;
+      color:var(--ios-secondary);
+    }
+}
 
-     Taken from the patterns in the land-book examples: display type far
-     larger than conventional body-copy scaling, full-width colour bands
-     instead of boxed columns, short declarative lines, and chrome kept
-     quiet so the content carries the page.
-     ================================================================== */
+@media (min-width: 701px) {
 
-  /* Lets a section escape the centred .wrap and run edge to edge, without
-     restructuring the markup around it. */
-  .force-desktop .full-bleed{
-    margin-left:calc(50% - 50vw);
-    width:100vw;
-    padding-inline:calc(50vw - 50% + 28px);
-  }
 
-  /* ---- type scale ----
-     The old hero was 42px, which is a large paragraph rather than a display
-     size. At 72px the headline becomes the thing you see first. */
-  .force-desktop .hero h1{
-    font-size:72px;
-    line-height:1.0;
-    letter-spacing:-0.035em;
-    max-width:17ch;
-  }
-  .force-desktop .hero .lede{
-    font-size:19px;
-    line-height:1.6;
-    max-width:54ch;
-    color:var(--muted);
-  }
-  .force-desktop .eyebrow{
-    font-size:11px;
-    letter-spacing:0.16em;
-    text-transform:uppercase;
-  }
-  .force-desktop .section-head h2{
-    font-size:44px;
-    line-height:1.05;
-    letter-spacing:-0.03em;
-    max-width:20ch;
-  }
-  .force-desktop .section-head p{ font-size:17px; line-height:1.65; max-width:56ch; }
+    /* ==================================================================
+       Desktop visual overhaul
+       Scoped to .app so the phone layout is untouched.
 
-  /* ---- hero: one column, lots of air ---- */
-  .force-desktop .hero{ padding:96px 0 72px; }
-  .force-desktop .hero-grid{ grid-template-columns:1fr; gap:0; }
-  .force-desktop .hero-actions{ margin-top:36px; gap:14px; }
+       Taken from the patterns in the land-book examples: display type far
+       larger than conventional body-copy scaling, full-width colour bands
+       instead of boxed columns, short declarative lines, and chrome kept
+       quiet so the content carries the page.
+       ================================================================== */
 
-  /* ---- the status panel as a full-width dark band ----
-     In the examples the product shot is the full width of the page rather
-     than a panel beside the text. The readout is this product's equivalent
-     of a product shot, so it gets the same treatment. */
-  .force-desktop .status-band{
-    background:#0f1f1b;
-    padding:64px 0;
-    margin-bottom:96px;
-  }
-  .force-desktop .status-band-inner{ max-width:1340px; margin:0 auto; }
-  .force-desktop .status-band .scope{
-    border:none;
-    background:transparent;
-    padding:0;
-    box-shadow:none;
-  }
-  .force-desktop .status-band .scope-value{ font-size:84px; line-height:1; }
-  .force-desktop .status-band .scope-value span{ font-size:20px; }
-  .force-desktop .status-band .scope-wave{ height:120px; }
-  .force-desktop .status-band .scope-foot{ margin-top:28px; }
+    /* Lets a section escape the centred .wrap and run edge to edge, without
+       restructuring the markup around it. */
+    .app .full-bleed{
+      margin-left:calc(50% - 50vw);
+      width:100vw;
+      padding-inline:calc(50vw - 50% + 28px);
+    }
 
-  /* ---- section rhythm ----
-     The gaps between sections were inconsistent, which reads as accidental.
-     One value everywhere, and a generous one. */
-  .force-desktop #roadmap,
-  .force-desktop #how,
-  .force-desktop #under-the-hood{ padding:0 0 96px; }
-  .force-desktop .section-head{ margin-bottom:40px; }
+    /* ---- type scale ----
+       The old hero was 42px, which is a large paragraph rather than a display
+       size. At 72px the headline becomes the thing you see first. */
+    .app .hero h1{
+      font-size:72px;
+      line-height:1.0;
+      letter-spacing:-0.035em;
+      max-width:17ch;
+    }
+    .app .hero .lede{
+      font-size:19px;
+      line-height:1.6;
+      max-width:54ch;
+      color:var(--muted);
+    }
+    .app .eyebrow{
+      font-size:11px;
+      letter-spacing:0.16em;
+      text-transform:uppercase;
+    }
+    .app .section-head h2{
+      font-size:44px;
+      line-height:1.05;
+      letter-spacing:-0.03em;
+      max-width:20ch;
+    }
+    .app .section-head p{ font-size:17px; line-height:1.65; max-width:56ch; }
 
-  /* ---- quieter chrome ---- */
-  .force-desktop .topnav a{ font-size:14px; }
-  .force-desktop .site-header{ border-bottom:1px solid var(--line); }
+    /* ---- hero: one column, lots of air ---- */
+    .app .hero{ padding:96px 0 72px; }
+    .app .hero-grid{ grid-template-columns:1fr; gap:0; }
+    .app .hero-actions{ margin-top:36px; gap:14px; }
+
+    /* ---- the status panel as a full-width dark band ----
+       In the examples the product shot is the full width of the page rather
+       than a panel beside the text. The readout is this product's equivalent
+       of a product shot, so it gets the same treatment. */
+    .app .status-band{
+      background:#0f1f1b;
+      padding:64px 0;
+      margin-bottom:96px;
+    }
+    .app .status-band-inner{ max-width:1340px; margin:0 auto; }
+    .app .status-band .scope{
+      border:none;
+      background:transparent;
+      padding:0;
+      box-shadow:none;
+    }
+    .app .status-band .scope-value{ font-size:84px; line-height:1; }
+    .app .status-band .scope-value span{ font-size:20px; }
+    .app .status-band .scope-wave{ height:120px; }
+    .app .status-band .scope-foot{ margin-top:28px; }
+
+    /* ---- section rhythm ----
+       The gaps between sections were inconsistent, which reads as accidental.
+       One value everywhere, and a generous one. */
+    .app #roadmap,
+    .app #how,
+    .app #under-the-hood{ padding:0 0 96px; }
+    .app .section-head{ margin-bottom:40px; }
+
+    /* ---- quieter chrome ---- */
+    .app .topnav a{ font-size:14px; }
+    .app .site-header{ border-bottom:1px solid var(--line); }
+}
+
 
   /* ==================================================================
      Home rebuild — patterns taken from the Ecoriz template:
@@ -2195,7 +2189,7 @@
     transform:none;
   }
 
-  .topnav a, .mobile-nav-panel a, .version-switch a, footer a, .upsell a{
+  .topnav a, .mobile-nav-panel a, footer a, .upsell a{
     transition:color var(--dur-quick) var(--ease), opacity var(--dur-quick) var(--ease);
   }
 
@@ -2269,17 +2263,21 @@
     font-size:11.5px; color:var(--line-strong); letter-spacing:0.02em;
     user-select:all;   /* one click selects the whole string to paste into a message */
   }
+@media (max-width: 700px) {
 
-  /* The mobile page padding at .force-mobile .page > section > .wrap is !important and
-     declared after the auth-fullscreen reset, so it won that cascade and kept 20px of
-     bottom padding under the sign-in card. On a screen this layout is supposed to fill
-     exactly, 20px is the difference between a page that cannot scroll and one that can
-     -- and any scroll at all is what starts the mobile toolbar collapsing. Last word on
-     the subject, and scoped to the takeover so every other page keeps its padding. */
-  body.auth-fullscreen.on-account .page > section > .wrap{
-    padding-top:0 !important;
-    padding-bottom:0 !important;
-  }
+
+    /* The mobile page padding at .app .page > section > .wrap is !important and
+       declared after the auth-fullscreen reset, so it won that cascade and kept 20px of
+       bottom padding under the sign-in card. On a screen this layout is supposed to fill
+       exactly, 20px is the difference between a page that cannot scroll and one that can
+       -- and any scroll at all is what starts the mobile toolbar collapsing. Last word on
+       the subject, and scoped to the takeover so every other page keeps its padding. */
+    body.auth-fullscreen.on-account .page > section > .wrap{
+      padding-top:0 !important;
+      padding-bottom:0 !important;
+    }
+}
+
 
   /* ---------- sign-in: lock the viewport ----------
      Even sized in svh this page could still scroll the document by a few pixels on a

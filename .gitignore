@@ -2,3 +2,6 @@
 
 # Arduino build output
 build/
+
+# Hero variants are build output; .github/banner.svg is the committed one.
+.github/hero-*.svg

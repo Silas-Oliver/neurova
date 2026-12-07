@@ -218,3 +218,11 @@ write("hero-lockup.svg", BASE
       + txt(wm_c, 162, 182, "#f4f6f4")
       + '<rect x="72" y="224" width="120" height="1.25" fill="#5FBF8F" fill-opacity="0.45"/>'
       + txt(tg_c, 72, 268, "#93AEA5"))
+
+# The chosen variant is copied to banner.svg, which is the file the README points at and
+# the only one committed. The hero-*.svg variants are build output kept out of git: run
+# this script to regenerate them all and compare before changing the choice.
+import shutil
+LIVE = "hero-lockup.svg"
+shutil.copyfile(os.path.join(OUT, LIVE), os.path.join(OUT, "banner.svg"))
+print(f"  banner.svg  <- {LIVE}")

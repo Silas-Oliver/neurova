@@ -51,7 +51,7 @@
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="shared.css?v=20261207-72">
+<link rel="stylesheet" href="shared.css?v=20261207-73">
 <script>
   // Hold the first paint until we know whether this visitor gets the site or the sign-in
   // page. Firebase reports auth state asynchronously, so without this the home page
@@ -272,7 +272,7 @@
     <div class="ec-faq">
       <details><summary>Why does contact have to be checked first?</summary><p>Every other reading rides on it. Loose contact produces the same result as no recovery.</p></details>
       <details><summary>Why dry electrodes instead of gel?</summary><p>Gel works better but is single-use. A glove you wear daily cannot depend on it.</p></details>
-      <details><summary>Does it work on a phone?</summary><p>Not yet. The browser feature that talks to your glove only exists on desktop Chrome and Edge.</p></details>
+      <details><summary>Which devices can connect to the glove?</summary><p>Chrome or Edge on a computer. Phones can view your data, history and account; the live hardware connection runs from a computer.</p></details>
       <details><summary>Where does my data go?</summary><p>To your account, or nowhere at all if you are not signed in.</p></details>
     </div>
   </section>
@@ -609,7 +609,7 @@
         </div>
         <div style="background:var(--panel); padding:22px;">
           <h3 style="margin-top:0;">Interface</h3>
-          <p style="color:var(--muted); font-size:14px;">Connects over Web Serial directly from the browser tab — no app install. Requires Chrome or Edge on desktop (Web Serial doesn't run on Safari or iPhone). Default baud rate 9600, adjustable in the test menu.</p>
+          <p style="color:var(--muted); font-size:14px;">Connects over Web Serial directly from the browser tab — no app install. Runs in Chrome or Edge on a computer. Default baud rate 9600, adjustable in the test menu.</p>
         </div>
       </div>
 
@@ -692,6 +692,6 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js"></script>
-<script src="shared.js?v=20261207-72"></script>
+<script src="shared.js?v=20261207-73"></script>
 </body>
 </html>

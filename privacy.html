@@ -11,14 +11,14 @@
 <link rel="apple-touch-icon" sizes="180x180" href="/icons/touch-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="shared.css?v=20261207-71">
+<link rel="stylesheet" href="shared.css?v=20261207-72">
 <!-- Standalone, and deliberately so. This page loads no Firebase, no shared.js and no
      service worker: it is the page an app store reviewer, a parent or a teacher opens
      cold, possibly before they trust the site at all, and it should render from HTML and
      CSS alone with nothing phoning home. It is also why this is its own file rather than
      another hash-routed section -- index.html redirects by device and drops the hash on
      the way, so a /#privacy link would quietly land on the home page instead. -->
-<link rel="stylesheet" href="legal.css?v=20261207-71">
+<link rel="stylesheet" href="legal.css?v=20261207-72">
 </head>
 <body>
 
@@ -44,9 +44,9 @@
   <h1>Privacy</h1>
   <p class="legal-date">Last updated 17 November 2026</p>
   <p class="legal-lede">
-    Neurova is a student engineering project, built and run by one person. There are no
-    advertisers, no analytics, and nothing here is sold or shared with anyone. This page
-    says exactly what is collected, where it goes, and how to get it back or delete it.
+    There are no advertisers, no analytics, and nothing here is sold or shared with anyone.
+    This page says exactly what is collected, where it goes, and how to get it back or
+    delete it.
   </p>
 </div>
 
@@ -95,14 +95,13 @@
   <p>
     Stored against your account: your email address, the display name you choose, and your
     calibration baseline. If you set a password, it is handled entirely by Google's
-    authentication service and stored only as a hash — it is never visible to this project
-    or to me.
+    authentication service and stored only as a hash — it is never visible to Neurova.
   </p>
   <h3>Signing in as a guest</h3>
   <p>
     Guest sign-in creates an account with no email address and no name attached. Sessions
     you log are stored against an anonymous identifier held in your browser, which means
-    two things worth knowing: nobody, including me, can connect that data to you — and if
+    two things worth knowing: nobody, Neurova included, can connect that data to you — and if
     you clear your browser's storage, the identifier is lost and that history can no longer
     be reached, including by you. Guest sign-in is meant for trying the app, not for
     keeping anything.
@@ -112,7 +111,7 @@
   <p>
     When you send a message, three fields are submitted: your name, the return address you
     give, and the message itself. Each submission goes two places at once — to a database
-    record and to a mailbox I read myself — because a single route can fail silently and a
+    record and to a mailbox read directly — because a single route can fail silently and a
     message that quietly vanishes is worse than one that bounces.
   </p>
   <p>
@@ -139,7 +138,7 @@
 
   <h2>Services this site relies on</h2>
   <p>
-    I run no servers of my own. Four outside services are involved, and because every one
+    Neurova runs no servers of its own. Four outside services are involved, and because every one
     of them is contacted directly by your browser, each necessarily sees your IP address —
     that is simply how loading a web page works, and it is true of every site you visit.
   </p>
@@ -147,35 +146,32 @@
     <li><strong>GitHub Pages</strong> — hosts and serves the site's files.</li>
     <li><strong>Google Firebase</strong> — provides sign-in and the database holding accounts, baselines and session records.</li>
     <li><strong>Google Fonts</strong> — serves the two typefaces the site is set in.</li>
-    <li><strong>Web3Forms</strong> — delivers contact form messages to my mailbox. Contacted only when you press send.</li>
+    <li><strong>Web3Forms</strong> — delivers contact form messages to the project's mailbox. Contacted only when you press send.</li>
   </ul>
   <p>
-    Each of these is a processor acting on this project's behalf, under its own privacy
-    terms. None of them is given your data for their own purposes by me, and no data is
-    ever sold, rented or traded.
+    Each of these is a processor acting on Neurova's behalf, under its own privacy
+    terms. None of them is given your data for their own purposes, and no data is ever sold, rented or traded.
   </p>
 
   <h2>Who can see your data</h2>
   <p>
     Database rules restrict every account's records so that only the signed-in owner of an
     account can read or write them. One person's baseline and history are not readable by
-    another person using the app. As the project's administrator I can see the contents of
-    the database, which means I can in principle open an account's session records; in
-    practice I have no reason to and do not. Contact form messages I do read, since
-    answering them is the point.
+    another person using the app. Administrator access to the database exists, as it must for the service to run, which
+    means an account's session records can in principle be opened; in practice there is no
+    reason to and they are not. Contact form messages are read, since answering them is the
+    point.
   </p>
 
   <h2>How long things are kept</h2>
   <p>
     Account data and session records are kept until you delete them — there is no automatic
-    expiry, because a recovery trend is only useful over months. Contact form messages are
-    kept so I can follow up on a conversation. Ask and I will delete yours.
+    expiry, because a recovery trend is only useful over months. Contact form messages are kept so a conversation can be followed up. Ask and yours will be deleted.
   </p>
 
   <h2>Getting your data, and deleting it</h2>
   <p>
-    Both live on the Account page, available to anyone signed in, with no need to ask me
-    first:
+    Both live on the Account page, available to anyone signed in, with no need to ask first:
   </p>
   <ul>
     <li><strong>Export my data</strong> downloads a JSON file holding your account details, your saved calibration baseline, and every session you have logged, each with its date.</li>
@@ -191,27 +187,9 @@
 
   <h2>Children</h2>
   <p>
-    This project is not aimed at children and I do not knowingly collect anything from a
-    child under 13. If you believe a child has created an account here, get in touch and I
-    will remove it.
-  </p>
-
-  <h2>Security, honestly stated</h2>
-  <p>
-    Sign-in, password handling and database access control are all Google's implementation
-    rather than mine, which is deliberate — they are far better at it than a solo project
-    would be. Everything is served over HTTPS. That said, this is a student project without
-    a security audit behind it, so the sensible advice is the ordinary advice: use a
-    password you do not reuse elsewhere, and do not put anything in the contact form you
-    would not want sitting in an inbox.
-  </p>
-
-  <h2>What this is not</h2>
-  <p>
-    Neurova Reach is a research and engineering project. It is not a medical device, it is
-    not cleared or approved by any regulator, and nothing it reports should be used to make
-    a decision about anyone's health or treatment. It measures electrode contact quality;
-    interpreting recovery is a clinician's job.
+    Neurova is not aimed at children and does not knowingly collect anything from a child
+    under 13. If you believe a child has created an account here, get in touch and it will
+    be removed.
   </p>
 
   <h2>Changes to this page</h2>
@@ -224,8 +202,7 @@
   <h2>Questions</h2>
   <p>
     Anything on this page, or any request about your own data, goes through the
-    <a href="./#contact">contact form</a> on the site. Messages reach me directly and I answer them
-    myself.
+    <a href="./#contact">contact form</a> on the site. Messages are read directly and answered.
   </p>
 
 </div>

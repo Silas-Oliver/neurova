@@ -3831,7 +3831,7 @@ window.Neurova = window.Neurova || {};
       // just invites it to retry with the field left blank.
       if(trapEl.value){
         contactForm.reset();
-        setStatus('Sent. I read these myself and will reply to the address you gave.', 'ok');
+        setStatus('Sent. Every message is read directly, and a reply will go to the address you gave.', 'ok');
         return;
       }
 
@@ -3870,7 +3870,7 @@ window.Neurova = window.Neurova || {};
         setStatus('That did not send. Check your connection and try again.', 'err');
       } else {
         contactForm.reset();
-        setStatus('Sent. I read these myself and will reply to the address you gave.', 'ok');
+        setStatus('Sent. Every message is read directly, and a reply will go to the address you gave.', 'ok');
       }
 
       sending = false;

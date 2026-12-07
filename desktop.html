@@ -51,7 +51,7 @@
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="shared.css?v=20261207-71">
+<link rel="stylesheet" href="shared.css?v=20261207-72">
 <script>
   // Hold the first paint until we know whether this visitor gets the site or the sign-in
   // page. Firebase reports auth state asynchronously, so without this the home page
@@ -581,7 +581,7 @@
     <div class="wrap" style="padding-top:56px; padding-bottom:56px;">
       <div class="section-head">
         <h2>Specs / About</h2>
-        <p>A wearable peripheral nerve recovery tracking glove, built as a hands-on science and engineering project with a real-world medical application in mind.</p>
+        <p>A wearable peripheral nerve recovery tracking glove. Electrode contact is measured on every session, calibrated per person, and tracked over time.</p>
       </div>
 
       <div data-upsell-soft data-upsell="Nothing on this page needs an account — but keeping a baseline across devices does."></div>
@@ -622,12 +622,12 @@
         <div style="display:flex; align-items:center; gap:12px;"><span class="status-chip-sm st-live">Live</span><span>Calibration</span></div>
         <div style="display:flex; align-items:center; gap:12px;"><span class="status-chip-sm st-next">Next</span><span>Reaction-time test</span></div>
         <div style="display:flex; align-items:center; gap:12px;"><span class="status-chip-sm st-next">Next</span><span>Baseline recording</span></div>
-        <div style="display:flex; align-items:center; gap:12px;"><span class="status-chip-sm st-planned">Planned</span><span>Session logging</span></div>
-        <div style="display:flex; align-items:center; gap:12px;"><span class="status-chip-sm st-planned">Planned</span><span>Recovery tracking over time</span></div>
+        <div style="display:flex; align-items:center; gap:12px;"><span class="status-chip-sm st-live">Live</span><span>Session logging</span></div>
+        <div style="display:flex; align-items:center; gap:12px;"><span class="status-chip-sm st-live">Live</span><span>Recovery tracking over time</span></div>
       </div>
 
       <div class="data-note" style="margin-top:28px;">
-        Readings are taken in the browser and stay there. If you sign in, your baseline and sessions are saved to the project's database, and the contact form sends a message. Data shown on the Data page is sample and simulated only, clearly labeled as such, until session logging is actually built.
+        Readings are taken in the browser and stay there. Sign in and your baseline and sessions are saved to your account. The Data page charts your own sessions once you have logged any; until then it shows clearly labelled sample data so the view is never empty.
       </div>
     </div>
   </section>
@@ -639,7 +639,7 @@
       <div class="contact-layout">
         <div class="contact-intro">
           <h2>Contact</h2>
-          <p>Questions about the glove, the measurements, or the project itself. Messages come straight to me and I answer them myself.</p>
+          <p>Questions about the glove, the measurements, or the project itself. Every message is read and answered directly.</p>
         </div>
 
         <form id="contactForm" class="contact-form auth-card" novalidate>
@@ -672,7 +672,7 @@
     <div class="wrap" style="padding-top:56px; padding-bottom:56px; max-width:480px; margin:0 auto;">
       <div class="section-head">
         <h2>Account</h2>
-        <p>Sign in to keep future session data tied to you across devices. Session logging itself isn't built yet — this just gets your account ready for when it is.</p>
+        <p>Sign in to keep your calibration baseline and session history tied to you across devices.</p>
       </div>
       <div id="accountPanel"></div>
     </div>
@@ -680,8 +680,7 @@
 </div><!-- /page-account -->
 
   <footer>
-    Readings stay in this tab unless you sign in to save them. Requires Chrome or Edge on desktop for the connect button to work.
-    <span class="footer-sep">&middot;</span><a href="privacy.html">Privacy</a><span class="footer-sep">&middot;</span><a href="terms.html">Terms</a>
+    <a href="privacy.html">Privacy</a><span class="footer-sep">&middot;</span><a href="terms.html">Terms</a>
     <span class="footer-sep">&middot;</span><span class="site-version" data-version title="Build currently loaded in this tab">&mdash;</span>
   </footer>
   <div class="version-switch"><a href="mobile.html" onclick="setNeurovaVersion('mobile')">Switch to mobile version</a></div>
@@ -693,6 +692,6 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js"></script>
-<script src="shared.js?v=20261207-71"></script>
+<script src="shared.js?v=20261207-72"></script>
 </body>
 </html>

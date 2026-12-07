@@ -8,10 +8,10 @@
 
 <p align="center">
   <a href="https://neurovatech.me"><img alt="Live site" src="https://img.shields.io/badge/live-neurovatech.me-2F6E63?style=for-the-badge"></a>
-  <img alt="Arduino" src="https://img.shields.io/badge/hardware-Arduino-00979D?style=for-the-badge&logo=arduino&logoColor=white">
-  <img alt="Web Serial" src="https://img.shields.io/badge/link-Web%20Serial-1C2B27?style=for-the-badge">
-  <img alt="Web Bluetooth" src="https://img.shields.io/badge/link-Web%20Bluetooth-0A84FF?style=for-the-badge&logo=bluetooth&logoColor=white">
-  <img alt="PWA" src="https://img.shields.io/badge/app-PWA-5A0FC8?style=for-the-badge&logo=pwa&logoColor=white">
+  <a href="firmware/"><img alt="Arduino firmware" src="https://img.shields.io/badge/hardware-Arduino-00979D?style=for-the-badge&logo=arduino&logoColor=white"></a>
+  <a href="https://developer.mozilla.org/en-US/docs/Web/API/Web_Serial_API"><img alt="Web Serial API" src="https://img.shields.io/badge/link-Web%20Serial-1C2B27?style=for-the-badge"></a>
+  <a href="https://developer.mozilla.org/en-US/docs/Web/API/Web_Bluetooth_API"><img alt="Web Bluetooth API" src="https://img.shields.io/badge/link-Web%20Bluetooth-0A84FF?style=for-the-badge&logo=bluetooth&logoColor=white"></a>
+  <a href="https://neurovatech.me"><img alt="Installable PWA" src="https://img.shields.io/badge/app-PWA-5A0FC8?style=for-the-badge&logo=pwa&logoColor=white"></a>
 </p>
 
 <p align="center">

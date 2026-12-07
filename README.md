@@ -15,7 +15,6 @@
 </p>
 
 <p align="center">
-  <a href="#the-problem-with-surface-emg">The problem</a> •
   <a href="#features">Features</a> •
   <a href="#how-a-session-runs">A session</a> •
   <a href="#the-signal-path">Signal path</a> •
@@ -25,21 +24,6 @@
 </p>
 
 ---
-
-## The problem with surface EMG
-
-Surface EMG fails quietly. When an electrode lifts, dries out or sits a centimetre from
-where it should, the signal flattens — and a flat trace from a lifted electrode looks
-exactly like a flat trace from a dead amplifier. Most setups give no way to tell the two
-apart, so every session carries a doubt that never resolves, and the data quietly stops
-meaning anything.
-
-Reach measures the contact itself, first, every time. Before a muscle reading is taken,
-a known divider is driven through the same two electrodes and the resistance between
-them is reported against a baseline captured on that person's own skin.
-
-The number is not the point. The point is that whatever happens afterwards has one
-explanation instead of two.
 
 ## Features
 

@@ -27,32 +27,75 @@ redirect shim, Google's mobile-first indexing gets the single URL it prefers, an
 duplicate-content problem disappears instead of being papered over with the canonical
 tags now in place.
 
+**This is not a merge.** `mobile.html` is a strict superset of `desktop.html`:
+**zero** IDs and **one** class exist only in desktop, and that class is `force-desktop`
+itself. Headings are identical but for one. So the work is: keep `mobile.html`, make
+its extra parts responsive, delete `desktop.html`, serve the result at `/`.
+
+That distinction decides the whole cost. Merging two documents would produce **93
+duplicate IDs** — every one of them live, every `getElementById` silently resolving to
+whichever copy came first, which is a bug this project has already paid for once with
+`panelStatusText`. Starting from the superset means there is never a second copy and
+that entire class of failure does not arise.
+
 **Measured cost.**
 
 - **129 CSS rules** are gated on a body class: 103 on `.force-mobile`, 26 on
   `.force-desktop`. Most convert mechanically — `.force-mobile X` becomes
-  `@media (max-width: 700px) { X }`. The ones to check by hand are those that are not
-  really about width.
-- **1,553 lines** across the two HTML files, carrying the **same six pages**, so the
-  structures line up rather than needing reconciliation.
-- **Mobile-only markup**: the `.ios-tabbar` dock and the dashboard block
-  (`dashStatusText`, `dashBaseline`, `dashContact`, `dashDot`, `dashStatusSub`). These
-  can live in one document and be shown or hidden by media query.
+  `@media (max-width: 700px) { X }`.
+- **Mobile-only markup** stays and hides above the breakpoint: the `.ios-tabbar` dock
+  and the dashboard block (5 IDs, 19 classes).
 - **The JavaScript already survives it.** `isMobileLayout()` falls back to
   `matchMedia('(max-width: 860px)')`, so dropping its body-class check leaves the
   passwordless-link flow working unchanged.
 
-**Traps.**
+**Consequences, worst first.**
 
-- `?view=desktop` and the stored `neurovaSiteVersion` preference become meaningless.
-  Remove them and the footer switch rather than leaving dead controls behind.
-- That version switch is currently the only escape from a wrong layout, and it needed
-  two separate fixes to work at all. With one layout the whole mechanism goes, and so
-  does the bug class.
-- Icon and manifest links consolidate into one head. This project has already paid
-  twice for having them in three places.
-- `body.auth-fullscreen.on-account` rules assume the body class. Check those
-  specifically; they carry the sign-in layout.
+1. **`desktop.html` and `mobile.html` must keep existing, as redirect stubs, for
+   good.** The manifest's `start_url` is `/mobile.html`, and an iOS web clip bakes
+   its start URL in at install time — changing the manifest does not reach a shortcut
+   that is already on someone's home screen. Delete the file and every installed copy
+   of the app opens a 404. Bookmarks and shared links have the same problem, less
+   severely. GitHub Pages cannot issue a 301, so these stubs redirect in JavaScript or
+   by meta refresh; search engines honour both, just more slowly than a real 301.
+
+2. **Specificity shifts under all 103 mobile rules.** `.force-mobile .btn` scores
+   (0,2,0); `@media { .btn }` scores (0,1,0), because a media query adds nothing. Any
+   of those rules that was quietly winning a fight against another single-class rule
+   now loses it. This is the likeliest source of silent visual breakage, and it will
+   not announce itself. Either keep a wrapper class to hold specificity constant, or
+   convert in batches and look at each page after every batch.
+
+3. **Three breakpoints have to agree that currently never meet.** Routing in
+   `index.html` splits at 700px, `isMobileLayout()` at 860px, and `shared.css` uses
+   both. Separate files meant the body class decided and the numbers never had to
+   match. One file means the band between 700 and 860px is governed by whichever rule
+   happens to apply. Pick one number first, then convert.
+
+4. **The passwordless sign-in flow becomes resize-sensitive.** `useLinkFlow()` is true
+   when `isMobileLayout()` is, so on one responsive page a window dragged across the
+   breakpoint swaps the sign-in method mid-flow. Decide the flow once at load and hold
+   it for the session.
+
+5. **Dead mechanisms to remove, not leave lying around**: `?view=desktop`, the stored
+   `neurovaSiteVersion`, the footer version switch, and the fixed switch bar in the
+   sign-in takeover together with the clearance padding added for it. That switch is
+   currently the only escape from a wrong layout and it needed two separate fixes to
+   work; with one layout the mechanism and its bug class both go.
+
+6. **`body.auth-fullscreen.on-account` rules assume the body class** and carry the
+   sign-in layout. Check them specifically rather than converting them in bulk.
+
+7. **Desktop visitors download the dock and dashboard markup they never see.** A few
+   KB, and it is arguably a gain: more text in the raw HTML. Hide it with
+   `display:none` so screen readers skip it too.
+
+8. **Icon and manifest links consolidate into one head.** A net win — this project has
+   already paid twice for having them in three places.
+
+**Untouched by any of this**: the Firestore rules, stored sessions, calibration
+baselines, consent records, existing accounts, the build identifier (it reads its own
+`?v=`), and `privacy.html` / `terms.html`, which are standalone.
 
 **Pass:** `/` returns home-page content in raw HTML with no redirect. The same URL at
 390px and 1400px gives the mobile and desktop layouts. No horizontal overflow at 360px.

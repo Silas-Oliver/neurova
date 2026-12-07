@@ -111,13 +111,52 @@ the app without an account, not to hide what the project is — and right now it
 both. Contact in particular is unreachable for the one person most likely to need it:
 somebody who cannot sign in and wants to say so.
 
-**Where.** `showPage()` in `shared.js`: `OPEN_PAGES` becomes the public list rather
-than just `['account']`. `routeOnFirstResolve` stops bouncing a signed-out arrival that
-has landed on a public page.
+**Consequences, worst first.**
 
-**What does not change.** The Firestore rules. They are what actually protects anyone's
-data, and nothing in this plan touches them. The route gate was always a UX
-convention — anyone with devtools could step around it.
+1. **The mobile dock disappears for every signed-out visitor.**
+   `.force-mobile.auth-fullscreen .ios-tabbar { display:none !important; }` is not
+   scoped to the account page, and `auth-fullscreen` is set by
+   `takeover = !!firebaseReady && (!currentUser || needsOnboarding())` — which is true
+   on *every* page when signed out. Open Home to the public and somebody arriving from
+   a search result on a phone gets no bottom navigation at all, which on mobile is the
+   whole navigation. Fix `takeover` to mean "signed out **and** on the account page"
+   before anything else, or this ships broken and looks like a CSS accident.
+
+2. **Two separate mechanisms have to change, not one.** `OPEN_PAGES` in `showPage()`
+   governs navigation, but `routeOnFirstResolve()` independently sends every signed-out
+   *arrival* to the account page. Change only `OPEN_PAGES` and `/` still answers a
+   crawler with the sign-in form, which is the entire thing this was meant to fix.
+
+3. **The contact form has to work unauthenticated.** It writes to the Firestore
+   `messages` collection. If that rule requires `request.auth != null`, a public
+   contact form fails on the database path — though a message still arrives, because
+   the form posts to Web3Forms in parallel and only reports failure when both routes
+   fail. Check the rule in the Firebase console before shipping; it is the one thing
+   here that cannot be verified from the repository.
+
+4. **The Connect button on Home becomes a dead end.** The hero reads "Connect your
+   glove". A signed-out visitor can click it, pair real hardware over Bluetooth or
+   Serial, and then find the Test menu gated. Either send that button to sign-in, or
+   make the Test menu public too and let the prompts do the work.
+
+5. **Sign-up pressure drops. That is the trade, not a defect.** Today every visitor
+   meets a wall and has to choose. Afterwards somebody can read the entire project and
+   never make an account — the opposite of the instruction that produced the gate. The
+   upsell prompts are what is left of that pressure.
+
+6. **The prompt copy was written for people who had already passed a wall.** "You're
+   not signed in. Nothing you run here will be saved" reads differently to somebody who
+   arrived from a search result and does not yet know what the site is.
+
+**What does not change, and it is more than it sounds.** No public page reads user
+data: there is no `loadSessions`, `cachedProfile` or `currentUser` read tied to Home,
+Specs or Contact. The Firestore rules are untouched, and they are what actually
+protects anyone's records.
+
+Most importantly, **the content on those three pages is already public.** It sits in
+the raw HTML and anyone can `curl` it today. The gate only ever hid it from the
+rendered view — from people, and from search engines, but never from anybody who
+looked. Un-gating exposes nothing that was not already there to read.
 
 **Trap.** Do not detect crawlers and serve them content that people cannot see. That is
 cloaking, the penalty is deindexing, and it is strictly worse than the current state.

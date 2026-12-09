@@ -27,6 +27,33 @@
 <meta name="twitter:title" content="Neurova Reach — A Glove That Tracks Nerve Recovery">
 <meta name="twitter:description" content="A compression glove that measures electrode contact and logs nerve recovery sessions over time.">
 <meta name="twitter:image" content="https://neurovatech.me/icons/touch-512.png">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": "https://neurovatech.me/#website",
+      "name": "Neurova",
+      "url": "https://neurovatech.me/",
+      "publisher": { "@id": "https://neurovatech.me/#organization" }
+    },
+    {
+      "@type": "Organization",
+      "@id": "https://neurovatech.me/#organization",
+      "name": "Neurova",
+      "url": "https://neurovatech.me/",
+      "logo": "https://neurovatech.me/favicon-512.png"
+    }
+  ]
+}
+</script>
+<!-- SVG first: browsers that take one get the adaptive, resolution-independent
+     version. The PNG ladder below is the fallback, kept down to 96 so nothing
+     that already cached that URL starts 404ing. -->
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="icon" type="image/png" sizes="512x512" href="/favicon-512.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png">
 <link rel="icon" type="image/png" sizes="96x96" href="/favicon-96x96.png">
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#f4f6f4">
@@ -58,7 +85,7 @@
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="shared.css?v=20261207-76">
+<link rel="stylesheet" href="shared.css?v=20261208-77">
 <script>
   // Hold the first paint until we know whether this visitor gets the site or the sign-in
   // page. Firebase reports auth state asynchronously, so without this the home page
@@ -775,7 +802,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js"></script>
-<script src="shared.js?v=20261207-76"></script>
+<script src="shared.js?v=20261208-77"></script>
 <script>
 // Keeps the phone dashboard's status tile in step with the header chip that shared.js
 // already maintains, rather than duplicating connection logic. The metric tiles read the

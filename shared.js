@@ -35,6 +35,8 @@ window.Neurova = window.Neurova || {};
     try{ d = sessionStorage.getItem(DEST_KEY); sessionStorage.removeItem(DEST_KEY); }catch(e){}
     return (d && PAGES.includes(d)) ? d : null;
   }
+  // Published because the auth module needs it too, and it lives in this one.
+  window.Neurova.isPublicPage = (name) => OPEN_PAGES.includes(name);
   window.Neurova.rememberDestination = rememberDestination;
   window.Neurova.takeDestination = takeDestination;
 
@@ -2374,7 +2376,9 @@ window.Neurova = window.Neurova || {};
     const landing = (location.hash || '#home').slice(1);
     // A public landing is left alone. Bouncing it was what answered every crawler, and
     // every first-time visitor, with the sign-in form instead of the site.
-    if(OPEN_PAGES.indexOf(landing) !== -1 || landing === ''){ revealSite(); return; }
+    if(landing === '' || (window.Neurova.isPublicPage && window.Neurova.isPublicPage(landing))){
+      revealSite(); return;
+    }
     if(window.Neurova.rememberDestination) window.Neurova.rememberDestination(landing);
 
     authMode = hasAccountBefore() ? 'login' : 'signup';

@@ -3113,7 +3113,7 @@ window.Neurova = window.Neurova || {};
   function renderGuest(){
     if(!accountPanel) return;
     accountPanel.innerHTML = `
-      <div class="auth-card">
+      <div class="auth-card account-card">
         <div class="auth-signed-in-row">
           <div class="auth-avatar">G</div>
           <div>
@@ -3259,7 +3259,7 @@ window.Neurova = window.Neurova || {};
         </div>`;
 
     accountPanel.innerHTML = `
-      <div class="auth-card">
+      <div class="auth-card account-card">
         <div class="auth-signed-in-row">
           <div class="auth-avatar">${initials(name)}</div>
           <div class="account-identity">

@@ -967,6 +967,40 @@
     .account-stat-label{flex:none;}
   }
   .danger-zone-wrap{margin-top:22px; padding-top:18px; border-top:1px solid var(--line);}
+
+  /* The phone's treatment of this card, carried up to the desktop because it is simply
+     the better-looking of the two. Nothing here is new -- all of it already existed
+     inside the 700px media query under .app, and was only ever unavailable on a wide
+     screen.
+
+     The two radius variables do most of the work. The mobile scope redeclares them from
+     4px and 10px to 10px and 13px, and a custom property applies to the element that
+     declares it as well as to its descendants, so setting them here rounds the card, the
+     summary rows and every button inside it from one place, without a single rule naming
+     a border-radius.
+
+     The rest is the card trading a hard border for a soft shadow, and the ghost button
+     trading a grey outline for a tinted fill -- which is the change that makes Export my
+     data read as a peer of Log out rather than as something switched off. The tint is
+     the same literal the mobile rule uses. Applied to the guest panel too, since that is
+     the same card on the same tab and the two would otherwise disagree. */
+  .account-card{
+    --radius:10px;
+    --radius-lg:13px;
+    border:none;
+    box-shadow:0 1px 2px rgba(0,0,0,0.05);
+  }
+  .account-card .btn{
+    font-size:17px; font-weight:590; padding:13px 18px;
+    min-height:48px;   /* Apple's 44pt touch minimum, with room to spare */
+  }
+  .account-card .btn-ghost{
+    background:rgba(47,110,99,0.10); border:none;
+    color:var(--primary); text-decoration:none;
+  }
+  .account-card .btn-ghost:hover{ background:rgba(47,110,99,0.16); border-color:transparent; }
+  /* Side by side and sharing the width, rather than each hugging its own label. */
+  .account-card .auth-actions .btn{flex:1 1 auto;}
   .btn-text-danger{
     background:none; border:none; padding:0; color:#b23b2e; font-size:13px;
     cursor:pointer; text-decoration:underline; font-family:'IBM Plex Sans', sans-serif;

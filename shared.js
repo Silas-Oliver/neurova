@@ -3142,6 +3142,57 @@ window.Neurova = window.Neurova || {};
     document.getElementById('guestLeaveBtn').addEventListener('click', () => leave('login'));
   }
 
+  // What the account actually holds. Read once per sign-in and cached, because
+  // renderSignedIn runs on every state change -- opening the delete confirmation,
+  // cancelling it, a finished export -- and none of those should re-read the history.
+  // null means not asked yet; 'failed' means the read did not come back, so the panel can
+  // say so rather than show a confident zero.
+  let accountSummary = null;
+  let accountSummaryPending = false;
+
+  function ensureAccountSummary(){
+    if(accountSummary !== null || accountSummaryPending) return;
+    accountSummaryPending = true;
+    (async () => {
+      let next = 'failed';
+      try{
+        const sessions = window.Neurova.loadSessions ? await window.Neurova.loadSessions(5000) : null;
+        if(Array.isArray(sessions)){
+          // loadSessions ends on out.reverse(), so the array is oldest-first and the most
+          // recent session is the LAST element. Reading [0] would report the first session
+          // this account ever logged as the latest one.
+          const latest = sessions.length ? sessions[sessions.length - 1] : null;
+          next = {
+            count: sessions.length,
+            lastMs: (latest && typeof latest.atMs === 'number') ? latest.atMs : null
+          };
+        }
+      }catch(e){ console.error('Account summary unavailable:', e); }
+      accountSummary = next;
+      accountSummaryPending = false;
+      // Only redraw if the signed-in panel is still the thing on screen.
+      if(document.getElementById('accountSummary')) renderSignedIn();
+    })();
+  }
+
+  // fmtOhms already does this, but it lives in the other IIFE in this file and is not on
+  // the window.Neurova bridge, so it cannot be reached from here.
+  function fmtBaselineOhms(v){
+    if(typeof v !== 'number' || !isFinite(v)) return null;
+    if(Math.abs(v) >= 1e6) return (v / 1e6).toFixed(2) + ' MΩ';
+    if(Math.abs(v) >= 1e3) return (v / 1e3).toFixed(1) + ' kΩ';
+    return Math.round(v) + ' Ω';
+  }
+
+  function fmtSessionWhen(ms){
+    if(typeof ms !== 'number' || !isFinite(ms)) return null;
+    const days = Math.floor((Date.now() - ms) / 86400000);
+    if(days <= 0) return 'Today';
+    if(days === 1) return 'Yesterday';
+    if(days < 30) return days + ' days ago';
+    return new Date(ms).toLocaleDateString(undefined, { month: 'short', year: 'numeric' });
+  }
+
   function renderSignedIn(){
     if(!accountPanel) return;
     const name = displayNameOf(currentUser);
@@ -3185,21 +3236,43 @@ window.Neurova = window.Neurova || {};
       deleteSection = `<button class="btn-text-danger" id="deleteAccountBtn">Delete account</button>`;
     }
 
+    ensureAccountSummary();
+    const baselineText = (cachedProfile && typeof cachedProfile.calibrationBaseline === 'number')
+      ? fmtBaselineOhms(cachedProfile.calibrationBaseline) : null;
+    const sum = accountSummary;
+    const haveSum = sum && sum !== 'failed';
+    const stat = (value, label) => `
+          <div class="account-stat">
+            <span class="account-stat-label">${label}</span>
+            <span class="account-stat-value">${value}</span>
+          </div>`;
+    // Three states per figure: still reading, read failed, and a real answer. A failed
+    // read shows a dash rather than a zero, because "0 sessions" and "we could not ask"
+    // are very different things to tell someone about their own history.
+    const summaryBlock = `
+        <div class="account-stats" id="accountSummary">
+          ${stat(sum === 'failed' ? '—' : (haveSum ? sum.count : '…'), 'Sessions')}
+          ${stat(baselineText || 'Not set', 'Baseline')}
+          ${stat(sum === 'failed' ? '—'
+                 : (haveSum ? (sum.count ? (fmtSessionWhen(sum.lastMs) || '—') : 'None yet')
+                            : '…'), 'Last session')}
+        </div>`;
+
     accountPanel.innerHTML = `
       <div class="auth-card">
         <div class="auth-signed-in-row">
           <div class="auth-avatar">${initials(name)}</div>
-          <div>
-            <div style="font-weight:600;">${name}</div>
-            <div style="color:var(--muted); font-size:12.5px;">${showEmailSecondary ? currentUser.email : 'Signed in'}</div>
+          <div class="account-identity">
+            <div class="account-name">${esc(name)}</div>
+            <div class="account-email">${showEmailSecondary ? esc(currentUser.email) : 'Signed in'}</div>
           </div>
         </div>
         ${since ? `<div class="member-since">Member since ${since}</div>` : ''}
+        ${summaryBlock}
         <div class="auth-actions">
-          <button class="btn btn-ghost" id="logoutBtn" ${authBusy ? 'disabled' : ''}>Log out</button>
+          <button class="btn btn-primary" id="logoutBtn" ${authBusy ? 'disabled' : ''}>Log out</button>
           <button class="btn btn-ghost" id="exportDataBtn" ${exportBusy ? 'disabled' : ''}>${exportBusy ? 'Preparing export…' : 'Export my data'}</button>
         </div>
-        <div class="auth-note">Session logging isn't built yet, so there's nothing to sync across devices just yet — but your account is ready for when it is.</div>
         <div class="danger-zone-wrap">${deleteSection}</div>
       </div>`;
     document.getElementById('logoutBtn').addEventListener('click', async () => {
@@ -3735,7 +3808,7 @@ window.Neurova = window.Neurova || {};
       const previousUid = currentUser ? currentUser.uid : null;
       currentUser = user;
       const newUid = user ? user.uid : null;
-      if(!user){ authFlow = 'credentials'; usePasswordFallback = false; onboardStep = 0; authMode = 'login'; confirmingDelete = false; deleteError = ''; needsReauth = false; cachedProfile = null; calibLoadFailed = false; }
+      if(!user){ authFlow = 'credentials'; usePasswordFallback = false; onboardStep = 0; authMode = 'login'; confirmingDelete = false; deleteError = ''; needsReauth = false; cachedProfile = null; calibLoadFailed = false; accountSummary = null; accountSummaryPending = false; }
       authError = '';
       authBusy = false;
       renderAccountPanel();

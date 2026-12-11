@@ -3257,7 +3257,7 @@ window.Neurova = window.Neurova || {};
           </div>
           ${inner}
         </div>
-        ${o.minimal ? '' : `<div class="auth-split-art"><img src="login-art.jpg" alt="" decoding="async" loading="lazy" width="896" height="1200"></div>`}
+        ${o.minimal ? '' : `<div class="auth-split-art"><img src="login-art.jpg" alt="" decoding="async" loading="lazy"></div>`}
       </div>`;
   }
 

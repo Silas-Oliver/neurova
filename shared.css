@@ -1947,6 +1947,18 @@
   }
   #page-home .ec-intro h1 .ec-h-line{ animation:ecHeadRise .72s cubic-bezier(.22,1,.36,1) both; }
   #page-home .ec-intro h1 .muted-line{ animation:ecHeadRise .72s cubic-bezier(.22,1,.36,1) .13s both; }
+
+  /* The auth gate hides the body with visibility:hidden until Firebase reports who this
+     visitor is, and visibility:hidden does not pause a running animation -- it only stops
+     you seeing it. So the hero's fade was playing to a blank screen, and whatever was
+     left when Firebase answered was all anyone got: most of it on a fast connection, none
+     of it on a slow one, and a different amount every visit. That inconsistency is what
+     reads as a dropped-frame stutter; the animation itself measures a clean 60fps.
+     Pausing it under the gate holds it at its first frame, so it starts when the page
+     actually becomes visible and always plays in full. Both selectors carry #page-home so
+     they outrank the shorthand above, which sets play-state to running by implication. */
+  html.auth-pending #page-home .ec-intro h1 .ec-h-line,
+  html.auth-pending #page-home .ec-intro h1 .muted-line{ animation-play-state:paused; }
   @media (prefers-reduced-motion: reduce){
     #page-home .ec-intro h1 .ec-h-line,
     #page-home .ec-intro h1 .muted-line{ animation:none; }

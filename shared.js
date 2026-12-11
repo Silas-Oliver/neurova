@@ -3473,7 +3473,7 @@ window.Neurova = window.Neurova || {};
     // mode to toggle between.
     if(useLinkFlow()){
       accountPanel.innerHTML = authShell(`
-        <h2 class="auth-headline">Progress you can see, not just feel</h2>
+        <h2 class="auth-headline">Recovery you can see, not just feel</h2>
         <div class="auth-card">
           ${authErrorBlock()}
           <button type="button" class="btn-google" id="googleSignInBtn" ${authBusy ? 'disabled' : ''}>
@@ -3542,7 +3542,7 @@ window.Neurova = window.Neurova || {};
     // them — which is exactly how the brand mark ended up in two slightly different
     // versions.
     accountPanel.innerHTML = authShell(`
-        <h2 class="auth-headline">Progress you can see, not just feel</h2>
+        <h2 class="auth-headline">Recovery you can see, not just feel</h2>
         <p class="auth-tagline">A personal record of nerve recovery, session by session</p>
       <div class="auth-card">
         <p class="auth-sub">${isSignup ? 'A name, an email, and a password — nothing else is collected.' : 'Log in to the account you set up earlier.'}</p>

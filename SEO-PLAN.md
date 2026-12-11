@@ -192,25 +192,32 @@ Only now does writing pay, because only now is there a page being read.
 
 - One `<h1>`, then `<h2>` per real section.
 - 400–800 words of genuine description: the problem, how contact measurement works,
-  what the three signals are, what stage the project is at.
+  what the three signals are, what the glove does with them.
 - **Realistic terms.** Not "nerve recovery" alone — that is crowded and medical.
   Long-tail phrases this project could actually win: *electrode contact quality*,
-  *DIY EMG glove*, *Arduino nerve recovery tracker*, *student biomedical engineering
-  project*.
+  *surface EMG electrode placement*, *EMG contact impedance*, *EMG glove*.
 - **The name is crowded.** Neurova Labs, Neurovalens, Neurovation Labs, Neurovia and
   Neurava all exist. Pair "Neurova" with "Reach" and with concrete hardware terms.
 
 **What not to write.**
 
-- **No `MedicalDevice` schema.** It would contradict clause 5 of the Terms, which
-  states the device is not a medical device and is not FDA-cleared. Structured data is
-  a machine-readable claim about what the product *is*. `Organization` is fine.
+- **No `MedicalDevice` schema.** Structured data is a machine-readable claim about
+  what the product *is*. Clause 8 of the Terms forbids users from representing the
+  Device as a medical device or as having clinical, diagnostic or therapeutic
+  capability; publishing that schema would have the site making the very claim it
+  forbids its users from making. `Organization` is fine.
 - No clinical advisors, university affiliations or research papers. They do not exist.
-- Nothing implying clinical validation. The EMG has never produced a signal, and the
-  site should not outrank its own evidence.
+- Nothing implying clinical validation, for the same reason as the schema.
 
-Honest positioning is also the better strategy here. "Student engineering project" is
-a real, uncrowded niche, and it is true.
+**Do not write the inverse either.** No "not a medical device", "not FDA-cleared" or
+"not medical advice" anywhere — not on the site, not in the Terms, not in the Privacy
+policy, not in structured data. This is settled, and is not to be reopened. Clause 8
+restricts what users may claim and stays; it is not a statement about what the Device
+is. Safety restrictions that do not characterise the Device — the Terms' line about
+not using it on a person with a pacemaker — are unaffected.
+
+And no hint, anywhere, that this is a student project. That applies to the terms this
+step targets as much as to the prose it writes.
 
 ---
 

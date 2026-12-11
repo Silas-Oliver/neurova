@@ -226,3 +226,40 @@ import shutil
 LIVE = "hero-lockup.svg"
 shutil.copyfile(os.path.join(OUT, LIVE), os.path.join(OUT, "banner.svg"))
 print(f"  banner.svg  <- {LIVE}")
+
+# ---------- 4. SOCIAL CARD : what a pasted link unfurls into ----------
+# Deliberately not the banner. The banner sits on a product repo, so it leads with the
+# product; this card represents the whole site, whose title and description lead with the
+# company, and a preview that argued the opposite would be the one inconsistency a reader
+# sees first. Hence NEUROVA alone, and a line about what the company builds.
+#
+# Also a different shape. Preview cards are cut for 1.91:1, so this is authored at
+# 1200x630 rather than letterboxed from the 1200x400 banner, which lets the grid and the
+# trace reach the real edges. No rounded corners: the card is drawn edge to edge.
+
+CARD_W, CARD_H = 1200, 630
+CARD_TAG = "Instruments that make nerve recovery visible"
+
+def card(name, wordmark, tagline):
+    wm, _ = outline(SG, wordmark, 58, 0.035, 600)
+    tg, _ = outline(SAN, tagline, 21, 0.012)
+    body = (f'<rect width="{CARD_W}" height="{CARD_H}" fill="#0f1f1b"/>'
+            + grid(CARD_W, CARD_H, "#8ED8B7", 0.04)
+            + trace(CARD_H - 6, 34, "#5FBF8F", 0.16, 2)
+            + mark(110, 255, 4.0, "#8ED8B7")
+            + txt(wm, 162, 275, "#f4f6f4")
+            + '<rect x="72" y="317" width="120" height="1.25" fill="#5FBF8F" fill-opacity="0.45"/>'
+            + txt(tg, 72, 361, "#93AEA5"))
+    svg = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {CARD_W} {CARD_H}" '
+           f'width="{CARD_W}" height="{CARD_H}" role="img" '
+           f'aria-label="{wordmark}. {tagline}">\n{body}\n</svg>\n')
+    p = os.path.join(OUT, name)
+    open(p, "w").write(svg)
+    import xml.dom.minidom as m; m.parse(p)
+    print(f"  {name:22} {len(svg):>7} bytes")
+
+card("og-card.svg", "NEUROVA", CARD_TAG)
+
+# og-card.svg is the source; the served file is og-card.png at the repository root,
+# because link preview scrapers do not take SVG. Rasterise it at exactly 1200x630 after
+# changing anything here -- see the note in SEO-PLAN.md for how.

@@ -15,7 +15,7 @@
      walks the head in order, and this used to sit fifteenth, behind eight icons, the
      manifest and an external font sheet. It is the one file the page cannot be read
      without; the icons can wait. -->
-<link rel="stylesheet" href="shared.css?v=20261210-86">
+<link rel="stylesheet" href="shared.css?v=20261210-87">
 <meta name="description" content="Neurova builds instruments that make nerve recovery visible. The Reach glove measures signal strength and logs every session.">
 <!-- Canonical points at the root, not at this file. desktop.html and mobile.html are
      the same content at two addresses, which is duplicate content to a search engine,
@@ -192,7 +192,10 @@
   <section class="ios-dash">
     <div class="product-lockup">
       <span class="lockup-company">NEUROVA</span>
-      <h1 class="dash-title"><span class="product-name">Reach</span></h1>
+      <!-- Branding, not a heading. This is the phone dashboard lockup; the document's
+           one h1 is the hero below. The display face, weight and tracking all come from
+           .product-name, so the element itself was carrying no style worth keeping. -->
+      <div class="dash-title"><span class="product-name">Reach</span></div>
       <span class="lockup-descriptor">Nerve recovery glove</span>
     </div>
 
@@ -384,7 +387,7 @@
   <section id="panel" class="panel-section">
     <div class="wrap">
       <div class="ec-intro">
-        <h1>Your Hand Recovers.<br><span class="muted-line">The Glove Proves It.</span></h1>
+        <h2>Your Hand Recovers.<br><span class="muted-line">The Glove Proves It.</span></h2>
         <p class="ec-intro-lead">Everything here reads live off the hand you're wearing it on.</p>
       </div>
 
@@ -810,7 +813,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js"></script>
-<script src="shared.js?v=20261210-86"></script>
+<script src="shared.js?v=20261210-87"></script>
 <script>
 // Keeps the phone dashboard's status tile in step with the header chip that shared.js
 // already maintains, rather than duplicating connection logic. The metric tiles read the

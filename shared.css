@@ -72,6 +72,13 @@
     -webkit-font-smoothing:antialiased;
   }
   h1,h2,h3{font-family:'Space Grotesk', sans-serif; margin:0; letter-spacing:-0.01em;}
+  /* The phone dashboard lockup. It was an h1 until the heading audit found three of them
+     in one document; it is branding, not the page's topic, so it is a div now. These
+     declarations are what it used to inherit -- the rule above, plus the browser's own
+     h1 defaults for size and weight -- restated so demoting the tag changed nothing on
+     screen. The mobile rules later in this file are more specific and still win. */
+  .dash-title{font-family:'Space Grotesk', sans-serif; margin:0; letter-spacing:-0.01em;
+              font-size:2em; font-weight:700;}
   .mono{font-family:'IBM Plex Mono', monospace;}
   a{color:inherit;}
   :focus-visible{outline:2px solid var(--primary); outline-offset:2px;}
@@ -941,7 +948,7 @@
       /* Clear the tab bar, plus the home indicator on a notched phone. */
       padding-bottom:calc(76px + env(safe-area-inset-bottom));
     }
-    .app h1, .app h2, .app h3{
+    .app h1, .app h2, .app h3, .app .dash-title{
       font-family:-apple-system, BlinkMacSystemFont, 'SF Pro Display', system-ui, sans-serif;
       letter-spacing:-0.022em; font-weight:700;
     }
@@ -1686,12 +1693,12 @@
   /* The heading sits on the page, above the panel, rather than inside it. A heading
      inside a filled box reads as that box's label; outside, it is the page's. */
   .ec-intro{ padding:52px 0 var(--ec-gap-tight); }
-  .ec-intro h1{
+  .ec-intro h1, .ec-intro h2{
     font-size:clamp(40px, 7.5vw, 118px);
     line-height:0.98; letter-spacing:-0.045em; font-weight:700;
     margin:0; color:var(--ink);
   }
-  .ec-intro h1 .muted-line{ color:var(--muted); }
+  .ec-intro h1 .muted-line, .ec-intro h2 .muted-line{ color:var(--muted); }
 
   .ec-hero{
     position:relative; overflow:hidden; isolation:isolate;
@@ -1864,7 +1871,7 @@
     .ec-hero{ padding:40px 28px 56px; min-height:0; }
     /* The headline wraps at phone widths whatever the size, and 0.98 leading on a
        wrapped line reads as cramped rather than tight. */
-    .ec-intro h1{ line-height:1.06; }
+    .ec-intro h1, .ec-intro h2{ line-height:1.06; }
     .ec-hero-body{ padding-right:0; }
     .ec-hero-brand{ font-size:30px; margin-bottom:14px; }
     .ec-hero-lead{ font-size:20px; max-width:none; }
@@ -1936,7 +1943,8 @@
 
   /* The second line reads as the point on every page, so it carries the brand colour
      rather than the grey it had, which only said "less important than the line above". */
-  #page-test-menu .ec-intro h1 .muted-line{ color:var(--primary); }
+  #page-test-menu .ec-intro h1 .muted-line,
+  #page-test-menu .ec-intro h2 .muted-line{ color:var(--primary); }
 
   /* ---- test menu: the home page's treatment, carried through ----
      The page was a grey full-bleed band holding a 28px heading and a white card with

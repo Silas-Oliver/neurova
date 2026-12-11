@@ -113,6 +113,15 @@
     padding:6px 10px; border:1px solid var(--line-strong); border-radius:999px;
     background:var(--panel);
   }
+
+  /* .topbar is space-between with three children, so the nav in the middle has no anchor
+     of its own -- it is placed by whatever space is left over. The chip's text swaps
+     between "No glove connected" and "Glove connected", changing its width by 22px, and
+     the nav takes half of that: measured at 11px, on every connect and disconnect.
+     Reserving the longer string holds it still. The chip is set in IBM Plex Mono, so one
+     glyph is one ch and 18ch is exactly the longer string -- no guesswork, and it stays
+     right if the font size changes. */
+  #topStatusText{ min-width:18ch; }
   .status-dot{width:7px; height:7px; border-radius:50%; background:var(--muted); flex:none;}
   .status-dot.on{background:var(--good); box-shadow:0 0 0 3px rgba(63,143,95,0.18);}
 
@@ -691,6 +700,8 @@
     .topbar{padding:12px 18px;}
     .brand{font-size:14px; gap:7px;}
     .status-chip{padding:5px 8px; font-size:10.5px; gap:5px; max-width:120px;}
+    /* Below 860px the nav is hidden and the chip is capped, so nothing needs reserving. */
+    #topStatusText{ min-width:0; }
     .status-chip span:not(.status-dot){white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
     .wrap{padding:0 18px;}
     .panel-body{padding:26px 20px;}

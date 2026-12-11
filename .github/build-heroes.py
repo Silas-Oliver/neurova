@@ -233,33 +233,48 @@ print(f"  banner.svg  <- {LIVE}")
 # company, and a preview that argued the opposite would be the one inconsistency a reader
 # sees first. Hence NEUROVA alone, and a line about what the company builds.
 #
-# Also a different shape. Preview cards are cut for 1.91:1, so this is authored at
-# 1200x630 rather than letterboxed from the 1200x400 banner, which lets the grid and the
-# trace reach the real edges. No rounded corners: the card is drawn edge to edge.
+# Sizing is set by where this is actually read, which is a preview card about 340px wide
+# on a phone. At that width the image is shown at roughly 0.28 scale, so the 21px tagline
+# the banner uses landed at 6px and could not be read at all. 38px lands near 11px, which
+# can. The wordmark follows at 104px for the same reason.
+#
+# The shape is 1200x700. The cards are nominally cut for 1.91:1, and Facebook, LinkedIn
+# and Twitter do crop to about that -- taking the centre band, which here is 1200x630,
+# leaving 35px trimmed off each end. So the lockup is centred and kept well inside that
+# band: those platforms lose some grid and some trace and nothing else, while iMessage,
+# Slack and Discord show the whole thing. No rounded corners, since the card is drawn
+# edge to edge and an arc against a dark background is just a notch.
 
-CARD_W, CARD_H = 1200, 630
-CARD_TAG = "Instruments that make nerve recovery visible"
+CARD_W, CARD_H = 1200, 700
+CARD_WORD = "NEUROVA"
+CARD_TAG  = "Instruments that make nerve recovery visible"
 
-def card(name, wordmark, tagline):
-    wm, _ = outline(SG, wordmark, 58, 0.035, 600)
-    tg, _ = outline(SAN, tagline, 21, 0.012)
-    body = (f'<rect width="{CARD_W}" height="{CARD_H}" fill="#0f1f1b"/>'
-            + grid(CARD_W, CARD_H, "#8ED8B7", 0.04)
-            + trace(CARD_H - 6, 34, "#5FBF8F", 0.16, 2)
-            + mark(110, 255, 4.0, "#8ED8B7")
-            + txt(wm, 162, 275, "#f4f6f4")
-            + '<rect x="72" y="317" width="120" height="1.25" fill="#5FBF8F" fill-opacity="0.45"/>'
-            + txt(tg, 72, 361, "#93AEA5"))
-    svg = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {CARD_W} {CARD_H}" '
-           f'width="{CARD_W}" height="{CARD_H}" role="img" '
-           f'aria-label="{wordmark}. {tagline}">\n{body}\n</svg>\n')
+def card(name, W=CARD_W, H=CARD_H, wm_s=104, tag_s=38, pad=72):
+    k = wm_s / 58.0                       # every gap scales with the type, not the canvas
+    ms = 4.0 * k                          # mark scale
+    mhw = 9.8 * ms                        # mark half-width, from its own geometry
+    gap_rule, gap_tag = 42 * k, 44 * k
+    block = 0.70*wm_s + gap_rule + gap_tag + 0.25*tag_s
+    B = (H - block) / 2 + 0.70*wm_s       # wordmark baseline, with the block centred
+    wm, _ = outline(SG, CARD_WORD, wm_s, 0.035, 600)
+    tg, _ = outline(SAN, CARD_TAG, tag_s, 0.012)
+    body = (f'<rect width="{W}" height="{H}" fill="#0f1f1b"/>'
+            + grid(W, H, "#8ED8B7", 0.04)
+            + trace(H - 6, 34, "#5FBF8F", 0.16, 2)
+            + mark(pad + mhw, B - 0.35*wm_s, ms, "#8ED8B7")
+            + txt(wm, pad + 2*mhw + 20*k, B, "#f4f6f4")
+            + f'<rect x="{pad}" y="{B + gap_rule:.1f}" width="{120*k:.0f}" '
+              f'height="{1.25*k:.2f}" fill="#5FBF8F" fill-opacity="0.45"/>'
+            + txt(tg, pad, B + gap_rule + gap_tag, "#93AEA5"))
+    svg = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" '
+           f'height="{H}" role="img" aria-label="{CARD_WORD}. {CARD_TAG}">\n{body}\n</svg>\n')
     p = os.path.join(OUT, name)
     open(p, "w").write(svg)
     import xml.dom.minidom as m; m.parse(p)
-    print(f"  {name:22} {len(svg):>7} bytes")
+    print(f"  {name:22} {len(svg):>7} bytes   {W}x{H}")
 
-card("og-card.svg", "NEUROVA", CARD_TAG)
+card("og-card.svg")
 
 # og-card.svg is the source; the served file is og-card.png at the repository root,
-# because link preview scrapers do not take SVG. Rasterise it at exactly 1200x630 after
-# changing anything here -- see the note in SEO-PLAN.md for how.
+# because link preview scrapers do not take SVG. Rasterise it at exactly CARD_W x CARD_H
+# after changing anything here, and update the og:image:width/height tags to match.

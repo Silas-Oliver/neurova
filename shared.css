@@ -1962,6 +1962,21 @@
      other block on the site. */
   #page-test-menu .panel-section > .wrap{ max-width:none; padding:0; }
   #page-test-menu .ec-intro{ padding:52px 0 var(--ec-gap-tight); }
+
+  /* The eyebrow does the wayfinding here, so the headline does not have to. At the
+     shared .ec-intro size this page rendered at 96px against the home hero's 115px --
+     the top tier with a few pixels off rather than a tier of its own, on the page
+     people open most. 4.4vw lands it at 56px on a 1280 screen, between home and the
+     44px the quieter pages use, and the block loses roughly a sixth of its height. */
+  .page-eyebrow{
+    display:block; font-family:'IBM Plex Mono', monospace; font-size:11px;
+    font-weight:600; letter-spacing:0.18em; color:var(--primary); margin-bottom:14px;
+  }
+  #page-test-menu .ec-intro h2{
+    font-size:clamp(32px, 4.4vw, 64px);
+    /* -0.045em is set for display sizes; at 56px it reads cramped. */
+    letter-spacing:-0.035em; line-height:1.03;
+  }
   .ec-intro-lead{ font-size:19px; line-height:1.55; color:var(--muted); margin:24px 0 0; max-width:52ch; }
 
   #page-test-menu .panel-shell{

@@ -73,6 +73,25 @@ self.addEventListener('fetch', (event) => {
   try { url = new URL(req.url); } catch (e) { return; }
   if (url.origin !== self.location.origin) return;
 
+  // Icons and the manifest are handled by nobody here: no respondWith, so the browser
+  // fetches them itself exactly as it would with no worker installed.
+  //
+  // This worker has already broken the home screen icon once, by answering same-origin
+  // misses with index.html -- a PNG request handed an HTML document, which iOS caches
+  // hard and never re-checks. That specific bug is fixed, and every icon now serves 200
+  // as image/png, byte-identical to the repo. iOS still would not take it, through a
+  // delete and re-add.
+  //
+  // Add to Home Screen is a one-shot fetch by the system at an unpredictable moment, and
+  // whether it is even routed through a worker is not something this file can verify. It
+  // has nothing to gain from being here -- these files are small, rarely change, and are
+  // not needed for the site to open offline -- and a demonstrated history of being
+  // damaged by it. So it steps out of the way.
+  if (/^\/icons\//.test(url.pathname) ||
+      /^\/(apple-touch-icon[^/]*\.png|favicon[^/]*\.png|icon\.svg|manifest\.json)$/.test(url.pathname)) {
+    return;
+  }
+
   if (url.searchParams.has('v') && req.mode !== 'navigate') {
     event.respondWith(
       caches.match(req).then((hit) =>

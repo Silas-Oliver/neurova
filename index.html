@@ -15,7 +15,7 @@
      walks the head in order, and this used to sit fifteenth, behind eight icons, the
      manifest and an external font sheet. It is the one file the page cannot be read
      without; the icons can wait. -->
-<link rel="stylesheet" href="shared.css?v=20261210-98">
+<link rel="stylesheet" href="shared.css?v=20261214-99">
 <meta name="description" content="Neurova builds instruments that make nerve recovery visible. The Reach glove measures signal strength and logs every session.">
 <!-- Canonical points at the root, not at this file. desktop.html and mobile.html are
      the same content at two addresses, which is duplicate content to a search engine,
@@ -74,7 +74,16 @@
      as image/png with good CRCs, and iOS still drew its letter placeholder with the
      manifest in play and with it switched off -- which points at a cached failure
      rather than a bad file. A URL iOS has never seen has nothing cached against it. -->
-<link rel="apple-touch-icon" sizes="180x180" href="/icons/touch-180.png">
+<!-- The 180 is inlined, not linked. The file at /icons/touch-180.png is valid, serves
+     200 as image/png and is byte-identical to the repo -- and iOS still put the first
+     letter of short_name on the home screen, through a delete and re-add, after both
+     known causes (the service worker answering misses with index.html, and a corrupt
+     touch-512 in the manifest) were fixed. Whatever is failing is on the phone's side
+     of the fetch, so this removes the fetch: Add to Home Screen has the bytes already.
+     ~3KB of markup, and the only icon an iPhone asks for. The iPad sizes below stay as
+     files, since nothing suggests they are affected and inlining all four would cost
+     four times as much on every page load. -->
+<link rel="apple-touch-icon" sizes="180x180" href="data:image/png;base64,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">
 <link rel="apple-touch-icon" sizes="167x167" href="/icons/touch-167.png">
 <link rel="apple-touch-icon" sizes="152x152" href="/icons/touch-152.png">
 <link rel="apple-touch-icon" sizes="120x120" href="/icons/touch-120.png">
@@ -816,7 +825,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js"></script>
-<script src="shared.js?v=20261210-98"></script>
+<script src="shared.js?v=20261214-99"></script>
 <script>
 // Keeps the phone dashboard's status tile in step with the header chip that shared.js
 // already maintains, rather than duplicating connection logic. The metric tiles read the

@@ -14,7 +14,6 @@
   const N = window.Neurova || {};
 
   const SEED_TAG  = 'devSeed';          // marks rows this panel created, so it can unmake them
-  const NOTES_KEY = 'nv.dev.notes';
   const MAX_LINES = 300;                // monitor ring buffer
 
   const esc = (t) => String(t).replace(/[&<>"]/g, c => (
@@ -72,8 +71,15 @@
   .devbar-mon .i{ color:#8ed8b7; }
   .devbar-mon .o{ color:#e8c468; }
   .devbar-mon .t{ color:#5f7a70; }
-  .devbar-note{ background:#14211d; border-radius:6px; padding:7px; margin:6px 0; color:#a9c4b9; }
-  .devbar-note b{ display:block; color:#eaf3ee; font-weight:500; margin-bottom:2px; }
+  .devbar-thread{ background:#111c19; border-radius:7px; padding:8px; height:190px;
+    overflow-y:auto; display:flex; flex-direction:column; gap:7px; }
+  .devbar-m{ padding:6px 8px; border-radius:7px; max-width:88%; line-height:1.5;
+    white-space:pre-wrap; word-break:break-word; }
+  .devbar-m.you{ align-self:flex-end; background:#2b4740; color:#eaf3ee; }
+  .devbar-m.claude{ align-self:flex-start; background:#1f302b; color:#cfe4da; }
+  .devbar-m .when{ display:block; margin-top:3px; font-size:9px; color:#6f8a80; }
+  .devbar-empty{ color:#6f8a80; margin:auto; }
+  .devbar-wait{ color:#e8c468; }
   .devbar-msg{ color:#8ed8b7; padding:6px 0 0; min-height:14px; }
   .devbar-msg.err{ color:#f0b6ac; }
   .devbar-hint{ color:#6f8a80; line-height:1.5; margin:6px 0 0; }
@@ -93,7 +99,7 @@
         <button class="devbar-tab" data-tab="board">Board</button>
         <button class="devbar-tab" data-tab="data">Data</button>
         <button class="devbar-tab" data-tab="view">View</button>
-        <button class="devbar-tab" data-tab="notes">Notes</button>
+        <button class="devbar-tab" data-tab="chat">Chat</button>
       </div>
 
       <div class="devbar-pane on" data-pane="status">
@@ -186,17 +192,19 @@
         <div class="devbar-msg" data-f="msg-view"></div>
       </div>
 
-      <div class="devbar-pane" data-pane="notes">
-        <textarea data-f="note" placeholder="What did you notice?" spellcheck="false"></textarea>
+      <div class="devbar-pane" data-pane="chat">
+        <div class="devbar-thread" data-f="thread"></div>
+        <div class="devbar-msg" data-f="chat-state"></div>
+        <textarea data-f="msg" placeholder="Ask for a change…" spellcheck="false"></textarea>
         <div class="devbar-field">
-          <button class="devbar-btn" data-act="note-add">ADD</button>
-          <button class="devbar-btn" data-act="note-copy">COPY ALL</button>
-          <button class="devbar-btn danger" data-act="note-clear">CLEAR</button>
+          <button class="devbar-btn" data-act="send-msg">SEND</button>
+          <button class="devbar-btn" data-act="chat-copy">COPY</button>
+          <button class="devbar-btn danger" data-act="chat-clear">CLEAR</button>
         </div>
-        <div class="devbar-hint">Each note stores the page, build, viewport, auth and transport
-          it was written on. Copy, then paste into Claude.</div>
-        <div data-f="note-list"></div>
-        <div class="devbar-msg" data-f="msg-notes"></div>
+        <div class="devbar-hint">Goes to your own account, carrying the page, build and
+          viewport. Claude answers while a session is running; otherwise it waits here
+          until one is. Cmd/Ctrl+Enter sends.</div>
+        <div class="devbar-msg" data-f="msg-chat"></div>
       </div>
     </div>
     <button class="devbar-toggle"><span class="devbar-dot"></span>DEV</button>`;
@@ -256,7 +264,8 @@
   refresh();
   setInterval(refresh, 2000);
   window.addEventListener('resize', refresh);
-  if(N.onAccountChange) N.onAccountChange(refresh);
+  // Sign-in may settle after dev.js runs, so pick the thread up when it does.
+  if(N.onAccountChange) N.onAccountChange(() => { refresh(); watchChat(); });
 
   /* page list, taken from the DOM rather than a hardcoded list */
   const pageSel = f('page');
@@ -266,10 +275,20 @@
     pageSel.appendChild(o);
   });
 
-  /* ---- notes --------------------------------------------------------------------- */
-  const readNotes = () => { try{ return JSON.parse(localStorage.getItem(NOTES_KEY) || '[]'); }
-                            catch(e){ return []; } };
-  const writeNotes = (n) => { try{ localStorage.setItem(NOTES_KEY, JSON.stringify(n)); }catch(e){} };
+  /* ---- chat ----------------------------------------------------------------------
+     The thread lives in Firestore under this account, which makes it the same
+     conversation on every device and -- the point of it -- something Claude can read and
+     answer from a browser signed in as you. onSnapshot means a reply lands without a
+     refresh. It is not a live socket to a running Claude: messages wait until a session
+     is actually running, and the counter below says how many are waiting. */
+  const chatCol = () => {
+    try{
+      const u = window.firebase && firebase.auth && firebase.auth().currentUser;
+      if(!u) return null;
+      return firebase.firestore().collection('users').doc(u.uid).collection('devChat');
+    }catch(e){ return null; }
+  };
+
   function context(){
     const user = N.getUser && N.getUser();
     return {
@@ -282,15 +301,45 @@
       at: new Date().toISOString()
     };
   }
-  function renderNotes(){
-    const notes = readNotes();
-    f('note-list').innerHTML = notes.length
-      ? notes.slice().reverse().map(n => `<div class="devbar-note"><b>${esc(n.text)}</b>${
-          esc(n.ctx.page)} &middot; ${esc(n.ctx.viewport)} &middot; ${
-          esc(new Date(n.ctx.at).toLocaleString())}</div>`).join('')
-      : '';
+
+  let thread = [], chatUnsub = null;
+  function watchChat(){
+    if(chatUnsub) return;
+    const col = chatCol();
+    if(!col){ renderChat(); return; }
+    chatUnsub = col.orderBy('at', 'desc').limit(80).onSnapshot((snap) => {
+      thread = [];
+      snap.forEach(d => thread.push(Object.assign({ id: d.id }, d.data())));
+      thread.reverse();
+      renderChat();
+    }, () => renderChat());
   }
-  renderNotes();
+  function renderChat(){
+    const box = f('thread'); if(!box) return;
+    if(!chatCol()){
+      box.innerHTML = '<div class="devbar-empty">Sign in to chat.</div>';
+      f('chat-state').textContent = '';
+      return;
+    }
+    const stuck = box.scrollTop + box.clientHeight >= box.scrollHeight - 30;
+    box.innerHTML = thread.length ? thread.map(m => {
+      const t = m.at && m.at.toMillis ? new Date(m.at.toMillis()).toLocaleTimeString() : '';
+      return `<div class="devbar-m ${m.role === 'claude' ? 'claude' : 'you'}">${
+        esc(m.text || '')}<span class="when">${esc(t)}</span></div>`;
+    }).join('') : '<div class="devbar-empty">No messages yet.</div>';
+    if(stuck) box.scrollTop = box.scrollHeight;
+
+    // Anything of yours after Claude's last reply has not been answered yet.
+    let waiting = 0;
+    for(let i = thread.length - 1; i >= 0; i--){
+      if(thread[i].role === 'claude') break;
+      waiting++;
+    }
+    const st = f('chat-state');
+    st.textContent = waiting ? waiting + ' waiting for Claude' : '';
+    st.className = 'devbar-msg' + (waiting ? ' devbar-wait' : '');
+  }
+  watchChat();
 
   /* ---- actions ------------------------------------------------------------------- */
   bar.addEventListener('click', async (e) => {
@@ -300,6 +349,7 @@
       bar.querySelectorAll('.devbar-pane').forEach(p =>
         p.classList.toggle('on', p.getAttribute('data-pane') === tab.getAttribute('data-tab')));
       if(tab.getAttribute('data-tab') === 'board') renderMonitor();
+      if(tab.getAttribute('data-tab') === 'chat'){ watchChat(); renderChat(); }
       return;
     }
     if(e.target.closest('.devbar-toggle')){
@@ -483,31 +533,39 @@
         refresh();
       }
 
-      else if(a === 'note-add'){
-        const text = f('note').value.trim();
+      else if(a === 'send-msg'){
+        const text = f('msg').value.trim();
         if(!text) return;
-        const notes = readNotes();
-        notes.push({ text: text, ctx: context() });
-        writeNotes(notes); f('note').value = ''; renderNotes();
-        say('notes', 'Saved ' + notes.length + '.');
+        const col = chatCol();
+        if(!col) return say('chat', 'Sign in first.', true);
+        f('msg').value = '';
+        await col.add({
+          role: 'you', text: text, ctx: context(),
+          at: firebase.firestore.FieldValue.serverTimestamp()
+        });
+        watchChat();
+        say('chat', 'Sent.');
       }
 
-      else if(a === 'note-copy'){
-        const notes = readNotes();
-        if(!notes.length) return say('notes', 'No notes yet.', true);
-        await copy(notes.map(n =>
-          `- ${n.text}\n  (${n.ctx.page}, ${n.ctx.viewport}, build ${n.ctx.build}, ` +
-          `${n.ctx.auth}, ${n.ctx.transport}, flags ${n.ctx.flags}, ${
-            new Date(n.ctx.at).toLocaleString()})`).join('\n'));
-        say('notes', 'Copied ' + notes.length + '.');
+      else if(a === 'chat-copy'){
+        if(!thread.length) return say('chat', 'Nothing to copy.', true);
+        await copy(thread.map(m =>
+          (m.role === 'claude' ? 'Claude: ' : 'You: ') + m.text).join('\n\n'));
+        say('chat', 'Copied ' + thread.length + '.');
       }
 
-      else if(a === 'note-clear'){
-        const notes = readNotes();
-        if(!notes.length) return;
-        if(!confirm('Delete all ' + notes.length + ' notes? This cannot be undone.')) return;
-        writeNotes([]); renderNotes(); say('notes', 'Cleared.');
+      else if(a === 'chat-clear'){
+        const col = chatCol();
+        if(!col || !thread.length) return say('chat', 'Nothing to clear.', true);
+        if(!confirm('Delete all ' + thread.length + ' messages? This cannot be undone.')) return;
+        b.disabled = true;
+        const batch = firebase.firestore().batch();
+        thread.forEach(m => batch.delete(col.doc(m.id)));
+        await batch.commit();
+        b.disabled = false;
+        say('chat', 'Cleared.');
       }
+
     }catch(err){
       const pane = bar.querySelector('.devbar-pane.on');
       say(pane ? pane.getAttribute('data-pane') : 'status', String(err && err.message || err), true);
@@ -520,6 +578,7 @@
     if(e.target === f('cmd')) act('send').click();
     else if(e.target === f('inj')) act('inject').click();
     else if(e.target === f('base')) act('base').click();
+    else if(e.target === f('msg') && (e.metaKey || e.ctrlKey)) act('send-msg').click();
   });
 
   async function copy(text){

@@ -2528,38 +2528,43 @@ window.Neurova = window.Neurova || {};
     }
   };
 
-  // Dev only: remove specific sessions by id, so the panel can clear rows it seeded
-  // without touching anything genuine. Defined only for an unlocked browser.
-  try{
-    if(localStorage.getItem('nv.dev') === '1'){
-      // Writes with an explicit time rather than the server clock, so seeded rows can be
-      // spread across past weeks. Real logging never takes this path.
-      window.Neurova.seedSession = async function(session, atMs){
-        if(!firebaseReady || !currentUser || !db) return false;
-        try{
-          await db.collection('users').doc(currentUser.uid).collection('sessions').add(
-            Object.assign({}, session, {
-              at: firebase.firestore.Timestamp.fromMillis(Number(atMs) || Date.now())
-            })
-          );
-          return true;
-        }catch(e){ console.error('Seeding session failed:', e); return false; }
-      };
+  // Dev only, both of these. The gate is inside each function rather than wrapped around
+  // the pair: unlocking is async, so a check at evaluation time runs before the flag is
+  // set, and these would simply not exist on the visit that unlocks dev mode.
+  const devUnlocked = () => {
+    try{ return localStorage.getItem('nv.dev') === '1'; }catch(e){ return false; }
+  };
 
-      window.Neurova.deleteSessionsByIds = async function(ids){
-        if(!firebaseReady || !currentUser || !db) return 0;
-        if(!Array.isArray(ids) || !ids.length) return 0;
-        const col = db.collection('users').doc(currentUser.uid).collection('sessions');
-        let n = 0;
-        for(let i = 0; i < ids.length; i += 300){
-          const batch = db.batch();
-          ids.slice(i, i + 300).forEach(id => { batch.delete(col.doc(id)); n++; });
-          await batch.commit();
-        }
-        return n;
-      };
+  // Writes with an explicit time rather than the server clock, so seeded rows can be
+  // spread across past weeks. Real logging never takes this path.
+  window.Neurova.seedSession = async function(session, atMs){
+    if(!devUnlocked()) return false;
+    if(!firebaseReady || !currentUser || !db) return false;
+    try{
+      await db.collection('users').doc(currentUser.uid).collection('sessions').add(
+        Object.assign({}, session, {
+          at: firebase.firestore.Timestamp.fromMillis(Number(atMs) || Date.now())
+        })
+      );
+      return true;
+    }catch(e){ console.error('Seeding session failed:', e); return false; }
+  };
+
+  // Removes specific sessions by id, so the dev panel can clear rows it seeded without
+  // touching anything genuine.
+  window.Neurova.deleteSessionsByIds = async function(ids){
+    if(!devUnlocked()) return 0;
+    if(!firebaseReady || !currentUser || !db) return 0;
+    if(!Array.isArray(ids) || !ids.length) return 0;
+    const col = db.collection('users').doc(currentUser.uid).collection('sessions');
+    let n = 0;
+    for(let i = 0; i < ids.length; i += 300){
+      const batch = db.batch();
+      ids.slice(i, i + 300).forEach(id => { batch.delete(col.doc(id)); n++; });
+      await batch.commit();
     }
-  }catch(e){}
+    return n;
+  };
 
   // Returns oldest-first for charting, or null when there is no account to read from —
   // which the Data page needs to tell apart from an account that simply has no sessions.

@@ -2439,3 +2439,69 @@
        the toolbar with it once the inner scroller reaches its end. */
     overscroll-behavior:contain;
   }
+
+  /* ---------- measurement figures (Specs) ----------
+     Label/value pairs rather than cards. Ten short facts in ten boxes would bury them,
+     and a hairline list is what instrument documentation looks like anyway. */
+  .measure{
+    margin-top:26px; max-width:720px;
+    background:var(--panel); border:1px solid var(--line);
+    border-radius:var(--radius-lg); overflow:hidden;
+  }
+  .measure-row{
+    display:grid; grid-template-columns:minmax(0,164px) minmax(0,1fr); gap:18px;
+    padding:13px 20px; border-top:1px solid var(--line);
+  }
+  .measure-row:first-child{ border-top:none; }
+  .measure-k{
+    font-family:'IBM Plex Mono', monospace; font-size:10.5px; font-weight:500;
+    letter-spacing:0.12em; text-transform:uppercase; color:var(--muted);
+    align-self:center;
+  }
+  .measure-v{ font-size:14.5px; line-height:1.5; }
+  @media (max-width: 560px){
+    /* Two columns at 164px leaves the value four words wide on a phone. Stack instead. */
+    .measure-row{ grid-template-columns:1fr; gap:3px; padding:12px 16px; }
+  }
+
+  /* ---------- dev panel ----------
+     Only ever mounted for a browser that has unlocked dev mode, so none of this is
+     reachable by an ordinary visitor. Sits bottom-left, clear of the mobile tab bar. */
+  .devbar{
+    position:fixed; left:14px; bottom:14px; z-index:9000;
+    font-family:'IBM Plex Mono', monospace; font-size:11px;
+  }
+  .devbar-toggle{
+    display:flex; align-items:center; gap:7px;
+    background:#1c2b27; color:#cfe4da; border:none;
+    border-radius:999px; padding:7px 13px; cursor:pointer;
+    box-shadow:0 2px 10px rgba(0,0,0,0.22); letter-spacing:0.08em;
+  }
+  .devbar-dot{ width:6px; height:6px; border-radius:50%; background:#8ed8b7; }
+  .devbar-body{
+    display:none; margin-bottom:8px; width:236px; padding:12px;
+    background:#1c2b27; color:#cfe4da;
+    border-radius:10px; box-shadow:0 6px 24px rgba(0,0,0,0.3);
+  }
+  .devbar.open .devbar-body{ display:block; }
+  .devbar-body h4{
+    margin:0 0 9px; font-size:9.5px; letter-spacing:0.16em; text-transform:uppercase;
+    color:#7f9d92; font-weight:500;
+  }
+  .devbar-stat{ display:flex; justify-content:space-between; gap:10px; padding:3px 0; color:#a9c4b9; }
+  .devbar-stat b{ color:#eaf3ee; font-weight:500; }
+  .devbar-row{
+    display:flex; align-items:center; justify-content:space-between; gap:10px;
+    padding:7px 0; border-top:1px solid rgba(255,255,255,0.09);
+  }
+  .devbar-btn{
+    background:rgba(255,255,255,0.09); color:#cfe4da; border:none;
+    border-radius:6px; padding:5px 10px; cursor:pointer;
+    font-family:inherit; font-size:10.5px; letter-spacing:0.06em;
+  }
+  .devbar-btn:hover{ background:rgba(255,255,255,0.16); }
+  .devbar-btn.on{ background:#8ed8b7; color:#14241f; }
+  @media (max-width: 700px){
+    /* The mobile tab bar owns the bottom of the screen. */
+    .devbar{ bottom:84px; }
+  }

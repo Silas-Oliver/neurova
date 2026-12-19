@@ -15,7 +15,7 @@
      walks the head in order, and this used to sit fifteenth, behind eight icons, the
      manifest and an external font sheet. It is the one file the page cannot be read
      without; the icons can wait. -->
-<link rel="stylesheet" href="shared.css?v=20261214-99">
+<link rel="stylesheet" href="shared.css?v=20261218-100">
 <meta name="description" content="Neurova builds instruments that make nerve recovery visible. The Reach glove measures signal strength and logs every session.">
 <!-- Canonical points at the root, not at this file. desktop.html and mobile.html are
      the same content at two addresses, which is duplicate content to a search engine,
@@ -721,6 +721,23 @@
       </div>
 
       <div class="section-head" style="margin-top:44px;">
+        <h2>Repeats to one percent</h2>
+        <p>Good contact returns the same number test after test. This is what that takes.</p>
+      </div>
+      <div class="measure">
+        <div class="measure-row"><span class="measure-k">Repeatability</span><span class="measure-v">About 1% on good contact.</span></div>
+        <div class="measure-row"><span class="measure-k">Samples per reading</span><span class="measure-v">Ten, taken 300&nbsp;ms apart.</span></div>
+        <div class="measure-row"><span class="measure-k">Oversampling</span><span class="measure-v">64 reads per sample, dividing random noise by eight.</span></div>
+        <div class="measure-row"><span class="measure-k">Drive</span><span class="measure-v">Alternating, 1&nbsp;ms half-period at 500&nbsp;Hz.</span></div>
+        <div class="measure-row"><span class="measure-k">Divider</span><span class="measure-v">100&nbsp;k&#937; fixed leg, 5.0&nbsp;V reference, 10-bit converter.</span></div>
+        <div class="measure-row"><span class="measure-k">Supply</span><span class="measure-v">Ratiometric, so supply sag cancels out of the ratio.</span></div>
+        <div class="measure-row"><span class="measure-k">Valid samples</span><span class="measure-v">At least six of ten must be measurable.</span></div>
+        <div class="measure-row"><span class="measure-k">Agreement</span><span class="measure-v">Samples spreading beyond 25% are rejected.</span></div>
+        <div class="measure-row"><span class="measure-k">Good contact</span><span class="measure-v">1.5&times; your own baseline, never below 20&nbsp;k&#937;.</span></div>
+        <div class="measure-row"><span class="measure-k">Flex channel</span><span class="measure-v">32 reads per sample on its own divider.</span></div>
+      </div>
+
+      <div class="section-head" style="margin-top:44px;">
         <h2>Current status</h2>
         <p>What's actually working right now, versus what's still ahead.</p>
       </div>
@@ -825,7 +842,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js"></script>
-<script src="shared.js?v=20261214-99"></script>
+<script src="shared.js?v=20261218-100"></script>
 <script>
 // Keeps the phone dashboard's status tile in step with the header chip that shared.js
 // already maintains, rather than duplicating connection logic. The metric tiles read the

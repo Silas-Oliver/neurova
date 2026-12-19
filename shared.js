@@ -457,7 +457,99 @@ window.Neurova = window.Neurova || {};
   // script; a Bluetooth transport will fill it from a GATT characteristic without any
   // of the callers knowing. Connected-ness is "is there a link", not "is there a port".
   let link = null;   // { kind, send(line), close() }
-  const simulated = /[?&#]sim\b/.test(location.href);
+  // ---- dev mode ---------------------------------------------------------------------
+  // Unlocked once with ?dev=<token>. The unlock persists in this browser and the token is
+  // stripped from the URL immediately, so it cannot be read back off the address bar, a
+  // screenshot or the history. Only the token's SHA-256 is stored here, so shipping this
+  // file does not ship the token.
+  //
+  // This hides the controls. It is not a security boundary and does not pretend to be
+  // one -- anything the browser runs, anyone holding the browser can run. That is why
+  // nothing behind it touches the auth gate or reaches another account's data: it only
+  // changes which transport this tab uses and resets this browser's own service worker.
+  const DEV_HASH = '2f584cd0dc6385cb0c090e51377ecb730d401a612be9ee2c115cae6b5c4a716d';
+  const DEV_KEY = 'nv.dev', DEV_SIM_KEY = 'nv.dev.sim', DEV_BLE_KEY = 'nv.dev.ble';
+  const devGet = (k) => { try{ return localStorage.getItem(k) === '1'; }catch(e){ return false; } };
+  const devSet = (k, v) => { try{ v ? localStorage.setItem(k, '1') : localStorage.removeItem(k); }catch(e){} };
+
+  (async function unlockDev(){
+    const m = location.href.match(/[?&]dev=([A-Za-z0-9_-]+)/);
+    if(m){
+      try{
+        const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(m[1]));
+        const hex = Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+        if(hex === DEV_HASH) devSet(DEV_KEY, true);
+      }catch(e){ /* no subtle crypto, no unlock */ }
+      // Strip the token whether or not it matched, so a wrong guess leaves no trace either.
+      try{ history.replaceState(null, '', location.pathname + location.hash); }catch(e){}
+    }
+    if(!devGet(DEV_KEY)) return;
+    if(document.readyState === 'loading'){
+      document.addEventListener('DOMContentLoaded', mountDevPanel, { once: true });
+    } else mountDevPanel();
+  })();
+
+  function mountDevPanel(){
+    if(document.querySelector('.devbar')) return;
+    const sim = devGet(DEV_SIM_KEY), ble = devGet(DEV_BLE_KEY);
+    const btn = (k, on) => `<button class="devbar-btn${on ? ' on' : ''}" data-dev="${k}">${on ? 'ON' : 'OFF'}</button>`;
+    const el = document.createElement('div');
+    el.className = 'devbar';
+    el.innerHTML =
+      '<div class="devbar-body">' +
+        '<h4>Dev</h4>' +
+        '<div class="devbar-stat"><span>Build</span><b data-dev-build>&mdash;</b></div>' +
+        '<div class="devbar-stat"><span>Auth</span><b data-dev-auth>&mdash;</b></div>' +
+        '<div class="devbar-stat"><span>Transport</span><b>' +
+          (simulated ? 'simulator' : forceBle ? 'bluetooth' : 'serial') + '</b></div>' +
+        '<div class="devbar-row"><span>Simulator</span>' + btn('sim', sim) + '</div>' +
+        '<div class="devbar-row"><span>Force BLE</span>' + btn('ble', ble) + '</div>' +
+        '<div class="devbar-row"><span>Worker</span><button class="devbar-btn" data-dev="sw">RESET</button></div>' +
+        '<div class="devbar-row"><span>Dev mode</span><button class="devbar-btn" data-dev="exit">EXIT</button></div>' +
+      '</div>' +
+      '<button class="devbar-toggle"><span class="devbar-dot"></span>DEV</button>';
+    document.body.appendChild(el);
+
+    const build = el.querySelector('[data-dev-build]');
+    if(build) build.textContent = (window.Neurova && window.Neurova.build) || '—';
+    const refreshAuth = () => {
+      const a = el.querySelector('[data-dev-auth]');
+      if(!a) return;
+      const u = window.Neurova && window.Neurova.getUser && window.Neurova.getUser();
+      a.textContent = u ? 'signed in' : (window.Neurova && window.Neurova.authSettled ? 'guest' : 'pending');
+    };
+    refreshAuth();
+    if(window.Neurova && window.Neurova.onAccountChange) window.Neurova.onAccountChange(refreshAuth);
+
+    el.querySelector('.devbar-toggle').addEventListener('click', () => el.classList.toggle('open'));
+    el.addEventListener('click', async (e) => {
+      const b = e.target.closest('[data-dev]');
+      if(!b) return;
+      const k = b.getAttribute('data-dev');
+      if(k === 'sim'){ devSet(DEV_SIM_KEY, !devGet(DEV_SIM_KEY)); location.reload(); }
+      else if(k === 'ble'){ devSet(DEV_BLE_KEY, !devGet(DEV_BLE_KEY)); location.reload(); }
+      else if(k === 'exit'){
+        devSet(DEV_KEY, false); devSet(DEV_SIM_KEY, false); devSet(DEV_BLE_KEY, false);
+        location.reload();
+      }
+      else if(k === 'sw'){
+        b.textContent = '...';
+        try{
+          if(navigator.serviceWorker){
+            const regs = await navigator.serviceWorker.getRegistrations();
+            await Promise.all(regs.map(r => r.unregister()));
+          }
+          if(window.caches){
+            const keys = await caches.keys();
+            await Promise.all(keys.map(n => caches.delete(n)));
+          }
+        }catch(err){ /* nothing cached to clear */ }
+        location.reload();
+      }
+    });
+  }
+
+  const simulated = /[?&#]sim\b/.test(location.href) || devGet(DEV_SIM_KEY);
   let reader = null;
   let readableClosed = null;
   let keepReading = false;
@@ -598,7 +690,7 @@ window.Neurova = window.Neurova || {};
   const NUS_RX      = '6e400002-b5a3-f393-e0a9-e50e24dcca9e';   // phone writes here
   const NUS_TX      = '6e400003-b5a3-f393-e0a9-e50e24dcca9e';   // glove notifies here
   const bluetoothSupported = !!(navigator.bluetooth && navigator.bluetooth.requestDevice);
-  const forceBle = /[?&#]ble\b/.test(location.href);
+  const forceBle = /[?&#]ble\b/.test(location.href) || devGet(DEV_BLE_KEY);
 
   // The "unsupported" notice used to appear whenever Web Serial was missing, which meant
   // every phone saw it. That was right when a cable was the only way in; with Bluetooth

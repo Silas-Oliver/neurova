@@ -71,15 +71,6 @@
   .devbar-mon .i{ color:#8ed8b7; }
   .devbar-mon .o{ color:#e8c468; }
   .devbar-mon .t{ color:#5f7a70; }
-  .devbar-thread{ background:#111c19; border-radius:7px; padding:8px; height:190px;
-    overflow-y:auto; display:flex; flex-direction:column; gap:7px; }
-  .devbar-m{ padding:6px 8px; border-radius:7px; max-width:88%; line-height:1.5;
-    white-space:pre-wrap; word-break:break-word; }
-  .devbar-m.you{ align-self:flex-end; background:#2b4740; color:#eaf3ee; }
-  .devbar-m.claude{ align-self:flex-start; background:#1f302b; color:#cfe4da; }
-  .devbar-m .when{ display:block; margin-top:3px; font-size:9px; color:#6f8a80; }
-  .devbar-empty{ color:#6f8a80; margin:auto; }
-  .devbar-wait{ color:#e8c468; }
   .devbar-msg{ color:#8ed8b7; padding:6px 0 0; min-height:14px; }
   .devbar-msg.err{ color:#f0b6ac; }
   .devbar-hint{ color:#6f8a80; line-height:1.5; margin:6px 0 0; }
@@ -99,7 +90,6 @@
         <button class="devbar-tab" data-tab="board">Board</button>
         <button class="devbar-tab" data-tab="data">Data</button>
         <button class="devbar-tab" data-tab="view">View</button>
-        <button class="devbar-tab" data-tab="chat">Chat</button>
       </div>
 
       <div class="devbar-pane on" data-pane="status">
@@ -193,20 +183,6 @@
         <div class="devbar-msg" data-f="msg-view"></div>
       </div>
 
-      <div class="devbar-pane" data-pane="chat">
-        <div class="devbar-thread" data-f="thread"></div>
-        <div class="devbar-msg" data-f="chat-state"></div>
-        <textarea data-f="msg" placeholder="Ask for a change…" spellcheck="false"></textarea>
-        <div class="devbar-field">
-          <button class="devbar-btn" data-act="send-msg">SEND</button>
-          <button class="devbar-btn" data-act="chat-copy">COPY</button>
-          <button class="devbar-btn danger" data-act="chat-clear">CLEAR</button>
-        </div>
-        <div class="devbar-hint">Goes to your own account, carrying the page, build and
-          viewport. Claude answers while a session is running; otherwise it waits here
-          until one is. Cmd/Ctrl+Enter sends.</div>
-        <div class="devbar-msg" data-f="msg-chat"></div>
-      </div>
     </div>
     <button class="devbar-toggle"><span class="devbar-dot"></span>DEV</button>`;
   document.body.appendChild(bar);
@@ -257,7 +233,7 @@
     f('auth').textContent = user ? 'signed in' : (N.authSettled ? 'guest' : 'pending');
     f('transport').textContent = D.isConnected() ? (D.linkKind() || 'connected') : 'not connected';
     // Last six of the uid, not the address. Enough to tell two accounts apart -- which is
-    // the whole failure mode when a chat thread looks empty on one device and not another
+    // the failure mode when per-account data looks present on one device and not another
     // -- without putting an identity on screen.
     try{
       const u = window.firebase && firebase.auth && firebase.auth().currentUser;
@@ -270,12 +246,7 @@
     $('.devbar-dot').classList.toggle('warn', !!(sim || ble || guesting || holding));
   }
   refresh();
-  setInterval(() => {
-    refresh();
-    // Firebase auth settles after dev.js runs, so the first watchChat() usually finds no
-    // user. This retries until it subscribes, then costs one early return per tick.
-    watchChat();
-  }, 2000);
+  setInterval(refresh, 2000);
   window.addEventListener('resize', refresh);
   // Not registering a callback here on purpose. window.Neurova.onAccountChange is a
   // notifier the app calls when the account changes -- it takes no arguments and keeps no
@@ -290,20 +261,8 @@
     pageSel.appendChild(o);
   });
 
-  /* ---- chat ----------------------------------------------------------------------
-     The thread lives in Firestore under this account, which makes it the same
-     conversation on every device and -- the point of it -- something Claude can read and
-     answer from a browser signed in as you. onSnapshot means a reply lands without a
-     refresh. It is not a live socket to a running Claude: messages wait until a session
-     is actually running, and the counter below says how many are waiting. */
-  const chatCol = () => {
-    try{
-      const u = window.firebase && firebase.auth && firebase.auth().currentUser;
-      if(!u) return null;
-      return firebase.firestore().collection('users').doc(u.uid).collection('devChat');
-    }catch(e){ return null; }
-  };
-
+  /* ---- shared context -----------------------------------------------------------
+     What the diagnostics copy on Status reports. */
   function context(){
     const user = N.getUser && N.getUser();
     return {
@@ -317,49 +276,6 @@
     };
   }
 
-  let thread = [], chatUnsub = null;
-  function watchChat(){
-    if(chatUnsub) return;
-    const col = chatCol();
-    if(!col){ renderChat(); return; }
-    chatUnsub = col.orderBy('at', 'desc').limit(80).onSnapshot((snap) => {
-      thread = [];
-      snap.forEach(d => thread.push(Object.assign({ id: d.id }, d.data())));
-      thread.reverse();
-      renderChat();
-    }, () => renderChat());
-  }
-  function renderChat(){
-    const box = f('thread'); if(!box) return;
-    if(!chatCol()){
-      // Tell the two apart: still checking is not the same as signed out, and showing
-      // "sign in" to someone who is signed in is how this looked broken.
-      const pending = !(N.authSettled);
-      box.innerHTML = '<div class="devbar-empty">' +
-        (pending ? 'Checking sign-in\u2026' : 'Sign in to chat.') + '</div>';
-      f('chat-state').textContent = '';
-      return;
-    }
-    const stuck = box.scrollTop + box.clientHeight >= box.scrollHeight - 30;
-    box.innerHTML = thread.length ? thread.map(m => {
-      const t = m.at && m.at.toMillis ? new Date(m.at.toMillis()).toLocaleTimeString() : '';
-      return `<div class="devbar-m ${m.role === 'claude' ? 'claude' : 'you'}">${
-        esc(m.text || '')}<span class="when">${esc(t)}</span></div>`;
-    }).join('') : '<div class="devbar-empty">No messages yet.</div>';
-    if(stuck) box.scrollTop = box.scrollHeight;
-
-    // Anything of yours after Claude's last reply has not been answered yet.
-    let waiting = 0;
-    for(let i = thread.length - 1; i >= 0; i--){
-      if(thread[i].role === 'claude') break;
-      waiting++;
-    }
-    const st = f('chat-state');
-    st.textContent = waiting ? waiting + ' waiting for Claude' : '';
-    st.className = 'devbar-msg' + (waiting ? ' devbar-wait' : '');
-  }
-  watchChat();
-
   /* ---- actions ------------------------------------------------------------------- */
   bar.addEventListener('click', async (e) => {
     const tab = e.target.closest('.devbar-tab');
@@ -368,7 +284,6 @@
       bar.querySelectorAll('.devbar-pane').forEach(p =>
         p.classList.toggle('on', p.getAttribute('data-pane') === tab.getAttribute('data-tab')));
       if(tab.getAttribute('data-tab') === 'board') renderMonitor();
-      if(tab.getAttribute('data-tab') === 'chat'){ watchChat(); renderChat(); }
       return;
     }
     if(e.target.closest('.devbar-toggle')){
@@ -552,39 +467,6 @@
         refresh();
       }
 
-      else if(a === 'send-msg'){
-        const text = f('msg').value.trim();
-        if(!text) return;
-        const col = chatCol();
-        if(!col) return say('chat', 'Sign in first.', true);
-        f('msg').value = '';
-        await col.add({
-          role: 'you', text: text, ctx: context(),
-          at: firebase.firestore.FieldValue.serverTimestamp()
-        });
-        watchChat();
-        say('chat', 'Sent.');
-      }
-
-      else if(a === 'chat-copy'){
-        if(!thread.length) return say('chat', 'Nothing to copy.', true);
-        await copy(thread.map(m =>
-          (m.role === 'claude' ? 'Claude: ' : 'You: ') + m.text).join('\n\n'));
-        say('chat', 'Copied ' + thread.length + '.');
-      }
-
-      else if(a === 'chat-clear'){
-        const col = chatCol();
-        if(!col || !thread.length) return say('chat', 'Nothing to clear.', true);
-        if(!confirm('Delete all ' + thread.length + ' messages? This cannot be undone.')) return;
-        b.disabled = true;
-        const batch = firebase.firestore().batch();
-        thread.forEach(m => batch.delete(col.doc(m.id)));
-        await batch.commit();
-        b.disabled = false;
-        say('chat', 'Cleared.');
-      }
-
     }catch(err){
       const pane = bar.querySelector('.devbar-pane.on');
       say(pane ? pane.getAttribute('data-pane') : 'status', String(err && err.message || err), true);
@@ -597,7 +479,6 @@
     if(e.target === f('cmd')) act('send').click();
     else if(e.target === f('inj')) act('inject').click();
     else if(e.target === f('base')) act('base').click();
-    else if(e.target === f('msg') && (e.metaKey || e.ctrlKey)) act('send-msg').click();
   });
 
   async function copy(text){

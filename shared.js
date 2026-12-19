@@ -475,6 +475,92 @@ window.Neurova = window.Neurova || {};
   // taps below cost one null check and nothing more.
   let devTap = null;
 
+  // ---- dev capture ----------------------------------------------------------------
+  // Installed here, at the top of the file, so it catches failures during page setup --
+  // which is where the interesting ones happen and where a phone shows you nothing at
+  // all. Only built for an unlocked browser; every other visitor pays nothing.
+  const devErrors = [], devRequests = [], DEV_CAP = 120;
+  // A hoisted function called from two places, for the same reason buildDevBridge is:
+  // unlocking is async, so a plain `if(devGet(...))` here runs before the flag is set and
+  // installs nothing on the visit that unlocks dev mode.
+  let devCaptureOn = false;
+  function installDevCapture(){
+    if(devCaptureOn) return;
+    devCaptureOn = true;
+    const push = (arr, item) => { arr.push(item); if(arr.length > DEV_CAP) arr.shift(); };
+    const trim = (s, n) => { s = String(s); return s.length > n ? s.slice(0, n) + '\u2026' : s; };
+
+    window.addEventListener('error', (e) => {
+      const el = e.target;
+      if(el && el !== window && (el.src || el.href)){
+        push(devErrors, { kind: 'resource', text: 'failed to load ' + trim(el.src || el.href, 120),
+                          where: el.tagName ? el.tagName.toLowerCase() : '', at: Date.now() });
+        return;
+      }
+      push(devErrors, { kind: 'error', text: trim(e.message || 'script error', 300),
+                        where: e.filename ? (e.filename.replace(location.origin, '') + ':' + e.lineno) : '',
+                        at: Date.now() });
+    }, true);
+
+    window.addEventListener('unhandledrejection', (e) => {
+      const r = e.reason;
+      push(devErrors, { kind: 'promise', text: trim((r && (r.message || r.code)) || r || 'unhandled rejection', 300),
+                        where: '', at: Date.now() });
+    });
+
+    const origConsoleError = console.error;
+    console.error = function(){
+      try{
+        push(devErrors, { kind: 'console', at: Date.now(), where: '',
+          text: trim(Array.prototype.map.call(arguments, (a) => {
+            if(typeof a === 'string') return a;
+            if(a && a.message) return a.message;
+            try{ return JSON.stringify(a); }catch(e){ return String(a); }
+          }).join(' '), 300) });
+      }catch(e){}
+      return origConsoleError.apply(console, arguments);
+    };
+
+    // Only failures and non-2xx are kept. Logging every successful request would bury the
+    // handful that matter, and Firestore alone makes a great many of them.
+    const origFetch = window.fetch;
+    if(origFetch){
+      window.fetch = function(input){
+        const url = trim((input && input.url) || input || '', 160), t0 = Date.now();
+        return origFetch.apply(this, arguments).then((res) => {
+          if(!res.ok) push(devRequests, { url: url, status: res.status, ms: Date.now() - t0, at: Date.now() });
+          return res;
+        }).catch((err) => {
+          push(devRequests, { url: url, status: 'failed', ms: Date.now() - t0, at: Date.now(),
+                              note: trim(err && err.message || err, 120) });
+          throw err;
+        });
+      };
+    }
+
+    const xhrOpen = XMLHttpRequest.prototype.open, xhrSend = XMLHttpRequest.prototype.send;
+    XMLHttpRequest.prototype.open = function(method, url){
+      this.__devUrl = trim(url, 160); this.__devT0 = Date.now();
+      return xhrOpen.apply(this, arguments);
+    };
+    XMLHttpRequest.prototype.send = function(){
+      const self = this;
+      this.addEventListener('loadend', function(){
+        // status 0 on an aborted or blocked request, which is worth seeing.
+        if(!(self.status >= 200 && self.status < 400)){
+          push(devRequests, { url: self.__devUrl, status: self.status || 'failed',
+                              ms: Date.now() - self.__devT0, at: Date.now() });
+        }
+      });
+      return xhrSend.apply(this, arguments);
+    };
+  }
+  // Already-unlocked browsers install it here, before page setup, so load-time failures
+  // are caught. A browser unlocking right now installs it from the unlock path below and
+  // catches everything from that moment on.
+  if(devGet(DEV_KEY)) installDevCapture();
+
+
   (async function unlockDev(){
     const m = location.href.match(/[?&]dev=([A-Za-z0-9_-]+)/);
     if(m){
@@ -487,6 +573,7 @@ window.Neurova = window.Neurova || {};
       try{ history.replaceState(null, '', location.pathname + location.hash); }catch(e){}
     }
     if(!devGet(DEV_KEY)) return;
+    installDevCapture();
     buildDevBridge();
     // Fetched only by an unlocked browser, so an ordinary visitor downloads none of
     // the dev code and none of its styles.
@@ -2348,7 +2435,11 @@ window.Neurova = window.Neurova || {};
       },
       keys: { dev: DEV_KEY, sim: DEV_SIM_KEY, ble: DEV_BLE_KEY },
       get: devGet,
-      set: devSet
+      set: devSet,
+      errors: () => devErrors.slice(),
+      requests: () => devRequests.slice(),
+      clearErrors: () => { devErrors.length = 0; },
+      clearRequests: () => { devRequests.length = 0; }
     };
   }
 })();

@@ -72,6 +72,17 @@
   .devbar-mon .o{ color:#e8c468; }
   .devbar-mon .t{ color:#5f7a70; }
   .devbar-msg{ color:#8ed8b7; padding:6px 0 0; min-height:14px; }
+  .devbar-list{ background:#111c19; border-radius:7px; padding:7px; max-height:170px;
+    overflow-y:auto; font-size:10px; line-height:1.5; }
+  .devbar-item{ padding:4px 0; border-top:1px solid rgba(255,255,255,0.07); word-break:break-word; }
+  .devbar-item:first-child{ border-top:none; }
+  .devbar-item b{ color:#eaf3ee; font-weight:500; }
+  .devbar-item .meta{ color:#5f7a70; }
+  .devbar-item.bad b{ color:#f0b6ac; }
+  .devbar-item.warn b{ color:#e8c468; }
+  .devbar-none{ color:#6f8a80; }
+  .devbar-chips{ display:flex; flex-wrap:wrap; gap:4px; margin:6px 0; }
+  .devbar-chips .devbar-btn{ padding:4px 7px; font-size:9.5px; }
   .devbar-msg.err{ color:#f0b6ac; }
   .devbar-hint{ color:#6f8a80; line-height:1.5; margin:6px 0 0; }
   @media (max-width: 700px){
@@ -89,6 +100,7 @@
         <button class="devbar-tab on" data-tab="status">Status</button>
         <button class="devbar-tab" data-tab="board">Board</button>
         <button class="devbar-tab" data-tab="data">Data</button>
+        <button class="devbar-tab" data-tab="debug">Debug</button>
         <button class="devbar-tab" data-tab="view">View</button>
       </div>
 
@@ -115,6 +127,15 @@
           <button class="devbar-btn" data-act="mon-clear">CLEAR</button>
           <button class="devbar-btn" data-act="mon-copy">COPY</button>
           <button class="devbar-btn danger" data-act="drop">DISCONNECT</button>
+        </div>
+        <h4>Command palette</h4>
+        <div class="devbar-chips" data-f="palette"><span class="devbar-none">\u2026</span></div>
+        <h4>Scenarios</h4>
+        <div class="devbar-chips">
+          <button class="devbar-btn" data-scene="calib">calibration</button>
+          <button class="devbar-btn" data-scene="fail">failed test</button>
+          <button class="devbar-btn" data-scene="noisy">noisy contact</button>
+          <button class="devbar-btn" data-scene="drop">drop mid-test</button>
         </div>
         <h4>Send to board</h4>
         <div class="devbar-field">
@@ -167,7 +188,32 @@
         </div>
         <h4>Last session written</h4>
         <div class="devbar-field"><button class="devbar-btn" data-act="dump">SHOW JSON</button></div>
+        <h4>Firestore</h4>
+        <div class="devbar-stat"><span>State</span><b data-f="fs-state">not checked</b></div>
+        <div class="devbar-field"><button class="devbar-btn" data-act="fs-check">CHECK</button></div>
+        <div class="devbar-hint">Reads one document straight from the server, so a cached
+          answer cannot pass for a live one.</div>
         <div class="devbar-msg" data-f="msg-data"></div>
+      </div>
+
+      <div class="devbar-pane" data-pane="debug">
+        <h4>Errors <span data-f="err-n" class="meta"></span></h4>
+        <div class="devbar-list" data-f="errs"></div>
+        <div class="devbar-field">
+          <button class="devbar-btn" data-act="err-clear">CLEAR</button>
+          <button class="devbar-btn" data-act="err-copy">COPY</button>
+          <button class="devbar-btn" data-act="err-test">TEST</button>
+        </div>
+        <h4>Failed requests <span data-f="req-n" class="meta"></span></h4>
+        <div class="devbar-list" data-f="reqs"></div>
+        <div class="devbar-field">
+          <button class="devbar-btn" data-act="req-clear">CLEAR</button>
+          <button class="devbar-btn" data-act="req-copy">COPY</button>
+        </div>
+        <h4>Service worker</h4>
+        <div class="devbar-list" data-f="sw"></div>
+        <div class="devbar-field"><button class="devbar-btn" data-act="sw-scan">SCAN</button></div>
+        <div class="devbar-msg" data-f="msg-debug"></div>
       </div>
 
       <div class="devbar-pane" data-pane="view">
@@ -179,7 +225,18 @@
         <h4>States</h4>
         <div class="devbar-row"><span>Hold auth gate</span><button class="devbar-btn" data-act="hold">OFF</button></div>
         <div class="devbar-row"><span>Preview as guest</span><button class="devbar-btn" data-act="guest">OFF</button></div>
+        <div class="devbar-row"><span>Layout overlay</span><button class="devbar-btn" data-act="grid">OFF</button></div>
         <div class="devbar-hint">Guest preview re-renders the account and data views only, so it is a partial picture.</div>
+        <h4>Open at a size</h4>
+        <div class="devbar-chips">
+          <button class="devbar-btn" data-vw="375x812">375</button>
+          <button class="devbar-btn" data-vw="768x1024">768</button>
+          <button class="devbar-btn" data-vw="1280x900">1280</button>
+        </div>
+        <div class="devbar-hint">Opens a real window at that size, so media queries actually fire.</div>
+        <h4>Copy audit</h4>
+        <div class="devbar-list" data-f="copy"></div>
+        <div class="devbar-field"><button class="devbar-btn" data-act="copy-scan">SCAN PAGE</button></div>
         <div class="devbar-msg" data-f="msg-view"></div>
       </div>
 
@@ -225,6 +282,7 @@
      is ever attached. */
   let holding = false, holdTimer = null;
   let guesting = false, realGetUser = null;
+  let gridOn = false;
 
   /* ---- readouts ------------------------------------------------------------------ */
   function refresh(){
@@ -243,7 +301,7 @@
     const sim = D.get(D.keys.sim), ble = D.get(D.keys.ble);
     act('sim').textContent = sim ? 'ON' : 'OFF'; act('sim').classList.toggle('on', !!sim);
     act('ble').textContent = ble ? 'ON' : 'OFF'; act('ble').classList.toggle('on', !!ble);
-    $('.devbar-dot').classList.toggle('warn', !!(sim || ble || guesting || holding));
+    $('.devbar-dot').classList.toggle('warn', !!(sim || ble || guesting || holding || gridOn));
   }
   refresh();
   setInterval(refresh, 2000);
@@ -276,6 +334,167 @@
     };
   }
 
+  /* ---- command palette -----------------------------------------------------------
+     Parsed out of the firmware source at runtime rather than copied into a list here,
+     so the palette cannot drift away from what the board actually accepts. */
+  let fwCommands = null;
+  async function palette(){
+    const box = f('palette');
+    if(fwCommands) return paint();
+    try{
+      const res = await fetch('firmware/ContactTest-Final.ino');
+      if(!res.ok) throw new Error('HTTP ' + res.status);
+      const src = await res.text();
+      const exact = [], seen = {};
+      let m;
+      const reExact = /input\s*==\s*"([^"]+)"/g;
+      while((m = reExact.exec(src))){ if(!seen[m[1]]){ seen[m[1]] = 1; exact.push(m[1]); } }
+      const pref = [];
+      const rePref = /input\.startsWith\("([^"]+)"\)/g;
+      while((m = rePref.exec(src))){ if(pref.indexOf(m[1]) < 0) pref.push(m[1]); }
+      fwCommands = { exact: exact, pref: pref };
+    }catch(e){
+      box.innerHTML = '<span class="devbar-none">could not read the firmware (' + esc(e.message) + ')</span>';
+      return;
+    }
+    paint();
+    function paint(){
+      // Exact commands send on click. Prefixed ones take an argument, so they go into the
+      // send box instead of firing something half-formed at the board.
+      box.innerHTML =
+        fwCommands.exact.map(c => `<button class="devbar-btn" data-cmd="${esc(c)}">${esc(c)}</button>`).join('') +
+        fwCommands.pref.map(c => `<button class="devbar-btn" data-fill="${esc(c)}">${esc(c)}\u2026</button>`).join('');
+    }
+  }
+
+  /* ---- scenarios -----------------------------------------------------------------
+     Lines the board would send, injected on the real timings. Everything downstream is
+     driven by handleIncomingLine, so these exercise the genuine UI path. */
+  const SCENES = {
+    calib: [[0,'CONFIG:100000:5.00'],[200,'Hold still \u2014 sampling contact.'],
+            [700,'sample 1 of 3'],[1400,'sample 2 of 3'],[2100,'sample 3 of 3'],
+            [2800,'CALIBRATION_RESULT:done:812000']],
+    fail:  [[0,'Running contact test.'],[600,'TEST_RESULT:NONE:0,2,8:N/A']],
+    noisy: [[0,'Running contact test.'],[500,'sample 1 of 10'],[900,'sample 2 of 10'],
+            [1300,'TEST_RESULT:MARGINAL:5,5,0:94000']],
+    drop:  [[0,'Running contact test.'],[500,'sample 1 of 10'],[900,'__DROP__']]
+  };
+  async function playScene(name){
+    const steps = SCENES[name]; if(!steps) return;
+    const t0 = Date.now();
+    for(const [delay, line] of steps){
+      const wait = delay - (Date.now() - t0);
+      if(wait > 0) await new Promise(r => setTimeout(r, wait));
+      if(line === '__DROP__'){ if(D.isConnected()) await D.disconnect(); else D.inject('DISCONNECTED'); }
+      else D.inject(line);
+    }
+  }
+
+  /* ---- debug readouts ------------------------------------------------------------- */
+  const ago = (t) => {
+    const s2 = Math.round((Date.now() - t) / 1000);
+    return s2 < 60 ? s2 + 's ago' : Math.round(s2 / 60) + 'm ago';
+  };
+  function renderErrors(){
+    const rows = D.errors ? D.errors() : [];
+    f('err-n').textContent = rows.length ? '(' + rows.length + ')' : '';
+    f('errs').innerHTML = rows.length
+      ? rows.slice().reverse().map(e =>
+          `<div class="devbar-item bad"><b>${esc(e.text)}</b><div class="meta">${
+            esc(e.kind)}${e.where ? ' \u00b7 ' + esc(e.where) : ''} \u00b7 ${ago(e.at)}</div></div>`).join('')
+      : '<span class="devbar-none">none since this page loaded</span>';
+  }
+  function renderRequests(){
+    const rows = D.requests ? D.requests() : [];
+    f('req-n').textContent = rows.length ? '(' + rows.length + ')' : '';
+    f('reqs').innerHTML = rows.length
+      ? rows.slice().reverse().map(r =>
+          `<div class="devbar-item warn"><b>${esc(r.status)}</b> ${esc(r.url)}<div class="meta">${
+            r.ms}ms \u00b7 ${ago(r.at)}${r.note ? ' \u00b7 ' + esc(r.note) : ''}</div></div>`).join('')
+      : '<span class="devbar-none">none failed since this page loaded</span>';
+  }
+  async function scanWorker(){
+    const box = f('sw');
+    const out = [];
+    try{
+      if(!navigator.serviceWorker){ box.innerHTML = '<span class="devbar-none">no service worker support</span>'; return; }
+      const regs = await navigator.serviceWorker.getRegistrations();
+      if(!regs.length) out.push('<div class="devbar-item"><b>no worker registered</b></div>');
+      regs.forEach(r => {
+        const w = r.active || r.waiting || r.installing;
+        out.push(`<div class="devbar-item"><b>${esc((w && w.state) || 'unknown')}</b>` +
+          `<div class="meta">${esc((w && w.scriptURL || '').replace(location.origin, ''))}</div></div>`);
+      });
+      out.push(`<div class="devbar-item"><b>${navigator.serviceWorker.controller ? 'controlling this page' : 'not controlling this page'}</b></div>`);
+      if(window.caches){
+        const keys = await caches.keys();
+        for(const k of keys){
+          const c = await caches.open(k);
+          const n = (await c.keys()).length;
+          out.push(`<div class="devbar-item"><b>${esc(k)}</b><div class="meta">${n} entries</div></div>`);
+        }
+        if(!keys.length) out.push('<div class="devbar-item"><b>no caches</b></div>');
+      }
+    }catch(e){ out.push('<div class="devbar-item bad"><b>' + esc(e.message) + '</b></div>'); }
+    box.innerHTML = out.join('');
+  }
+
+  /* ---- copy audit ----------------------------------------------------------------
+     Checks the rule that the site reads as finished: nothing in its text should suggest
+     incompletion, uncertainty or concern. Interactive state ("No glove connected") is
+     exempt, so the panel's own chrome and live status elements are skipped. */
+  const HEDGES = /\b(coming soon|not yet|still ahead|work in progress|in progress|planned|for now|should be|we hope|hopefully|eventually|experimental|prototype|beta|placeholder|TODO|TBD|under construction|currently unavailable|may not|might not|aims? to|intended to)\b/i;
+  function copyAudit(){
+    const box = f('copy');
+    const hits = [];
+    const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
+      acceptNode(n){
+        if(!n.nodeValue || !n.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
+        let el = n.parentElement;
+        while(el && el !== document.body){
+          if(el.classList && el.classList.contains('devbar')) return NodeFilter.FILTER_REJECT;
+          const tag = el.tagName;
+          if(tag === 'SCRIPT' || tag === 'STYLE' || tag === 'NOSCRIPT') return NodeFilter.FILTER_REJECT;
+          // Stop at body: its offsetParent is always null, so including it in this check
+          // rejected every node on the page and the audit silently found nothing.
+          const st = getComputedStyle(el);
+          if(st.display === 'none' || st.visibility === 'hidden') return NodeFilter.FILTER_REJECT;
+          el = el.parentElement;
+        }
+        return NodeFilter.FILTER_ACCEPT;
+      }
+    });
+    let n;
+    while((n = walk.nextNode())){
+      const t = n.nodeValue.trim();
+      const m = t.match(HEDGES);
+      if(m) hits.push({ word: m[0], text: t.slice(0, 120),
+                        where: (n.parentElement && n.parentElement.tagName || '').toLowerCase() });
+    }
+    box.innerHTML = hits.length
+      ? hits.map(h => `<div class="devbar-item warn"><b>${esc(h.word)}</b> \u2014 ${
+          esc(h.text)}<div class="meta">&lt;${esc(h.where)}&gt;</div></div>`).join('')
+      : '<span class="devbar-none">nothing hedging on this page</span>';
+  }
+
+  /* ---- layout overlay ------------------------------------------------------------- */
+  let gridStyle = null;
+  function toggleGrid(on){
+    if(on && !gridStyle){
+      gridStyle = document.createElement('style');
+      gridStyle.textContent = `
+        body *:not(.devbar):not(.devbar *){ outline:1px solid rgba(226,124,110,0.16) !important; }
+        header, main, footer, section, .wrap, [class*="container"], [class*="inner"]{
+          outline:1px solid rgba(90,170,255,0.55) !important; }
+        body::before{ content:''; position:fixed; inset:0; pointer-events:none; z-index:8999;
+          background:
+            linear-gradient(to right, rgba(90,170,255,0.10) 0 1px, transparent 1px 100%) 0 0/8.333% 100%; }`;
+      document.head.appendChild(gridStyle);
+    } else if(!on && gridStyle){
+      gridStyle.remove(); gridStyle = null;
+    }
+  }
+
   /* ---- actions ------------------------------------------------------------------- */
   bar.addEventListener('click', async (e) => {
     const tab = e.target.closest('.devbar-tab');
@@ -283,7 +502,9 @@
       bar.querySelectorAll('.devbar-tab').forEach(t => t.classList.toggle('on', t === tab));
       bar.querySelectorAll('.devbar-pane').forEach(p =>
         p.classList.toggle('on', p.getAttribute('data-pane') === tab.getAttribute('data-tab')));
-      if(tab.getAttribute('data-tab') === 'board') renderMonitor();
+      const which = tab.getAttribute('data-tab');
+      if(which === 'board'){ renderMonitor(); palette(); }
+      if(which === 'debug'){ renderErrors(); renderRequests(); scanWorker(); }
       return;
     }
     if(e.target.closest('.devbar-toggle')){
@@ -298,6 +519,32 @@
       const avg = { NONE:'N/A', POOR:'9000', MARGINAL:'24000', GOOD:'142000', EXCELLENT:'310000' }[name];
       D.inject(`TEST_RESULT:${name}:${good},${10 - good},0:${avg}`);
       say('board', 'Injected ' + name.toLowerCase() + '.');
+      return;
+    }
+    const cmd = e.target.closest('[data-cmd]');
+    if(cmd){
+      const c = cmd.getAttribute('data-cmd');
+      if(!D.isConnected()) return say('board', 'Connect first.', true);
+      D.send(c); return;
+    }
+    const fill = e.target.closest('[data-fill]');
+    if(fill){
+      f('cmd').value = fill.getAttribute('data-fill');
+      f('cmd').focus(); return;
+    }
+    const scene = e.target.closest('[data-scene]');
+    if(scene){
+      const name = scene.getAttribute('data-scene');
+      say('board', 'Playing ' + scene.textContent + '\u2026');
+      playScene(name); return;
+    }
+    const vw = e.target.closest('[data-vw]');
+    if(vw){
+      const [w, h] = vw.getAttribute('data-vw').split('x');
+      // A window opened by script is one the script may size, so media queries respond
+      // properly -- which setting a CSS width on the page would not do.
+      const win = window.open(location.href, 'nv-' + w, `width=${w},height=${h}`);
+      if(!win) say('view', 'The browser blocked the popup.', true);
       return;
     }
     const b = e.target.closest('[data-act]');
@@ -433,6 +680,53 @@
         await copy(JSON.stringify(lastSession, null, 2));
         say('data', 'Copied, and logged to the console.');
       }
+
+      else if(a === 'err-clear'){ D.clearErrors(); renderErrors(); }
+      else if(a === 'req-clear'){ D.clearRequests(); renderRequests(); }
+      else if(a === 'sw-scan'){ await scanWorker(); }
+
+      else if(a === 'err-copy' || a === 'req-copy'){
+        const isErr = a === 'err-copy';
+        const rows = isErr ? D.errors() : D.requests();
+        if(!rows.length) return say('debug', 'Nothing to copy.', true);
+        await copy(rows.map(r => isErr
+          ? `[${r.kind}] ${r.text}${r.where ? '  (' + r.where + ')' : ''}`
+          : `${r.status}  ${r.url}  ${r.ms}ms`).join('\n'));
+        say('debug', 'Copied ' + rows.length + '.');
+      }
+
+      else if(a === 'err-test'){
+        // Proves the capture is live rather than merely empty -- an empty list and a
+        // broken listener look identical otherwise.
+        Promise.reject(new Error('dev panel test rejection'));
+        setTimeout(() => { renderErrors(); say('debug', 'Threw one on purpose.'); }, 120);
+      }
+
+      else if(a === 'fs-check'){
+        const el = f('fs-state');
+        el.textContent = 'checking\u2026';
+        try{
+          const u = window.firebase && firebase.auth && firebase.auth().currentUser;
+          if(!u){ el.textContent = 'signed out'; return; }
+          const t0 = Date.now();
+          const snap = await firebase.firestore().collection('users').doc(u.uid)
+                        .get({ source: 'server' });
+          el.textContent = 'online \u00b7 ' + (Date.now() - t0) + 'ms' +
+                           (snap.metadata && snap.metadata.hasPendingWrites ? ' \u00b7 pending writes' : '');
+        }catch(err){
+          el.textContent = 'unreachable';
+          say('data', String(err && err.message || err), true);
+        }
+      }
+
+      else if(a === 'grid'){
+        gridOn = !gridOn;
+        b.textContent = gridOn ? 'ON' : 'OFF'; b.classList.toggle('on', gridOn);
+        toggleGrid(gridOn);
+        refresh();
+      }
+
+      else if(a === 'copy-scan'){ copyAudit(); }
 
       else if(a === 'go'){
         const id = pageSel.value;

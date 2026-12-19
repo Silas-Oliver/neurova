@@ -262,10 +262,17 @@
     $('.devbar-dot').classList.toggle('warn', !!(sim || ble || guesting || holding));
   }
   refresh();
-  setInterval(refresh, 2000);
+  setInterval(() => {
+    refresh();
+    // Firebase auth settles after dev.js runs, so the first watchChat() usually finds no
+    // user. This retries until it subscribes, then costs one early return per tick.
+    watchChat();
+  }, 2000);
   window.addEventListener('resize', refresh);
-  // Sign-in may settle after dev.js runs, so pick the thread up when it does.
-  if(N.onAccountChange) N.onAccountChange(() => { refresh(); watchChat(); });
+  // Not registering a callback here on purpose. window.Neurova.onAccountChange is a
+  // notifier the app calls when the account changes -- it takes no arguments and keeps no
+  // list of subscribers -- so passing it a function registered nothing and silently threw
+  // the callback away. The 2s tick below covers the same ground without pretending.
 
   /* page list, taken from the DOM rather than a hardcoded list */
   const pageSel = f('page');
@@ -317,7 +324,11 @@
   function renderChat(){
     const box = f('thread'); if(!box) return;
     if(!chatCol()){
-      box.innerHTML = '<div class="devbar-empty">Sign in to chat.</div>';
+      // Tell the two apart: still checking is not the same as signed out, and showing
+      // "sign in" to someone who is signed in is how this looked broken.
+      const pending = !(N.authSettled);
+      box.innerHTML = '<div class="devbar-empty">' +
+        (pending ? 'Checking sign-in\u2026' : 'Sign in to chat.') + '</div>';
       f('chat-state').textContent = '';
       return;
     }

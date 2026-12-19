@@ -105,6 +105,7 @@
       <div class="devbar-pane on" data-pane="status">
         <div class="devbar-stat"><span>Build</span><b data-f="build">&mdash;</b></div>
         <div class="devbar-stat"><span>Auth</span><b data-f="auth">&mdash;</b></div>
+        <div class="devbar-stat"><span>Account</span><b data-f="acct">&mdash;</b></div>
         <div class="devbar-stat"><span>Transport</span><b data-f="transport">&mdash;</b></div>
         <div class="devbar-stat"><span>Viewport</span><b data-f="viewport">&mdash;</b></div>
         <h4>Transport</h4>
@@ -255,6 +256,13 @@
     f('build').textContent = N.build || 'unversioned';
     f('auth').textContent = user ? 'signed in' : (N.authSettled ? 'guest' : 'pending');
     f('transport').textContent = D.isConnected() ? (D.linkKind() || 'connected') : 'not connected';
+    // Last six of the uid, not the address. Enough to tell two accounts apart -- which is
+    // the whole failure mode when a chat thread looks empty on one device and not another
+    // -- without putting an identity on screen.
+    try{
+      const u = window.firebase && firebase.auth && firebase.auth().currentUser;
+      f('acct').textContent = u ? '\u2026' + u.uid.slice(-6) : 'none';
+    }catch(e){ f('acct').textContent = 'none'; }
     f('viewport').textContent = window.innerWidth + '\u00d7' + window.innerHeight;
     const sim = D.get(D.keys.sim), ble = D.get(D.keys.ble);
     act('sim').textContent = sim ? 'ON' : 'OFF'; act('sim').classList.toggle('on', !!sim);

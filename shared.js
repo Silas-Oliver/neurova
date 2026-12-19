@@ -471,6 +471,9 @@ window.Neurova = window.Neurova || {};
   const DEV_KEY = 'nv.dev', DEV_SIM_KEY = 'nv.dev.sim', DEV_BLE_KEY = 'nv.dev.ble';
   const devGet = (k) => { try{ return localStorage.getItem(k) === '1'; }catch(e){ return false; } };
   const devSet = (k, v) => { try{ v ? localStorage.setItem(k, '1') : localStorage.removeItem(k); }catch(e){} };
+  // Set by dev.js when its line monitor is open; null for everyone else, so the two
+  // taps below cost one null check and nothing more.
+  let devTap = null;
 
   (async function unlockDev(){
     const m = location.href.match(/[?&]dev=([A-Za-z0-9_-]+)/);
@@ -484,70 +487,20 @@ window.Neurova = window.Neurova || {};
       try{ history.replaceState(null, '', location.pathname + location.hash); }catch(e){}
     }
     if(!devGet(DEV_KEY)) return;
-    if(document.readyState === 'loading'){
-      document.addEventListener('DOMContentLoaded', mountDevPanel, { once: true });
-    } else mountDevPanel();
-  })();
-
-  function mountDevPanel(){
-    if(document.querySelector('.devbar')) return;
-    const sim = devGet(DEV_SIM_KEY), ble = devGet(DEV_BLE_KEY);
-    const btn = (k, on) => `<button class="devbar-btn${on ? ' on' : ''}" data-dev="${k}">${on ? 'ON' : 'OFF'}</button>`;
-    const el = document.createElement('div');
-    el.className = 'devbar';
-    el.innerHTML =
-      '<div class="devbar-body">' +
-        '<h4>Dev</h4>' +
-        '<div class="devbar-stat"><span>Build</span><b data-dev-build>&mdash;</b></div>' +
-        '<div class="devbar-stat"><span>Auth</span><b data-dev-auth>&mdash;</b></div>' +
-        '<div class="devbar-stat"><span>Transport</span><b>' +
-          (simulated ? 'simulator' : forceBle ? 'bluetooth' : 'serial') + '</b></div>' +
-        '<div class="devbar-row"><span>Simulator</span>' + btn('sim', sim) + '</div>' +
-        '<div class="devbar-row"><span>Force BLE</span>' + btn('ble', ble) + '</div>' +
-        '<div class="devbar-row"><span>Worker</span><button class="devbar-btn" data-dev="sw">RESET</button></div>' +
-        '<div class="devbar-row"><span>Dev mode</span><button class="devbar-btn" data-dev="exit">EXIT</button></div>' +
-      '</div>' +
-      '<button class="devbar-toggle"><span class="devbar-dot"></span>DEV</button>';
-    document.body.appendChild(el);
-
-    const build = el.querySelector('[data-dev-build]');
-    if(build) build.textContent = (window.Neurova && window.Neurova.build) || '—';
-    const refreshAuth = () => {
-      const a = el.querySelector('[data-dev-auth]');
-      if(!a) return;
-      const u = window.Neurova && window.Neurova.getUser && window.Neurova.getUser();
-      a.textContent = u ? 'signed in' : (window.Neurova && window.Neurova.authSettled ? 'guest' : 'pending');
+    buildDevBridge();
+    // Fetched only by an unlocked browser, so an ordinary visitor downloads none of
+    // the dev code and none of its styles.
+    const loadDev = () => {
+      const self = document.querySelector('script[src*="shared.js"]');
+      const m = self && /[?&]v=([^&"']+)/.exec(self.getAttribute('src') || '');
+      const el = document.createElement('script');
+      el.src = 'dev.js' + (m ? '?v=' + m[1] : '');
+      document.body.appendChild(el);
     };
-    refreshAuth();
-    if(window.Neurova && window.Neurova.onAccountChange) window.Neurova.onAccountChange(refreshAuth);
-
-    el.querySelector('.devbar-toggle').addEventListener('click', () => el.classList.toggle('open'));
-    el.addEventListener('click', async (e) => {
-      const b = e.target.closest('[data-dev]');
-      if(!b) return;
-      const k = b.getAttribute('data-dev');
-      if(k === 'sim'){ devSet(DEV_SIM_KEY, !devGet(DEV_SIM_KEY)); location.reload(); }
-      else if(k === 'ble'){ devSet(DEV_BLE_KEY, !devGet(DEV_BLE_KEY)); location.reload(); }
-      else if(k === 'exit'){
-        devSet(DEV_KEY, false); devSet(DEV_SIM_KEY, false); devSet(DEV_BLE_KEY, false);
-        location.reload();
-      }
-      else if(k === 'sw'){
-        b.textContent = '...';
-        try{
-          if(navigator.serviceWorker){
-            const regs = await navigator.serviceWorker.getRegistrations();
-            await Promise.all(regs.map(r => r.unregister()));
-          }
-          if(window.caches){
-            const keys = await caches.keys();
-            await Promise.all(keys.map(n => caches.delete(n)));
-          }
-        }catch(err){ /* nothing cached to clear */ }
-        location.reload();
-      }
-    });
-  }
+    if(document.readyState === 'loading'){
+      document.addEventListener('DOMContentLoaded', loadDev, { once: true });
+    } else loadDev();
+  })();
 
   const simulated = /[?&#]sim\b/.test(location.href) || devGet(DEV_SIM_KEY);
   let reader = null;
@@ -884,6 +837,7 @@ window.Neurova = window.Neurova || {};
       alert('Connect your glove first.');
       return false;
     }
+    if(devTap) devTap('>', cmd);
     await link.send(cmd);
     return true;
   }
@@ -951,6 +905,7 @@ window.Neurova = window.Neurova || {};
   function handleIncomingLine(line){
     line = line.trim();
     if(!line) return;
+    if(devTap) devTap('<', line);
 
     // "CONFIG:1000000:5.00" — the divider the board is actually running.
     const cfg = line.match(/^CONFIG:(-?\d+(?:\.\d+)?):(-?\d+(?:\.\d+)?)/i);
@@ -2371,6 +2326,31 @@ window.Neurova = window.Neurova || {};
 
   const refreshBtn = document.getElementById('refreshDataBtn');
   if(refreshBtn) refreshBtn.addEventListener('click', () => initDataChart());
+
+  // ---- dev bridge --------------------------------------------------------------
+  // The only way dev.js reaches anything in this closure. One object, so the whole
+  // dev surface is auditable in one place, and built only when dev mode is unlocked.
+  // A function declaration, so the unlock path above can call it on the very first
+  // visit -- that path is async (it awaits the token hash), so it sets the flag after
+  // this module has finished evaluating. Everything it closes over is read lazily.
+  function buildDevBridge(){
+    window.NeurovaDev = {
+      setTap: (fn) => { devTap = fn; },
+      inject: (line) => handleIncomingLine(String(line)),
+      send: (cmd) => sendCommand(String(cmd)),
+      isConnected: () => !!link,
+      linkKind: () => link && link.kind,
+      disconnect: () => disconnectSerial(),
+      getBoardConfig: () => boardConfig && Object.assign({}, boardConfig),
+      setBoardConfig: (fixed, ref) => {
+        boardConfig = { fixedResistorOhms: Number(fixed), adcReferenceV: Number(ref) };
+        return Object.assign({}, boardConfig);
+      },
+      keys: { dev: DEV_KEY, sim: DEV_SIM_KEY, ble: DEV_BLE_KEY },
+      get: devGet,
+      set: devSet
+    };
+  }
 })();
 
 // ---------------- account / authentication ----------------
@@ -2547,6 +2527,39 @@ window.Neurova = window.Neurova || {};
       return false;
     }
   };
+
+  // Dev only: remove specific sessions by id, so the panel can clear rows it seeded
+  // without touching anything genuine. Defined only for an unlocked browser.
+  try{
+    if(localStorage.getItem('nv.dev') === '1'){
+      // Writes with an explicit time rather than the server clock, so seeded rows can be
+      // spread across past weeks. Real logging never takes this path.
+      window.Neurova.seedSession = async function(session, atMs){
+        if(!firebaseReady || !currentUser || !db) return false;
+        try{
+          await db.collection('users').doc(currentUser.uid).collection('sessions').add(
+            Object.assign({}, session, {
+              at: firebase.firestore.Timestamp.fromMillis(Number(atMs) || Date.now())
+            })
+          );
+          return true;
+        }catch(e){ console.error('Seeding session failed:', e); return false; }
+      };
+
+      window.Neurova.deleteSessionsByIds = async function(ids){
+        if(!firebaseReady || !currentUser || !db) return 0;
+        if(!Array.isArray(ids) || !ids.length) return 0;
+        const col = db.collection('users').doc(currentUser.uid).collection('sessions');
+        let n = 0;
+        for(let i = 0; i < ids.length; i += 300){
+          const batch = db.batch();
+          ids.slice(i, i + 300).forEach(id => { batch.delete(col.doc(id)); n++; });
+          await batch.commit();
+        }
+        return n;
+      };
+    }
+  }catch(e){}
 
   // Returns oldest-first for charting, or null when there is no account to read from —
   // which the Data page needs to tell apart from an account that simply has no sessions.

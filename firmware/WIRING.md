@@ -5,6 +5,41 @@ The breadboard layout, and the measurements that tell you each zone is right.
 Written because "what was the setup when it worked?" once cost a search through a
 38 MB conversation transcript. A reading is only evidence if you know what produced it.
 
+## The EMG hookup that works
+
+Confirmed December 2026: the envelope rises on each clench with gel electrodes. MyoWare
+2.0 Muscle Sensor, alligator clips on the three snap studs on its front face, straight to
+the Uno. No breadboard, no battery, no shield.
+
+| Sensor stud | Arduino pin |
+|---|---|
+| `VIN` | `5V` |
+| `GND` | `GND` |
+| `ENV` | `A0` |
+
+The clip jaws must not touch each other: `VIN` against `GND` shorts the supply. Electrodes
+go on the three sockets on the back, `MID` and `END` along the muscle and `REF` on a bony
+spot.
+
+`EmgBringUp` shows the live signal. `EmgCompare` scores one electrode setup against another.
+
+**This is a separate build from the breadboard below.** `ContactTest-Final` uses `A0` for the
+contact check and reads EMG on `A1`, so `ENV` has to move to `A1` when the two are combined,
+and that sketch has not been tried with this sensor.
+
+## Gel against dry
+
+Same muscle, same marked spot, same gain, laptop on battery. Scores come from `EmgCompare`:
+the rise on a clench divided by the noise at rest.
+
+| Setup | Score | Clenches cleared | Notes |
+|---|---|---|---|
+| Gel | not scored yet | | responds well, seen on `EmgBringUp` |
+| Dry, pressed by hand | not scored yet | | follows the clench, weakly |
+| Dry, snug wrap, hands off | | | |
+| Dry, same wrap, after 10 minutes | | | |
+| Dry, in the glove with the washer | | | |
+
 ## Arduino pins
 
 | Pin | Goes to | Used by |
@@ -20,14 +55,14 @@ Written because "what was the setup when it worked?" once cost a search through 
 
 ## Rows
 
-Ground rail carries: Arduino `GND`, sensor `GND`, and jumpers from rows 5 and 36.
+Ground rail carries: Arduino `GND`, sensor `GND`, and a jumper from row 36.
 
 | Row | Contents |
 |---|---|
-| 1 | supply **+** · 220 Ω · sensor **+Vs** · red probe lead when parked |
-| 5 | 220 Ω · 220 Ω · jumper to ground rail |
-| 9 | supply **−** · 220 Ω · sensor **−Vs** |
-| 14 | sensor **SIG** · 10 kΩ |
+| 1 | retired -- was supply **+** |
+| 5 | retired -- was the supply midpoint |
+| 9 | retired -- was supply **−** |
+| 14 | sensor output · 10 kΩ |
 | 16 | 10 kΩ · jumper to `A1` |
 | 20 | jumper from `D2` · 100 kΩ |
 | 22 | red lead, both cut ends |
@@ -40,15 +75,17 @@ Ground rail carries: Arduino `GND`, sensor `GND`, and jumpers from rows 5 and 36
 | 52 | 10 kΩ · 10 kΩ · jumper to `A3` |
 | 54 | 10 kΩ · jumper straight to an Arduino `GND` pin |
 
-Rows 1, 5 and 9 are the EMG module's dual supply: a 220 Ω pair splitting the supply with
-row 5 as the midpoint, tied to Arduino ground. The module needs ±3.5 V minimum and a
-single rail cannot give it one. **The supply itself is unresolved** -- the 9 V battery
-measured 0.9 V on a verified probe and is finished.
+Rows 1, 5 and 9 were the dual supply for the old EMG module, which needed ±3.5 V minimum.
+The MyoWare 2.0 runs from a single 2.27-5.47 V supply, so the Arduino's `5V` pin is enough and
+the batteries and the 220 Ω pair are gone. **Never connect a 9 V battery to this sensor.**
 
 Row 22 is where the isolation relay used to sit. The red lead was cut for it and is
 rejoined there; no transistor, diode, or `D4` any more.
 
 ## Unplug the EMG jack before any contact measurement
+
+Measured on the old module. The MyoWare 2.0 has not been tested alongside the contact check,
+so keep the two apart until it has.
 
 Not optional, and not obvious. The module's input presents about 10 µF, which at the
 contact check's 500 Hz is roughly 32 Ω -- it shorts the junction and every reading comes

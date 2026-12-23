@@ -16,3 +16,12 @@ folder must stay named `ContactTest-Final`.
 The `FIRMWARE_VERSION` string near the top is printed on boot and answers `VERSION`. Bump it
 with every flash worth telling apart — confirming the board is running the build you think
 it is has caught real bugs here more than once.
+
+## Bench sketches
+
+Both are for the MyoWare 2.0 clipped straight to the Uno, and replace the main sketch while
+they are flashed. `flash.sh` puts the main one back.
+
+- `EmgBringUp/` prints every analog pin live, to find the signal and set the gain.
+- `EmgCompare/` runs a 35-second rest-and-clench test and scores one electrode setup, so gel
+  and dry can be compared by number.

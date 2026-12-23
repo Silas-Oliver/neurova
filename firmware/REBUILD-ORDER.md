@@ -11,23 +11,25 @@ separates them.
 ## Why EMG comes early
 
 The first version of this file built the glove up and reached EMG last. That
-was wrong. EMG is the only part that has never worked, so it carries all the
+was wrong. EMG was the part that had never worked, so it carried all the
 remaining uncertainty, and it does **not** depend on the glove mounting -- only
 on contact being adequate at the moment of the test. Pressing the electrodes on
 by hand gives 400-450 counts, repeatably, which is enough to find out whether
 the amplifier works.
 
+**That question is answered.** In December 2026 a MyoWare 2.0 on the Arduino's 5 V
+followed each clench, strongly with gel electrodes and weakly with dry ones pressed
+on by hand. What is left is the contact between electrode and skin, which is what
+3d measures.
+
 The mounting is the slow problem. Solving it first would mean days of mechanical
 work on a product that might not have a working front end, and if the amplifier
 turns out to be wrong, that work was spent on a dead end.
 
-Two things stay early regardless:
+The supply used to come first because the old module needed ±3.5 V. The MyoWare 2.0
+runs from the Arduino's `5V` pin, so there is no supply to build.
 
-**The supply, because EMG cannot be judged without it.** The sensor needs
-±3.5 V. The battery measured 0.9 V, and a virtual ground off the Arduino's 5 V
-reaches only ±2.5 V, which is under spec. There may be no point in this project
-where that chip was correctly powered, which would mean no EMG result so far
-means anything.
+One thing stays early regardless:
 
 **The contact check, because it is the instrument.** It is not a prerequisite
 for EMG -- it is how you know contact was good when EMG was tried. Without it a
@@ -68,14 +70,12 @@ anything.
 
 **Pass:** version matches, `MENU` responds.
 
-## Stage 1 -- the probe, then the supply
+## Stage 1 -- the probe
 
-Build the instrument before the thing it measures. In that order -- a supply
+Build the instrument before the thing it measures. A supply
 reading checked with an unverified probe tells you nothing, and that exact
 mistake cost an evening when a 100 kΩ divider's source impedance made the ADC
 drift and the readings contradicted each other.
-
-### 1a -- the probe
 
 **1.1** Arduino `GND` -> bottom ground rail. One jumper.
 
@@ -96,46 +96,9 @@ measuring it.
 
 **Do not continue if it does not.** Everything after this trusts this number.
 
-### 1b -- the supply
+**1.8** `CHECK:SAVE`. This is the first commit.
 
-Two batteries of equal voltage in series, centre tap to ground. Two 9 V cells
-give ±9 V, two 3-cell AA holders give ±4.5 V. Either clears the sensor's
-±3.5 V minimum, and 9 V leaves far more headroom as the cells deplete.
-
-**Never probe across both batteries at once.** This probe divides by two
-against a 5 V ADC, so it reads to 10 V safely. Two 9 Vs in series is 18 V,
-which arrives at `A3` as 9 V and damages the pin. Measure one battery at a
-time -- the steps below never span more than one.
-
-**1.8** Battery A red -> row 1. Battery A black -> row 5.
-
-**1.9** Battery B red -> row 5. Battery B black -> row 9.
-
-Row 5 is now the centre tap: the junction of the two batteries.
-
-**1.10** Jumper row 5 -> ground rail. Rows 1 and 9 become +9 V and -9 V with
-respect to it.
-
-**1.11** Probe row 1. Expect **+9 V**, and above +3.5 V at minimum. That is
-battery A.
-
-**Do not probe row 9 while the ground jumper is on row 5.** It sits at -9 V,
-and this probe cannot read a negative voltage -- it drives `A3` below ground
-and into the clamp diodes.
-
-**1.12** Measure battery B on its own. Move the ground-rail jumper from row 5
-to **row 9**, then probe **row 5**. Expect **+9 V** again. That is battery B,
-measured the same safe way as A, with nothing negative anywhere and never more
-than one battery in the path.
-
-Both readings within about 10% of each other means the halves are balanced. A
-single tired cell would show here and nowhere else.
-
-**1.13** Move the ground jumper back to row 5. `CHECK:SAVE`. This is the first
-commit.
-
-**Pass:** probe validated at 4.99 V, +4.5 V on row 1, about 9 V across the
-whole pack, nothing connected to the supply yet.
+**Pass:** probe validated at 4.99 V.
 
 ## Stage 2 -- contact check
 
@@ -175,65 +138,81 @@ test needs.
 
 ## Stage 3 -- the EMG question
 
-### 3a -- the sensor, powered, electrodes not connected
+This stage runs on its own, with nothing on the breadboard connected. The hookup is
+in `WIRING.md` under "The EMG hookup that works".
 
-**3.1** Sensor `+Vs` -> row 1. Sensor `GND` -> ground rail. Sensor `-Vs` ->
-row 9. Jack **out**.
+### 3a -- the sensor
 
-**3.2** Probe row 1 again. Still +4.5 V? A supply that holds unloaded and sags
-loaded is a separate fault, and this is the only step that separates them.
+**3.1** USB unplugged. Clip `VIN` -> `5V`, `GND` -> `GND`, `ENV` -> `A0`. Check that no two
+clip jaws touch.
 
-**3.3** Sensor `SIG` -> row 14. 10 kΩ from row 14 to row 16. Jumper row 16 ->
-`A1`.
+**3.2** Three gel electrodes on the back sockets. `MID` and `END` along the same
+forearm muscle, `REF` on a bony spot. Mark the position on your skin with a pen.
 
-**3.4** `CHECK`. Rail and contact should both be inside tolerance. EMG idle
-should sit at a steady level, not pinned at 0 or 1023.
+**3.3** Plug in USB and flash `EmgBringUp`. Open the Serial Monitor at 9600.
 
-**3.5** `CHECK:SAVE`.
+**3.4** Watch the first number under `A0`. It should sit low at rest and rise while you
+hold a clench.
+
+**3.5** If it sits pinned near 848, the electrodes are off the skin or the gain is too
+high. Turn the gain down until rest comes down.
 
 ### 3b -- the free interference fixes, before you measure anything
 
 **3.6** Unplug the laptop from mains. Run it on battery. This removes the earth
 path your hum is riding in on, and costs nothing.
 
-**3.7** Twist the two signal leads around each other along their length.
+**3.7** If the electrodes are on leads, twist the two signal leads around each other along their length.
 Magnetic pickup scales with the loop area between them, and twisting collapses
 it.
 
 Do both before the first reading, so you are not chasing interference you could
 have removed in thirty seconds.
 
-### 3c -- the measurement
+### 3c -- check the test itself
 
-**3.8** Electrodes on the forearm, both signal electrodes over the same muscle
-belly a few centimetres apart, reference on a bony spot -- wrist or elbow.
-Press them on and keep them pressed.
+**3.8** Flash `EmgCompare`. Type `gel`, press Enter, and follow the prompts. Then run
+`gel` again without moving anything.
 
-**3.9** Jack **out**, `AC:1`. Record the number. This is your proof that
-contact was good at the moment of the test. Under about 100 counts is good.
+**3.9** The two scores should agree within about 20%. If they do not, fix that before
+comparing electrodes.
 
-**3.10** Jack **in**. The contact check is now unusable -- the module shorts the
-junction at 500 Hz -- which is expected and is why 3.9 comes first.
+**3.10** Run once as `no-clench` and keep the arm loose throughout. It should report
+`cleared 0/5`.
 
-**3.11** `6`. Clench hard, hold two seconds, release. Repeat five times. `7`.
+If a run prints `WARNING peak`, turn the gain down and start again from 3.8. Scores from
+different gains cannot be compared.
 
-### 3d -- the decision
+### 3d -- gel against dry
 
-| Result | Means | Next |
+**3.11** Same spot, same gain. Record each score in `WIRING.md`.
+
+| Run | Setup | Question |
 |---|---|---|
-| Envelope rises on each clench | The whole chain works | Stage 4 |
-| Completely flat | Amplifier implicated, on evidence | 3e, then MyoWare 2.0 |
-| Noisy but responsive | Interference, not gain | 3e |
+| `gel` | gel electrodes | the reference |
+| `dry-hand` | dry, pressed on by hand | does it reproduce the first weak result? |
+| `dry-wrap` | dry, under a snug elastic wrap, hands off | does steady pressure fix it? |
+| `dry-wrap-10` | same wrap, 10 minutes later | does settling fix it? |
+| `dry-glove` | dry, in the glove, after 4.1-4.3 | does the real mounting work? |
 
-Nothing below this line is worth doing until one of those is true. Mechanical
-work on a glove whose front end cannot work is wasted.
+Snug, not tight. If the hand tingles or goes numb, loosen the wrap.
+
+| Result | Next |
+|---|---|
+| Every clench cleared, at least half of gel's score | Dry works. Stage 4 |
+| Better with pressure or time, but short of that | Contact is the limit. Larger, softer electrodes |
+| No better than by hand | Build on gel |
+
+The half-of-gel line is a starting guess, to be adjusted once there are real scores.
 
 ### 3e -- if it is flat or noisy: rule out electrode mismatch first
+
+This uses the contact check from Stage 2, with the MyoWare disconnected.
 
 Common-mode rejection dies on *mismatch* between electrodes, not on absolute
 impedance. Two at 50k each reject hum better than one at 2k and one at 50k.
 
-**3.12** Jack out. Measure all three pairs with `AC:1`, moving the red and teal
+**3.12** Measure all three pairs with `AC:1`, moving the red and teal
 splices between the three electrode leads: Z_AB, Z_AC, Z_BC.
 
 **3.13** Solve for each electrode:
@@ -245,11 +224,11 @@ splices between the three electrode leads: Z_AB, Z_AC, Z_BC.
 
 Within about 2x of each other and mismatch is not the problem. An order of
 magnitude apart and that alone explains the coupling, with no amplifier fault
-at all -- reseat the odd one and repeat 3c before spending anything.
+at all -- reseat the odd one and repeat 3d before spending anything.
 
 ## Stage 4 -- the mounting
 
-Only now, and only if stage 3 gave a usable signal.
+4.1 to 4.3 come first if you are here for the `dry-glove` run in 3d.
 
 **4.1** Cut a washer 0.5-1 mm thick, electrode-sized, with a hole for the stud.
 Felt, silicone, or a slice of eraser.

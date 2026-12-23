@@ -24,4 +24,4 @@ they are flashed. `flash.sh` puts the main one back.
 
 - `EmgBringUp/` prints every analog pin live, to find the signal and set the gain.
 - `EmgCompare/` runs a 35-second rest-and-clench test and scores one electrode setup, so gel
-  and dry can be compared by number.
+  and dry can be compared by number. It also runs from a battery with no computer.

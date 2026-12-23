@@ -146,8 +146,8 @@ in `WIRING.md` under "The EMG hookup that works".
 **3.1** USB unplugged. Clip `VIN` -> `5V`, `GND` -> `GND`, `ENV` -> `A0`. Check that no two
 clip jaws touch.
 
-**Electrodes on skin only with an unplugged laptop or a USB isolator, never straight
-from a desktop.** See the top of `WIRING.md`.
+**Electrodes on skin only on battery, with an unplugged laptop, or through a USB
+isolator, never straight from a desktop.** See the top of `WIRING.md`.
 
 **3.2** Three gel electrodes on the back sockets. `MID` and `END` along the same
 forearm muscle, `REF` on a bony spot. Mark the position on your skin with a pen.
@@ -174,13 +174,14 @@ have removed in thirty seconds.
 
 ### 3c -- check the test itself
 
-**3.8** Flash `EmgCompare`. Type `gel`, press Enter, and follow the prompts. Then run
+**3.8** Flash `EmgCompare`. On a battery, start each run with the wire in `D2` and write
+down the order. On a computer, type `gel`, press Enter, and follow the prompts. Then run
 `gel` again without moving anything.
 
 **3.9** The two scores should agree within about 20%. If they do not, fix that before
 comparing electrodes.
 
-**3.10** Run once as `no-clench` and keep the arm loose throughout. It should report
+**3.10** Run once as `no-clench`, ignore the clench cue, and keep the arm loose throughout. It should report
 `cleared 0/5`.
 
 If a run prints `WARNING peak`, turn the gain down and start again from 3.8. Scores from

@@ -11,6 +11,27 @@ The MyoWare quick start guide requires this, as an electric shock warning. With 
 skin, the computer must be a laptop with its charger unplugged, or go through a USB isolator.
 A desktop always needs the isolator. With the electrodes off, any computer is fine.
 
+### Running from a battery instead
+
+`EmgCompare` runs with no computer and saves each score on the Uno.
+
+- 9 V battery into the Uno's round jack, or **+** to the Uno's `VIN` pin and **-** to `GND`.
+  Never to the Uno's `5V` pin and never to the sensor, whose own `VIN` stud stays on `5V`.
+- One jumper wire in `D2`. Touch its free end to a `GND` pin to start a run.
+- USB stays unplugged the whole time electrodes are on skin.
+
+| Light marked `L` | Means |
+|---|---|
+| short blip every 2 s | ready |
+| fast blinking, 10 s | get ready |
+| off | rest |
+| on | clench and hold |
+| 3 long flashes | saved, good |
+| 20 quick flashes | saved, but rest was too high or the clench clipped |
+
+To read the scores: electrodes off, plug in USB, Serial Monitor at 9600. They print on
+startup, or type `list`. `clear` erases them. There is room for 18.
+
 ## The EMG hookup that works
 
 Confirmed December 2026: the envelope rises on each clench with gel electrodes. MyoWare
@@ -39,7 +60,7 @@ and that sketch has not been tried with this sensor.
 
 ## Gel against dry
 
-Same muscle, same marked spot, same gain, unplugged laptop. Scores come from `EmgCompare`:
+Same muscle, same marked spot, same gain, on a battery or an unplugged laptop. Scores come from `EmgCompare`:
 the rise on a clench divided by the noise at rest.
 
 | Setup | Score | Clenches cleared | Notes |

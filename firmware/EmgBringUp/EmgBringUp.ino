@@ -4,6 +4,9 @@
   VIN -> 5V, GND -> GND, ENV -> an analog pin. Alligator clips on the sensor's
   three front snap studs. No shield, no breadboard, no external supply.
 
+  SAFETY: electrodes go on skin only when the computer is an unplugged laptop, or
+  through a USB isolator. Never straight from a desktop.
+
   One job: find out whether a clench moves the envelope, and on which pin.
 
   Each window prints mean/peak-to-peak per pin. Both numbers matter:

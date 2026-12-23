@@ -5,6 +5,12 @@ The breadboard layout, and the measurements that tell you each zone is right.
 Written because "what was the setup when it worked?" once cost a search through a
 38 MB conversation transcript. A reading is only evidence if you know what produced it.
 
+## Electrodes on skin: never from a desktop
+
+The MyoWare quick start guide requires this, as an electric shock warning. With electrodes on
+skin, the computer must be a laptop with its charger unplugged, or go through a USB isolator.
+A desktop always needs the isolator. With the electrodes off, any computer is fine.
+
 ## The EMG hookup that works
 
 Confirmed December 2026: the envelope rises on each clench with gel electrodes. MyoWare
@@ -21,6 +27,10 @@ The clip jaws must not touch each other: `VIN` against `GND` shorts the supply. 
 go on the three sockets on the back, `MID` and `END` along the muscle and `REF` on a bony
 spot.
 
+At rest `A0` should sit low. In the first scored run it sat at 851 with gel electrodes on, and
+at 848 before that, so something is still wrong: a loose `GND` clip and the gain are the
+suspects. Scores do not count until rest comes down.
+
 `EmgBringUp` shows the live signal. `EmgCompare` scores one electrode setup against another.
 
 **This is a separate build from the breadboard below.** `ContactTest-Final` uses `A0` for the
@@ -29,12 +39,12 @@ and that sketch has not been tried with this sensor.
 
 ## Gel against dry
 
-Same muscle, same marked spot, same gain, laptop on battery. Scores come from `EmgCompare`:
+Same muscle, same marked spot, same gain, unplugged laptop. Scores come from `EmgCompare`:
 the rise on a clench divided by the noise at rest.
 
 | Setup | Score | Clenches cleared | Notes |
 |---|---|---|---|
-| Gel | not scored yet | | responds well, seen on `EmgBringUp` |
+| Gel | 33.4, void | 5/5 | rest 851, clench 880.7, peak 1023: rest too high and clipped |
 | Dry, pressed by hand | not scored yet | | follows the clench, weakly |
 | Dry, snug wrap, hands off | | | |
 | Dry, same wrap, after 10 minutes | | | |

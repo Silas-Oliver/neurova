@@ -3,6 +3,9 @@
 
   VIN -> 5V, GND -> GND, ENV -> A0.
 
+  SAFETY: electrodes go on skin only when the computer is an unplugged laptop, or
+  through a USB isolator. Never straight from a desktop.
+
   Scores one electrode setup at a time so gel and dry can be compared by number.
   Serial Monitor at 9600: type a label ("gel", "dry-wrap") and press Enter, then
   follow the prompts. Each run takes 35 seconds and ends in one RESULT line.
@@ -25,7 +28,8 @@ const unsigned long WINDOW_MS = 50;      // raw samples are averaged in blocks t
 const float CLEAR_SIGMA = 3.0;           // a clench counts if it beats rest by this much noise
 const float MIN_RISE = 5.0;              // ...and by at least this many counts
 const float NOISE_FLOOR = 0.5;           // the ADC cannot resolve quieter than this
-const int CEILING_RAW = 830;             // the output has been seen pinned at 848
+const int CEILING_RAW = 1015;            // top of the ADC; anything here may be clipped
+const int REST_HIGH = 400;               // the envelope should rest low; higher means a fault
 
 struct Stats {
   unsigned int n;
@@ -142,7 +146,10 @@ void runTest(const char *label) {
   if (peakRaw >= CEILING_RAW) {
     Serial.print(F("WARNING peak "));
     Serial.print(peakRaw);
-    Serial.println(F(" is at the ceiling. Turn the gain down and redo every setup at the new gain."));
+    Serial.println(F(" is at the ceiling, so the clench may be clipped. This score cannot be compared."));
+  }
+  if (rest.mean >= REST_HIGH) {
+    Serial.println(F("WARNING rest is too high. Check the GND clip, then the gain, before trusting any score."));
   }
 }
 

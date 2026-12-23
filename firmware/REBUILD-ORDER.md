@@ -146,6 +146,9 @@ in `WIRING.md` under "The EMG hookup that works".
 **3.1** USB unplugged. Clip `VIN` -> `5V`, `GND` -> `GND`, `ENV` -> `A0`. Check that no two
 clip jaws touch.
 
+**Electrodes on skin only with an unplugged laptop or a USB isolator, never straight
+from a desktop.** See the top of `WIRING.md`.
+
 **3.2** Three gel electrodes on the back sockets. `MID` and `END` along the same
 forearm muscle, `REF` on a bony spot. Mark the position on your skin with a pen.
 
@@ -154,13 +157,13 @@ forearm muscle, `REF` on a bony spot. Mark the position on your skin with a pen.
 **3.4** Watch the first number under `A0`. It should sit low at rest and rise while you
 hold a clench.
 
-**3.5** If it sits pinned near 848, the electrodes are off the skin or the gain is too
-high. Turn the gain down until rest comes down.
+**3.5** If it sits near 850 at rest, check the `GND` clip at both ends first. If rest is
+still high, turn the gain down. Do not score anything until rest is low.
 
 ### 3b -- the free interference fixes, before you measure anything
 
-**3.6** Unplug the laptop from mains. Run it on battery. This removes the earth
-path your hum is riding in on, and costs nothing.
+**3.6** Unplug the laptop from mains. This is a safety requirement, and it also removes
+the earth path your hum is riding in on.
 
 **3.7** If the electrodes are on leads, twist the two signal leads around each other along their length.
 Magnetic pickup scales with the loop area between them, and twisting collapses

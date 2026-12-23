@@ -1,29 +1,29 @@
 /*
-  Neurova -- EMG bring-up. MyoWare 2.0 on the MyoWare 2.0 Arduino Shield.
+  Neurova -- EMG bring-up. MyoWare 2.0 Muscle Sensor, clipped straight to the Uno.
 
-  One job: find out whether a clench moves the envelope. Nothing else is in here.
-  No contact check, no flex sensor, no rail monitor, no battery, no breadboard.
+  VIN -> 5V, GND -> GND, ENV -> an analog pin. Alligator clips on the sensor's
+  three front snap studs. No shield, no breadboard, no external supply.
 
-  This scans every analog pin rather than trusting a documented pin number. The
-  shield reserves A0-A5 and SparkFun's tutorial pages refuse automated fetches,
-  so which pin carries the output is asserted in several places and confirmed in
-  none. Clench, watch which column jumps, and that is the answer for your board.
+  One job: find out whether a clench moves the envelope, and on which pin.
 
-  Printed per window: peak-to-peak counts on each pin. A resting pin sits at 0-3.
-  The pin carrying the envelope climbs into the tens or hundreds on a contraction.
-
-  Power: the shield takes 5 V from the Uno's header. Nothing external.
+  Each window prints mean/peak-to-peak per pin. Both numbers matter:
+    - a floating pin drifts and sits wherever stray charge puts it
+    - a driven pin holds a definite DC level and only moves when the muscle does
+  The bar is drawn from whichever pin is moving most, so no pin is assumed.
 */
 
 const uint8_t PINS[] = { A0, A1, A2, A3, A4, A5 };
 const uint8_t N = sizeof(PINS) / sizeof(PINS[0]);
-const unsigned long PERIOD_MS = 200;
+const unsigned long PERIOD_MS = 250;
 
 int lo[N], hi[N];
+long sum[N];
+unsigned int count = 0;
 unsigned long nextPrint = 0;
 
 void resetWindow() {
-  for (uint8_t i = 0; i < N; i++) { lo[i] = 1023; hi[i] = 0; }
+  for (uint8_t i = 0; i < N; i++) { lo[i] = 1023; hi[i] = 0; sum[i] = 0; }
+  count = 0;
 }
 
 void setup() {
@@ -31,8 +31,7 @@ void setup() {
   delay(300);
   resetWindow();
   Serial.println(F("Neurova EMG bring-up -- analog pin scan"));
-  Serial.println(F("Peak-to-peak counts per pin. Clench and watch which one jumps."));
-  Serial.println(F("A0\tA1\tA2\tA3\tA4\tA5\tpeak"));
+  Serial.println(F("Per pin: mean/peak-to-peak. Rest, then clench hard."));
 }
 
 void loop() {
@@ -40,26 +39,32 @@ void loop() {
     int v = analogRead(PINS[i]);
     if (v < lo[i]) lo[i] = v;
     if (v > hi[i]) hi[i] = v;
+    sum[i] += v;
   }
+  if (count < 65000) count++;
 
   if (millis() < nextPrint) return;
   nextPrint = millis() + PERIOD_MS;
+  if (count == 0) return;
 
   uint8_t best = 0;
   for (uint8_t i = 0; i < N; i++) {
-    int p2p = hi[i] - lo[i];
-    Serial.print(p2p);
+    Serial.print('A');
+    Serial.print(i);
+    Serial.print(' ');
+    Serial.print(sum[i] / count);
+    Serial.print('/');
+    Serial.print(hi[i] - lo[i]);
     Serial.print('\t');
-    if (p2p > hi[best] - lo[best]) best = i;
+    if (hi[i] - lo[i] > hi[best] - lo[best]) best = i;
   }
 
-  // Bar from whichever pin is moving most, so no pin has to be chosen up front.
   int span = hi[best] - lo[best];
   Serial.print('A');
   Serial.print(best);
   Serial.print(' ');
   int n = span / 4;
-  if (n > 50) n = 50;
+  if (n > 40) n = 40;
   for (int i = 0; i < n; i++) Serial.print('#');
   Serial.println();
 

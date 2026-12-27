@@ -658,7 +658,7 @@
   .spec .v{font-size:18px; margin-top:8px;}
 
   footer{padding:40px 0 64px; color:var(--muted); font-size:13px; border-top:1px solid var(--line);}
-  footer a{color:var(--muted); text-decoration:underline; text-decoration-color:var(--line-strong);}
+  footer a{display:inline-block; padding:14px 0; margin:-14px 0; color:var(--muted); text-decoration:underline; text-decoration-color:var(--line-strong);}
   footer a:hover{color:var(--ink);}
   .footer-sep{margin:0 8px; color:var(--line-strong);}
 

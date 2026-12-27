@@ -225,7 +225,6 @@
         <h4>States</h4>
         <div class="devbar-row"><span>Hold auth gate</span><button class="devbar-btn" data-act="hold">OFF</button></div>
         <div class="devbar-row"><span>Layout overlay</span><button class="devbar-btn" data-act="grid">OFF</button></div>
-        <div class="devbar-hint">Guest preview re-renders the account and data views only, so it is a partial picture.</div>
         <h4>Open at a size</h4>
         <div class="devbar-chips">
           <button class="devbar-btn" data-vw="375x812">375</button>

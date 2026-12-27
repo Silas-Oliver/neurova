@@ -23,6 +23,11 @@
 .ec-stat-count{ display:inline-grid; justify-items:end; }
 .ec-stat-count > *{ grid-area:1 / 1; }
 .ec-stat-count > [aria-hidden]{ visibility:hidden; }
+/* On paper, the finished figure, not a counter still waiting to be scrolled to. */
+@media print{
+  .ec-stat-count > [aria-hidden]{ visibility:visible; }
+  .ec-stat-count > :last-child{ display:none; }
+}
 
 /* ---- step artwork ----
    Centres its drawing itself, so it does without the card padding of the light. */

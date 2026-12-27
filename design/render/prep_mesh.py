@@ -85,7 +85,8 @@ def main():
     bpy.ops.object.mode_set(mode='OBJECT')
 
     bpy.ops.object.shade_smooth()
-    obj.data.use_auto_smooth = True if hasattr(obj.data, "use_auto_smooth") else None
+    if hasattr(obj.data, "use_auto_smooth"):   # gone since Blender 4.1
+        obj.data.use_auto_smooth = True
 
     report(obj, "after ")
     topology(obj)

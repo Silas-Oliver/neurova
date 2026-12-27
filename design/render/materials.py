@@ -12,8 +12,16 @@ what the running version does not have. That keeps the file working on 3.6 and
 
 import bpy
 
-NEUROVA_GREEN = (0.055, 0.14, 0.12, 1.0)   # #0f1f1b, the site's dark panel
-ACCENT = (0.33, 0.73, 0.57, 1.0)           # #8ed8b7
+
+def from_hex(code):
+    """Blender's colour inputs are linear light; a hex code is not."""
+    channels = [int(code[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+    return tuple(c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+                 for c in channels) + (1.0,)
+
+
+NEUROVA_GREEN = from_hex("#0f1f1b")   # the site's dark panel
+ACCENT = from_hex("#8ed8b7")
 
 
 def set_input(node, names, value):
@@ -49,6 +57,9 @@ def glove_fabric(colour=NEUROVA_GREEN):
 
     # A weave needs some surface break-up or it looks like plastic at any size.
     nodes, links = mat.node_tree.nodes, mat.node_tree.links
+    for n in list(nodes):
+        if n.type in ('TEX_NOISE', 'BUMP'):   # from an earlier run
+            nodes.remove(n)
     tex = nodes.new("ShaderNodeTexNoise")
     tex.inputs["Scale"].default_value = 420.0
     tex.inputs["Detail"].default_value = 2.0
@@ -84,9 +95,9 @@ def emissive_trace():
     mat = bpy.data.materials.get("NV_Trace") or bpy.data.materials.new("NV_Trace")
     mat.use_nodes = True
     nodes, links = mat.node_tree.nodes, mat.node_tree.links
-    out = nodes.get("Material Output")
+    out = nodes.get("Material Output") or nodes.new("ShaderNodeOutputMaterial")
     for n in list(nodes):
-        if n is not out:
+        if n != out:
             nodes.remove(n)
     emit = nodes.new("ShaderNodeEmission")
     emit.inputs["Color"].default_value = ACCENT

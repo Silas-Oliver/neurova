@@ -12,15 +12,17 @@ import bpy
 import math
 from mathutils import Vector
 
-RIG_PREFIX = "NV_"          # everything this script owns is named with it
+RIG_PREFIX = "NV_"          # the glove shares it, so the rig is cleared by full name
+RIG_PARTS = ("Key", "Fill", "Rim", "Camera", "Target")
 RESOLUTION = (2400, 1350)   # 16:9, large enough to crop down afterwards
 SAMPLES = 256               # raise to 512 for a final; 128 is fine while posing
 
 
 def clear_rig():
-    """Remove a previous run so repeated runs do not stack lights."""
+    """Remove a previous run so repeated runs do not stack lights. Never the glove."""
+    names = {RIG_PREFIX + part for part in RIG_PARTS}
     for obj in list(bpy.data.objects):
-        if obj.name.startswith(RIG_PREFIX):
+        if obj.name in names:
             bpy.data.objects.remove(obj, do_unlink=True)
 
 

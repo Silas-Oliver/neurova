@@ -1963,6 +1963,8 @@
      for it (see beforeprint) with both halves shrinking together to fit the sheet. */
   @media print{
     .app .ios-tabbar{display:none;}
+    .ec-show, .ec-card, .ec-step, .ec-row, .ec-faq details, .ec-cta, .ec-split-left, .ec-head{break-inside:avoid;}
+    .ec-split-left, .ec-head{break-after:avoid;}
     #dataLog{max-height:none; overflow:visible;}
     #dataLog .log-row{break-inside:avoid;}
     .chart-frame{break-inside:avoid;}

@@ -4055,7 +4055,11 @@ window.Neurova.home = (function(){
     const trapEl = document.getElementById('contactCompany');
     const statusEl = document.getElementById('contactStatus');
     const submitBtn = document.getElementById('contactSubmit');
+    const MAX_MESSAGE = 2000;
     let sending = false;
+    // The record for the message last tried. A write that timed out may still be queued and
+    // arrive later, so trying the same message again has to land on the same record.
+    let draft = null;
 
     function setStatus(text, kind){
       statusEl.textContent = text || '';
@@ -4063,20 +4067,30 @@ window.Neurova.home = (function(){
     }
     function fail(text, el){
       setStatus(text, 'err');
-      if(el) el.focus();
+      if(!el) return;
+      el.setAttribute('aria-invalid', 'true');
+      el.setAttribute('aria-describedby', 'contactStatus');
+      el.focus();
+    }
+    function clearStatus(){
+      setStatus('');
+      [nameEl, emailEl, msgEl].forEach(el => {
+        el.removeAttribute('aria-invalid');
+        el.removeAttribute('aria-describedby');
+      });
     }
 
-    // Clear the error as soon as they start fixing it, so it does not sit there
-    // contradicting what is now in the field.
-    [nameEl, emailEl, msgEl].forEach(el => {
-      el.addEventListener('input', () => {
-        if(statusEl.classList.contains('is-err')) setStatus('');
-      });
+    // Any typing starts something new: an error is being fixed, and "Sent." would read as
+    // though this message had already gone.
+    [nameEl, emailEl, msgEl].forEach(el => el.addEventListener('input', clearStatus));
+    window.addEventListener('neurova:page', e => {
+      if(e.detail.page !== 'contact') clearStatus();
     });
 
     contactForm.addEventListener('submit', async e => {
       e.preventDefault();
       if(sending) return;
+      clearStatus();
 
       // Filled only by a script. Report success and drop it -- telling a bot it failed
       // just invites it to retry with the field left blank.
@@ -4090,21 +4104,24 @@ window.Neurova.home = (function(){
       const email = emailEl.value.trim();
       const message = msgEl.value.trim();
 
-      if(!name) return fail('Add your name, so I know who this is from.', nameEl);
+      if(!name) return fail('Add your name, so it is clear who this is from.', nameEl);
       if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fail('That email address does not look right, and a reply would not reach you.', emailEl);
+      if(!message) return fail('Write a message first.', msgEl);
+      if(message.length > MAX_MESSAGE) return fail(`Keep it under ${MAX_MESSAGE.toLocaleString()} characters. This one is ${message.length.toLocaleString()}.`, msgEl);
       if(message.length < 10) return fail('Add a bit more than that — a sentence or two is plenty.', msgEl);
       sending = true;
-      submitBtn.disabled = true;
+      submitBtn.setAttribute('aria-disabled', 'true');
       submitBtn.textContent = 'Sending…';
-      setStatus('');
 
       // Two independent routes, tried together rather than one after the other.
       // Firestore is the durable copy -- it survives a spent email quota or an outage
       // at Web3Forms. The email is the part that actually gets noticed. Either one
       // landing means the message is not lost, so this only reports failure when both
       // fail. Running them in parallel also means one slow route cannot delay the other.
+      const text = JSON.stringify([name, email, message]);
+      if(db && (!draft || draft.text !== text)) draft = { text, ref: db.collection('messages').doc() };
       const store = db
-        ? withTimeout(db.collection('messages').add({
+        ? withTimeout(draft.ref.set({
             name: name,
             email: email,
             message: message,
@@ -4121,11 +4138,12 @@ window.Neurova.home = (function(){
         setStatus('That did not send. Check your connection and try again.', 'err');
       } else {
         contactForm.reset();
+        draft = null;
         setStatus('Sent. Every message is read directly, and a reply will go to the address you gave.', 'ok');
       }
 
       sending = false;
-      submitBtn.disabled = false;
+      submitBtn.removeAttribute('aria-disabled');
       submitBtn.textContent = 'Send message';
     });
   }

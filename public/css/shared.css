@@ -680,6 +680,8 @@
   /* Full width inside the card -- a small button floating at the bottom-left of a card
      this wide looks like it was left there rather than placed. */
   .contact-send{width:100%; padding:13px 20px; font-size:15px;}
+  /* Not disabled while it sends, which would drop the keyboard focus. */
+  .contact-send[aria-disabled="true"]{opacity:0.45; cursor:not-allowed;}
   /* A honeypot, not a real field: offscreen rather than display:none, because some
      bots skip hidden inputs but will happily fill one they can still read. Anything
      typed here came from a script, so the submit is dropped and reported as sent. */

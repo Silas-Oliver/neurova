@@ -452,7 +452,7 @@
   /* meter / gauge layout */
   .meter-row{display:flex; gap:36px; align-items:stretch; flex-wrap:wrap; margin-top:24px;}
   .meter-panel{
-    flex:none; width:320px; background:#132622; border-radius:var(--radius-lg);
+    flex:none; width:320px; max-width:100%; background:#132622; border-radius:var(--radius-lg);
     display:flex; flex-direction:column; align-items:center; justify-content:center;
     gap:14px; padding:26px 20px; position:relative; box-shadow:var(--shadow);
   }
@@ -489,7 +489,7 @@
   @keyframes iconPulse{0%,100%{transform:scale(1);} 50%{transform:scale(1.08);}}
 
   /* contact-test quality meter */
-  .quality-meter{width:264px;}
+  .quality-meter{width:264px; max-width:100%;}
   .quality-track{display:grid; grid-template-columns:repeat(5,1fr); gap:4px; height:16px; border-radius:8px; overflow:hidden;}
   .quality-seg{background:rgba(255,255,255,0.10); transition:background 0.3s ease, transform 0.25s ease;}
   .quality-seg.active{transform:scaleY(1.25);}
@@ -530,7 +530,7 @@
   .menu-option:disabled:hover, .menu-option[disabled]:hover{border-color:var(--line-strong);}
 
 
-  .screen-actions{display:flex; gap:12px; margin-top:28px;}
+  .screen-actions{display:flex; flex-wrap:wrap; gap:12px; margin-top:28px;}
 
   .unsupported{
     border:1px solid var(--line-strong); background:#fbf6ee; color:#7a5c2e;
@@ -854,7 +854,9 @@
   .btn-danger:hover{background:#a83f34;}
   .btn-danger:disabled{opacity:0.6; cursor:not-allowed;}
 
-  /* ---------- mobile.html: explain the Web Serial limitation instead of a dead-end button ---------- */
+  /* ---------- a phone or tablet cannot reach the glove: say so instead of a dead-end button ----------
+     shared.js sets .no-glove-link. It goes by the device, not the width, so a narrow window
+     or a zoomed-in page on a computer keeps the panel. */
   .mobile-hardware-explainer{
     display:none;
     background:var(--panel); border:1px solid var(--line); border-radius:var(--radius-lg);
@@ -863,11 +865,9 @@
   .mobile-hardware-explainer h3{font-size:16px; margin:0 0 10px;}
   .mobile-hardware-explainer p{color:var(--muted); font-size:13.5px; line-height:1.55; margin:0 0 10px;}
   .mobile-hardware-explainer p:last-child{margin-bottom:0;}
+  .no-glove-link .mobile-hardware-explainer{display:block;}
+  .no-glove-link .live-hardware-block{display:none;}
 @media (max-width: 700px) {
-
-    .app .mobile-hardware-explainer{display:block;}
-    .app .live-hardware-block{display:none;}
-  /*BlahBlah*/
 
     /* ---------- iOS-flavoured mobile ----------
        Scoped entirely to .app, so desktop is untouched. The aim is for the phone
@@ -879,7 +879,7 @@
       --ios-grouped:#f2f2f7;      /* the grey behind grouped content */
       --ios-card:#ffffff;
       --ios-sep:rgba(60,60,67,0.16);
-      --ios-secondary:rgba(60,60,67,0.62);
+      --ios-secondary:rgba(60,60,67,0.78);
       --radius:10px;
       --radius-lg:13px;
       background:var(--ios-grouped);
@@ -898,11 +898,7 @@
     .app .section-head h2{ font-size:20px; }
 
     /* Cards become inset grouped rows: white on grey, generously rounded, no hard borders. */
-    .app .scope,
-    .app .meter-panel,
-    .app .menu-option,
     .app .data-chart-wrap,
-    .app .emg-scope,
     .app .auth-card{
       background:var(--ios-card);
       border:none;
@@ -1734,6 +1730,12 @@
     #page-test-menu .screen-title{ font-size:26px; }
     #page-test-menu .ec-intro-lead{ font-size:16px; margin-top:16px; }
     #page-home .ec-intro h1{ line-height:1.06; letter-spacing:-0.035em; }
+  }
+  /* A computer zoomed far in: the five words under the meter need the width. */
+  @media (max-width: 400px){
+    #page-test-menu .panel-body{ padding:24px 14px; }
+    .meter-panel{ padding:26px 10px; }
+    .quality-labels span{ font-size:8.5px; }
   }
 
   /* ---- 3. rotating band ---- */

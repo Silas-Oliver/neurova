@@ -622,6 +622,15 @@ window.Neurova.home = (function(){
     const notice = document.getElementById('unsupportedNotice');
     if(notice) notice.style.display = 'block';
   }
+
+  // A phone or tablet shows an explanation where the test panel would be. Going by the
+  // window's width instead took the panel from anyone on a computer with a narrow window
+  // or the page zoomed in. A touch-only computer still counts as a computer.
+  const touchOnly = window.matchMedia('(hover: none) and (pointer: coarse)').matches;
+  const handheld = touchOnly && (!serialSupported || /Android/i.test(navigator.userAgent)
+    || Math.min(screen.width, screen.height) < 600);
+  document.body.classList.toggle('no-glove-link', handheld);
+
   let bleDevice = null;
   let bleBuffer = '';
 

@@ -1186,12 +1186,9 @@ window.Neurova.home = (function(){
                                               // separate from the plot line, so a quick flex's peak doesn't get
                                               // blunted by the smoothing that makes the plot look nice
   const EMG_MIN_STDDEV_FLOOR = 0.5;          // one ADC count is the smallest real difference; anything below that is quantisation
-  // Rise measured across a short window rather than between consecutive samples: a single
-  // sample-to-sample step is mostly noise, while ~150ms is about the timescale a real
-  // contraction's leading edge takes to develop.
-  // Longer window than the onset itself needs, because the signal is only a couple of
-  // counts tall: a wider window accumulates more of the rise while quantisation noise
-  // stays put, which is the only way to separate the two at this amplitude.
+  // Rise is measured across a short window rather than between consecutive samples. One
+  // sample-to-sample step is mostly noise; over the longer window a contraction's leading
+  // edge adds up while the noise does not.
   const EMG_SLOPE_WINDOW_SAMPLES = 12;       // ~300ms at 25ms/sample
   const EMG_SLOPE_STDDEV_MULTIPLE = 4;       // how many resting-slope std-devs counts as a sudden change
   const EMG_MIN_SLOPE_FLOOR = 1;             // ADC counts across the window; one count is the resolution limit
@@ -1203,6 +1200,7 @@ window.Neurova.home = (function(){
   // where the signal stood just before it, not from the captured baseline, because the
   // resting level drifts as the electrodes settle.
   const EMG_EVENT_END_FRACTION = 0.35;       // share of the climb left when the event ends
+  const EMG_REST_WINDOW_SAMPLES = 120;       // ~3s at 25ms/sample, for telling where the signal rests
   // Noise now and then climbs just past the threshold. A climb that stays this small is not
   // held on to, or a drifting level could keep it going for good.
   const EMG_EVENT_MIN_CLIMB = 2;             // times the threshold, once EMG_MOVEMENT_HOLD_MS is up
@@ -1228,6 +1226,7 @@ window.Neurova.home = (function(){
   let emgMovementUntil = 0;
   let emgSampleCount = 0;        // advances the baseline's dashes, so a flat trace still reads as live
   let emgInEvent = false;        // true from an onset until the signal comes back down
+  let emgRestHistory = [];       // the last few seconds of detect-smoothed values outside any excursion
   let emgEventStart = null;      // the level the current excursion rose from
   let emgEventPeak = null;       // highest point reached during it
   let emgYAxisMin = null;
@@ -1273,6 +1272,7 @@ window.Neurova.home = (function(){
     emgLastOnsetAt = 0;
     emgMovementUntil = 0;
     emgInEvent = false;
+    emgRestHistory = [];
     emgEventStart = null;
     emgEventPeak = null;
     const canvas = document.getElementById('emgCanvas');
@@ -1333,7 +1333,10 @@ window.Neurova.home = (function(){
        && (now - emgLastOnsetAt) > EMG_REFRACTORY_MS){
       onset = true;
       emgInEvent = true;
-      emgEventStart = emgDetectHistory[0];
+      // A nudged electrode can drop the signal for a moment. Coming back from that is a climb
+      // too, so the start is never taken lower than where the signal has lately been resting.
+      const lately = emgRestHistory.slice().sort((a, b) => a - b)[Math.floor(emgRestHistory.length / 2)];
+      emgEventStart = Math.max(emgDetectHistory[0], lately);
       emgEventPeak = emgDetectValue;
       emgLastOnsetAt = now;
       emgMovementUntil = now + EMG_MOVEMENT_HOLD_MS;
@@ -1344,6 +1347,10 @@ window.Neurova.home = (function(){
       const climb = emgEventPeak - emgEventStart;
       const tooSmall = now >= emgMovementUntil && climb < EMG_EVENT_MIN_CLIMB * emgSlopeThreshold;
       if(tooSmall || emgDetectValue <= emgEventStart + EMG_EVENT_END_FRACTION * climb) emgInEvent = false;
+    }
+    if(!emgInEvent){
+      emgRestHistory.push(emgDetectValue);
+      if(emgRestHistory.length > EMG_REST_WINDOW_SAMPLES) emgRestHistory.shift();
     }
 
     emgSampleCount++;
@@ -1444,6 +1451,8 @@ window.Neurova.home = (function(){
     emgLastOnsetAt = 0;
     emgMovementUntil = 0;
     emgInEvent = false;
+    // Filled with the resting level, so a dip in the first seconds has something to be held against.
+    emgRestHistory = new Array(EMG_REST_WINDOW_SAMPLES).fill(mean);
     emgEventStart = null;
     emgEventPeak = null;
     emgPhase = 'live';

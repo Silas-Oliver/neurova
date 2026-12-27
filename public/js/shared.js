@@ -1197,13 +1197,15 @@ window.Neurova.home = (function(){
   const EMG_MIN_SLOPE_FLOOR = 1;             // ADC counts across the window; one count is the resolution limit
   const EMG_MOVEMENT_HOLD_MS = 600;          // an onset is an instant — keep the readout lit long enough to read
   const EMG_REFRACTORY_MS = 300;             // backstop only; the excursion latch does the real work
-  // An excursion ends when the hand lets go, and that is judged against the contraction
-  // itself rather than against resting noise: a held clench eases and wavers by far more
-  // than a resting arm does, and is still a held clench. Letting go shows up as a large
-  // share of the climb lost within one window, or, when it is slow, as the signal having
-  // come most of the way back down.
-  const EMG_EVENT_FALL_FRACTION = 0.4;       // share of the peak excursion lost in one window
-  const EMG_EVENT_END_FRACTION = 0.3;        // share of the peak excursion left when the event ends
+  // An excursion ends when the hand lets go: when the signal has come most of the way back
+  // down to where it rose from. A held clench eases and wavers by far more than a resting
+  // arm does, so how fast the signal is falling says nothing. The climb is measured from
+  // where the signal stood just before it, not from the captured baseline, because the
+  // resting level drifts as the electrodes settle.
+  const EMG_EVENT_END_FRACTION = 0.35;       // share of the climb left when the event ends
+  // Noise now and then climbs just past the threshold. A climb that stays this small is not
+  // held on to, or a drifting level could keep it going for good.
+  const EMG_EVENT_MIN_CLIMB = 2;             // times the threshold, once EMG_MOVEMENT_HOLD_MS is up
   // How tall the fixed Y-axis is. Scaling it purely to the baseline's own std-dev zooms
   // right in on a quiet signal, so ordinary resting noise fills the plot and everything
   // looks frantic. The floor keeps the view wide enough that rest reads as a flat band and
@@ -1226,7 +1228,8 @@ window.Neurova.home = (function(){
   let emgMovementUntil = 0;
   let emgSampleCount = 0;        // advances the baseline's dashes, so a flat trace still reads as live
   let emgInEvent = false;        // true from an onset until the signal comes back down
-  let emgEventPeak = null;       // highest point reached during the current excursion
+  let emgEventStart = null;      // the level the current excursion rose from
+  let emgEventPeak = null;       // highest point reached during it
   let emgYAxisMin = null;
   let emgYAxisMax = null;
   let emgBaselineCountdownTimer = null;
@@ -1270,6 +1273,7 @@ window.Neurova.home = (function(){
     emgLastOnsetAt = 0;
     emgMovementUntil = 0;
     emgInEvent = false;
+    emgEventStart = null;
     emgEventPeak = null;
     const canvas = document.getElementById('emgCanvas');
     if(canvas){
@@ -1329,6 +1333,7 @@ window.Neurova.home = (function(){
        && (now - emgLastOnsetAt) > EMG_REFRACTORY_MS){
       onset = true;
       emgInEvent = true;
+      emgEventStart = emgDetectHistory[0];
       emgEventPeak = emgDetectValue;
       emgLastOnsetAt = now;
       emgMovementUntil = now + EMG_MOVEMENT_HOLD_MS;
@@ -1336,10 +1341,9 @@ window.Neurova.home = (function(){
 
     if(emgInEvent){
       if(emgDetectValue > emgEventPeak) emgEventPeak = emgDetectValue;
-      const climb = emgEventPeak - emgBaselineMean;
-      const lettingGo = rise !== null && rise < -Math.max(emgSlopeThreshold, EMG_EVENT_FALL_FRACTION * climb);
-      const returnLevel = emgBaselineMean + EMG_EVENT_END_FRACTION * climb;
-      if(lettingGo || emgDetectValue <= returnLevel) emgInEvent = false;
+      const climb = emgEventPeak - emgEventStart;
+      const tooSmall = now >= emgMovementUntil && climb < EMG_EVENT_MIN_CLIMB * emgSlopeThreshold;
+      if(tooSmall || emgDetectValue <= emgEventStart + EMG_EVENT_END_FRACTION * climb) emgInEvent = false;
     }
 
     emgSampleCount++;
@@ -1377,6 +1381,22 @@ window.Neurova.home = (function(){
     emgBaselineFinishTimer = setTimeout(finishBaselineCapture, EMG_BASELINE_DURATION_MS);
   }
 
+  // Mean and spread of what was captured, leaving out any movement in it. Without that, two
+  // clenches during the capture count as resting noise, and nothing the hand can do
+  // afterwards stands out from it. Clenches only push the signal up, so the resting level is
+  // looked for low down, and "near it" is judged by how closely the readings there gather.
+  const EMG_REST_MIN_REACH = 20;   // ADC counts; anything this small is left in as noise
+  const EMG_REST_REACH = 12;       // about five standard deviations of steady noise
+  function spreadAtRest(values){
+    const quarter = list => list.slice().sort((a, b) => a - b)[Math.floor(list.length / 4)];
+    const low = quarter(values);
+    const reach = Math.max(EMG_REST_MIN_REACH, EMG_REST_REACH * quarter(values.map(v => Math.abs(v - low))));
+    const kept = values.filter(v => Math.abs(v - low) <= reach);
+    const mean = kept.reduce((sum, v) => sum + v, 0) / kept.length;
+    const variance = kept.reduce((sum, v) => sum + (v - mean) * (v - mean), 0) / kept.length;
+    return { mean, stdDev: Math.sqrt(variance) };
+  }
+
   function finishBaselineCapture(){
     if(emgBaselineCountdownTimer){ clearInterval(emgBaselineCountdownTimer); emgBaselineCountdownTimer = null; }
 
@@ -1389,10 +1409,9 @@ window.Neurova.home = (function(){
       return;
     }
 
-    const n = emgBaselineSamples.length;
-    const mean = emgBaselineSamples.reduce((sum, v) => sum + v, 0) / n;
-    const variance = emgBaselineSamples.reduce((sum, v) => sum + (v - mean) * (v - mean), 0) / n;
-    const stdDev = Math.max(Math.sqrt(variance), EMG_MIN_STDDEV_FLOOR);
+    const resting = spreadAtRest(emgBaselineSamples);
+    const mean = resting.mean;
+    const stdDev = Math.max(resting.stdDev, EMG_MIN_STDDEV_FLOOR);
 
     emgBaselineMean = mean;
 
@@ -1401,10 +1420,8 @@ window.Neurova.home = (function(){
     // capture from setting a threshold so low that ordinary noise trips it.
     let slopeThreshold = EMG_MIN_SLOPE_FLOOR;
     if(emgBaselineSlopes.length > 0){
-      const sn = emgBaselineSlopes.length;
-      const slopeMean = emgBaselineSlopes.reduce((sum, v) => sum + v, 0) / sn;
-      const slopeVar = emgBaselineSlopes.reduce((sum, v) => sum + (v - slopeMean) * (v - slopeMean), 0) / sn;
-      slopeThreshold = Math.max(slopeMean + (EMG_SLOPE_STDDEV_MULTIPLE * Math.sqrt(slopeVar)), EMG_MIN_SLOPE_FLOOR);
+      const slopes = spreadAtRest(emgBaselineSlopes);
+      slopeThreshold = Math.max(slopes.mean + EMG_SLOPE_STDDEV_MULTIPLE * slopes.stdDev, EMG_MIN_SLOPE_FLOOR);
     }
     emgSlopeThreshold = slopeThreshold;
     // Fixed once, from the baseline — not re-scaled every frame — so a hump is visually
@@ -1422,11 +1439,12 @@ window.Neurova.home = (function(){
       emgPlotPoints.push({ raw: mean, smoothed: mean, onset: false, inEvent: false });
     }
     emgSmoothedValue = mean;
-    emgDetectValue = mean;
-    emgDetectHistory = [];
+    // The movement signal carries straight on. Starting it again from the mean would read
+    // as a sudden climb whenever the resting level had drifted during the capture.
     emgLastOnsetAt = 0;
     emgMovementUntil = 0;
     emgInEvent = false;
+    emgEventStart = null;
     emgEventPeak = null;
     emgPhase = 'live';
     const baseStat = document.getElementById('emgBaselineStat');
@@ -1987,6 +2005,10 @@ window.Neurova.home = (function(){
     return !!savedAccountCalib && Math.round(savedAccountCalib.calibrationBaseline) === Math.round(ohms);
   }
 
+  function savedToday(){
+    const stamp = savedAccountCalib && savedAccountCalib.calibrationSavedAt;
+    return !!stamp && typeof stamp.toDate === 'function' && stamp.toDate().toDateString() === new Date().toDateString();
+  }
   function savedAccountDateText(){
     const stamp = savedAccountCalib && savedAccountCalib.calibrationSavedAt;
     if(stamp && typeof stamp.toDate === 'function'){
@@ -2077,8 +2099,8 @@ window.Neurova.home = (function(){
       setResultIcon('calibIcon', 'warn', false);
       setCalibStatus('Baseline restored', 'warn',
         fmtOhms(boardBaseline.ohms) + (isSavedBaseline(boardBaseline.ohms)
-          ? savedAccountDateText() + ' — reused from your last calibration'
-          : ' — kept on the glove from its last calibration') + ', not measured today. Skin changes with hydration, temperature and exactly where the electrodes sit, so recalibrate if a verdict looks off.');
+          ? savedAccountDateText() + ' — reused from your last calibration' + (savedToday() ? '' : ', not measured today')
+          : ' — kept on the glove from its last calibration') + '. Skin changes with hydration, temperature and exactly where the electrodes sit, so recalibrate if a verdict looks off.');
       return;
     }
 

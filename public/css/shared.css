@@ -1953,6 +1953,9 @@
     }
     .quality-seg, .ec-dot::before, .onboard-dot{border:1px solid ButtonText;}
     .btn{border:1px solid ButtonText !important;}
+    /* The browser paints a plate behind each line of text, and in the tightly set headings
+       the plate of one line covers the tails of the letters above it. */
+    #page-home h1, #page-home h1 *, #page-home h2, #page-home h2 *{forced-color-adjust:none; color:CanvasText !important;}
     #dataChartSvg text, #dataChartAxis text{fill:CanvasText;}
     #dataChartSvg line{stroke:GrayText;}
     .chart-line path{stroke:CanvasText;}

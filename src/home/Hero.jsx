@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { connectGlove, replayLanding, useNeurova } from './neurova.js';
 
 export default function Hero() {
-  const { connected, reading } = useNeurova();
+  const { connected, connecting, reading } = useNeurova();
   const read = useRef(null);
   const text = reading && reading.value + reading.unit;
 
@@ -29,8 +29,8 @@ export default function Hero() {
         <p className="ec-hero-note">
           It calibrates to <em>your</em> body first, then logs every session over time.
         </p>
-        <button className="btn btn-pill" type="button" id="heroConnectBtn" disabled={connected} onClick={connectGlove}>
-          {connected ? 'Glove connected' : 'Connect your glove'}
+        <button className="btn btn-pill" type="button" id="heroConnectBtn" disabled={connected || connecting} onClick={connectGlove}>
+          {connected ? 'Glove connected' : connecting ? 'Connecting…' : 'Connect your glove'}
         </button>
       </div>
       {/* Only ever a value the board has reported. Until there is one, a dash. */}

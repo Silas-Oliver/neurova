@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { loadSessions, useNeurova } from './neurova.js';
+import { formatOhms, loadSessions, useIsPhone, useNeurova } from './neurova.js';
 import PageLink from './PageLink.jsx';
 
 const TILES = [
@@ -30,9 +30,6 @@ const TILES = [
   }
 ];
 
-const ohms = v =>
-  v >= 1e6 ? `${(v / 1e6).toFixed(2)} MΩ` : v >= 1000 ? `${Math.round(v / 1000)} kΩ` : `${Math.round(v)} Ω`;
-
 // loadSessions gives the oldest first, and null when signed out.
 const summarise = rows => {
   if (!rows) return { contact: 'Sign in to see' };
@@ -41,7 +38,7 @@ const summarise = rows => {
   const test = rows.findLast(r => r.type === 'contact' && r.verdict);
   const verdict = test && String(test.verdict);
   return {
-    baseline: calibration && ohms(calibration.baselineOhms),
+    baseline: calibration && formatOhms(calibration.baselineOhms),
     verdict: verdict && verdict.charAt(0) + verdict.slice(1).toLowerCase()
   };
 };
@@ -59,15 +56,18 @@ function Metric({ label, value, prompt = '—' }) {
 /** What a phone opens on: the glove's status and the last thing it measured. */
 export default function PhoneDashboard() {
   const { connected, account } = useNeurova();
+  const phone = useIsPhone();
   const [last, setLast] = useState({});
 
+  // Wider screens never show this, so they do not fetch for it either.
   useEffect(() => {
+    if (!phone) return undefined;
     let current = true;
     loadSessions(50).then(rows => current && setLast(summarise(rows)), () => {});
     return () => {
       current = false;
     };
-  }, [account]);
+  }, [account, phone]);
 
   return (
     <section className="ios-dash">

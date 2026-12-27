@@ -1026,12 +1026,11 @@
 
     .app .mobile-hardware-explainer{display:block;}
     .app .live-hardware-block{display:none;}
-  /*BlahBlah*/
 
     /* ---------- iOS-flavoured mobile ----------
        Scoped entirely to .app, so desktop is untouched. The aim is for the phone
        version to read as an iOS app rather than as a narrow website: the system typeface,
-       grouped-list backgrounds, a bottom tab bar instead of a hamburger, and controls sized
+       grouped-list backgrounds, a bottom tab bar instead of the header links, and controls sized
        for thumbs. Neurova's green stays as the tint colour -- iOS structure, not Apple's
        palette, since the brand should still be recognisably itself. */
     .app{
@@ -2270,9 +2269,8 @@
   /* ---------- a page arriving ---------- */
   /* Entrance only. A true crossfade needs the outgoing page to stay in the document
      while the incoming one appears, which means positioning one of them absolutely
-     and risking a layout shift or a scroll jump on every navigation. At 140ms the
-     departing page is gone before the eye resolves it, so the cost is not worth the
-     risk -- the page is display:none the instant it is swapped, as before. */
+     and risking a layout shift or a scroll jump on every navigation, which is
+     not worth it -- the departing page is display:none the instant it is swapped. */
   @keyframes pageIn{
     from{opacity:0; transform:translateY(var(--lift));}
     to{opacity:1; transform:none;}
@@ -2299,7 +2297,7 @@
 
   /* The account page fades without the lift, and must keep doing so. .auth-brand is
      position:fixed and lives inside this page; a transform on an ancestor makes that
-     ancestor the containing block for fixed descendants, so for the 140ms the lift
+     ancestor the containing block for fixed descendants, so for as long as the lift
      was running the sign-in logo would detach from the viewport and visibly jump. */
   #page-account.page-active.is-entering{animation:pageInFlat var(--dur-page) var(--ease-rise);}
 
@@ -2336,8 +2334,8 @@
   }
 
   /* Messages that appear in response to something the person did: a validation error,
-     a send confirmation, a sign-in failure. They rise the same 6px everything else
-     does, so arriving always looks like one gesture across the site. */
+     a send confirmation, a sign-in failure. They rise with the same easing everything
+     else does, so arriving always looks like one gesture across the site. */
   @keyframes msgIn{
     from{opacity:0; transform:translateY(calc(var(--lift) * -0.5));}
     to{opacity:1; transform:none;}
@@ -2356,7 +2354,7 @@
                box-shadow var(--dur-page) var(--ease);
   }
 
-  /* A verdict landing. The same 180ms and 6px as every other arriving message --
+  /* A verdict landing. The same timing and travel as everything else that arrives --
      emphatically not more. A longer, springier entrance would have the interface
      expressing enthusiasm about a reading taken off someone's recovering hand, which
      is the wrong tone at "Excellent" and plainly wrong at "None". */

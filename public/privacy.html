@@ -23,8 +23,7 @@
      service worker: it is the page an app store reviewer, a parent or a teacher opens
      cold, possibly before they trust the site at all, and it should render from HTML and
      CSS alone with nothing phoning home. It is also why this is its own file rather than
-     another hash-routed section -- index.html redirects by device and drops the hash on
-     the way, so a /#privacy link would quietly land on the home page instead. -->
+     another page inside index.html, which needs all of those to run. -->
 <link rel="stylesheet" href="css/legal.css?v=20261227-112">
 </head>
 <body>

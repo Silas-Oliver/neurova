@@ -4300,6 +4300,7 @@ window.Neurova.home = (function(){
           It usually arrives within a minute. If you don't see it, check your spam folder —
           look for <span class="mono">${LINK_SENDER_ADDRESS}</span>.
         </p>
+        ${authErrorBlock()}
         <div class="auth-actions">
           <button type="button" class="btn btn-ghost" id="resendLinkBtn" ${authBusy ? 'disabled' : ''}>
             ${authBusy ? 'Sending…' : 'Resend the link'}
@@ -4309,14 +4310,15 @@ window.Neurova.home = (function(){
       </div>`, { minimal: true });
     const resend = document.getElementById('resendLinkBtn');
     if(resend) resend.addEventListener('click', async () => {
-      authBusy = true; authError = ''; renderAccountPanel();
-      try{ await sendSignInLink(pendingEmail); }
+      authBusy = true; authError = ''; authNotice = ''; renderAccountPanel();
+      try{ await sendSignInLink(pendingEmail); authNotice = 'A new link is on its way.'; }
       catch(err){ authError = reportAuthError('resendSignInLink', err); }
       authBusy = false; renderAccountPanel();
     });
     document.getElementById('changeEmailBtn').addEventListener('click', () => {
       authFlow = 'credentials';
       authError = '';
+      authNotice = '';
       renderAccountPanel();
     });
   }

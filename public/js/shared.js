@@ -472,6 +472,7 @@ window.Neurova.home = (function(){
   let reader = null;
   let readableClosed = null;
   let connecting = false;   // from pressing Connect until the glove is there or it failed
+  let starting = false;     // the port is open, but the glove is not listening yet
 
   const topStatusDot = document.getElementById('topStatusDot');
   const topStatusText = document.getElementById('topStatusText');
@@ -495,6 +496,14 @@ window.Neurova.home = (function(){
     return Math.round(v) + ' Ω';
   }
   window.Neurova.formatOhms = fmtOhms;
+
+  // A verdict the way it is written everywhere. The glove's NO_CONTACT is "None", as on the
+  // meter and on the Specs page.
+  function verdictLabel(verdict){
+    const v = String(verdict);
+    return v === 'NO_CONTACT' ? 'None' : v.charAt(0) + v.slice(1).toLowerCase();
+  }
+  window.Neurova.verdictLabel = verdictLabel;
 
   // Shows an impedance the board reported on the home page. Every caller is a discrete
   // event -- a baseline restored, a calibration finished, a test finished -- never a
@@ -543,7 +552,7 @@ window.Neurova.home = (function(){
   // Which buttons can be pressed right now. The glove does one thing at a time, so while a
   // calibration or a test is running nothing else can be started behind it.
   function syncControls(){
-    const on = !!link, busy = calibrating || testing;
+    const on = !!link && !starting, busy = calibrating || testing;
     const enable = (ids, ok) => ids.forEach(id => { document.getElementById(id).disabled = !ok; });
     enable(['enterMenuBtn', 'goCalibrateBtn', 'goFlexBtn', 'goEmgDebugBtn'], on);
     enable(['goTestBtn'], on && calibrationDone);
@@ -579,12 +588,17 @@ window.Neurova.home = (function(){
       writer = port.writable.getWriter();
       const encoder = new TextEncoder();
       const opened = link = { kind: 'serial', send: (l) => writer.write(encoder.encode(l + '\n')) };
-      setConnectedUI(true);
+      starting = true;
       startReadLoop(port);
       // Opening the port resets the board, and the bootloader eats anything sent during
-      // the first second or so — so ask once the sketch is actually running. The board
-      // also announces its status on boot; either answer is handled the same way.
-      setTimeout(() => { if(link === opened) sendCommand('STATUS'); }, 2000);
+      // the first second or so. The board announces its status once the sketch is running,
+      // so that is the moment it counts as connected. If the announcement is missed it is
+      // asked for, and a glove that says nothing at all is not waited for any longer.
+      const ask = setTimeout(() => { if(link === opened) sendCommand('STATUS'); }, 2000);
+      const limit = setTimeout(gloveStarted, 3000);
+      await new Promise(resolve => { onceStarted = resolve; });
+      clearTimeout(ask);
+      clearTimeout(limit);
     }catch(err){
       if(port && !link) closing = closePort();
       if(err && err.name !== 'NotFoundError'){
@@ -594,7 +608,16 @@ window.Neurova.home = (function(){
     }
   }
 
-  // Resolves once the last cable connection has let go of its port.
+  // The glove has answered, has had long enough to, or has gone again before it did.
+  let onceStarted = null;
+  function gloveStarted(){
+    if(!starting) return;
+    starting = false;
+    if(link) setConnectedUI(true);
+    onceStarted();
+  }
+
+  // Resolves once the last connection has let go of its port or its Bluetooth link.
   let closing = Promise.resolve();
   async function closePort(){
     const r = reader, w = writer, piped = readableClosed, p = port;
@@ -611,17 +634,12 @@ window.Neurova.home = (function(){
   // current, and the panel goes back to asking for a glove.
   function gloveGone(lost){
     link = null;
+    gloveStarted();
     lineBuffer = '';
     bleBuffer = '';
     boardConfig = null;
     boardBaseline = null;
-    endCalibrationRun();
-    calibRun++;             // a save still on its way belongs to the old connection
-    calibNote = '';
-    calibProblem = null;
-    endTestRun();
-    testUnseen = false;
-    renderTestIdle();
+    clearRuns();
     emgStreamingActive = false;   // the board can't hear STOP anymore
     resetEmgPlotState();
     flexStreaming = false;
@@ -636,11 +654,18 @@ window.Neurova.home = (function(){
 
   async function disconnectSerial(){
     if(!link) return;
+    const going = link;
+    const close = () => { try{ if(going.close){ going.close(); } }catch(e){} };
+    // Over Bluetooth the glove stays on, and would go on streaming to nobody. The page lets
+    // go at once either way; only the radio link waits, and only a moment.
+    const stop = going.kind !== 'bluetooth' ? null
+      : emgStreamingActive ? 'EMG_STREAM_STOP' : flexStreaming ? 'FLEX_STREAM_STOP' : null;
+    const stopped = stop && Promise.race([sendCommand(stop), new Promise(done => setTimeout(done, 300))]);
     if(bleDevice){ try{ bleDevice.removeEventListener('gattserverdisconnected', handleBleDropped); }catch(e){} }
     bleDevice = null;
-    try{ if(link.close){ link.close(); } }catch(e){}
+    if(!stopped) close();
     gloveGone(false);
-    await (closing = closePort());
+    await (closing = Promise.all([closePort(), stopped && stopped.then(close)]));
   }
 
   // ---------------- bluetooth ----------------
@@ -700,6 +725,7 @@ window.Neurova.home = (function(){
     let device = null;
     try{
       device = await navigator.bluetooth.requestDevice({ filters: [{ services: [NUS_SERVICE] }] });
+      await closing;   // the last connection may still be letting go of this same glove
       const server = await device.gatt.connect();
       const service = await server.getPrimaryService(NUS_SERVICE);
       const rx = await service.getCharacteristic(NUS_RX);
@@ -709,6 +735,7 @@ window.Neurova.home = (function(){
       const decoder = new TextDecoder();
       await tx.startNotifications();
       tx.addEventListener('characteristicvaluechanged', (e) => {
+        if(bleDevice !== device) return;   // disconnected, and only the link is still closing
         // Notifications arrive in packets, not lines -- a line can span two of them and a
         // packet can hold several. Same buffering the serial read loop does.
         bleBuffer += decoder.decode(e.target.value);
@@ -815,12 +842,12 @@ window.Neurova.home = (function(){
       if(cmd === 'EMG_STREAM_START'){
         if(emgTimer) return;
         let t = 0;
-        // Rests near 790 and falls as the muscle works, as the real module does. Quiet
-        // for the first 12 seconds, so the resting capture has rest to measure.
+        // Rests near 350 and rises to about 900 as the muscle works, as the MyoWare 2.0
+        // does. Quiet for the first 12 seconds, so the resting capture has rest to measure.
         emgTimer = setInterval(() => {
           t += 1;
-          const burst = t > 480 && (t % 120) < 25 ? 300 + Math.random() * 60 : 0;
-          emit('EMG_LIVE:' + Math.round(790 + (Math.random() - 0.5) * 6 - burst) + ',4');
+          const burst = t > 480 && (t % 120) < 25 ? 520 + Math.random() * 60 : 0;
+          emit('EMG_LIVE:' + Math.round(350 + (Math.random() - 0.5) * 6 + burst) + ',4');
         }, 25);
         return;
       }
@@ -948,7 +975,7 @@ window.Neurova.home = (function(){
     if(m) return { ohms: parseFloat(m[1]), source: m[2].toLowerCase() };
     if(/^STATUS:uncalibrated/i.test(line)) return { ohms: null, source: 'none' };
     m = line.match(/^BASELINE_SET:(-?\d+(?:\.\d+)?):restored/i);
-    if(m) return { ohms: parseFloat(m[1]), source: 'restored' };
+    if(m) return { ohms: parseFloat(m[1]), source: 'restored', taken: true };
     if(/^BASELINE_SET:failed/i.test(line)) return { ohms: null, source: 'refused' };
     return null;
   }
@@ -969,6 +996,7 @@ window.Neurova.home = (function(){
     // whether the tests are usable, since the board is what does the comparing.
     const baselineReport = parseBoardBaselineLine(line);
     if(baselineReport){
+      gloveStarted();
       applyBoardBaseline(baselineReport);
     }
 
@@ -977,7 +1005,12 @@ window.Neurova.home = (function(){
     if(calibrating || (appState === 'CALIBRATE' && !testing)) appendLog('calibLog', line);
     if(testing || (appState === 'CONTACT_TEST' && !calibrating)) appendLog('testLog', line);
 
-    const calibration = calibrating && parseCalibrationResult(line);
+    // The time limit is on silence, so a run lasts as long as the glove keeps reporting on
+    // it. A live view it is still sending does not count.
+    if((calibrating || testing) && !/_LIVE:/i.test(line)) limitSilence();
+
+    if(calibrating) calibReason = CALIB_FAILURES.find(([said]) => said.test(line)) || calibReason;
+    const calibration = (calibrating || calibOverdue) && parseCalibrationResult(line);
     if(calibration) finishCalibration(calibration);
 
     if(testing){
@@ -1055,12 +1088,15 @@ window.Neurova.home = (function(){
   let calibrating = false;
   let testing = false;
   let calibrationDone = false;
-  let calibTimeoutId = null;
-  let testTimeoutId = null;
+  let runTimeoutId = null;   // gives up on the calibration or test that is running
   let calibProgressTimer = null;
   let calibRun = 0;          // numbers the calibrations, so a late reply can be told from a current one
-  let calibNote = '';        // what became of the baseline on screen: saving, saved, not saved
+  let calibSave = '';        // what became of the baseline on screen: saving, saved, failed, unsaved
+  let calibUnlogged = false; // its session could not be saved
+  let calibReason = null;    // why the glove says the calibration is about to fail
+  let calibOverdue = false;  // given up on, though the glove may yet answer
   let calibProblem = null;   // { title, text } of a calibration that failed and has not been seen
+  let testRun = 0;           // numbers the contact tests, for the same reason
   let testUnseen = false;    // a test finished while its screen was closed
   // Two separate facts the screen has to tell apart.
   //
@@ -1078,9 +1114,10 @@ window.Neurova.home = (function(){
   // Both run the same sequence, and it grew considerably when the check moved to AC:
   //
   //   relay settling before the measurement                        ~15 ms
-  //   the path check, two reads either side of a 1200 ms settle  ~2470 ms
+  //   the path check, two reads each after a 1200 ms settle      ~2470 ms
+  //   switching the contact circuit on, a third 1200 ms settle   ~1200 ms
   //   10 samples x (32-cycle AC measurement ~73 ms + 300 ms gap)  ~3730 ms
-  //   printing each sample's line back at 9600 baud               ~420 ms
+  //   printing the last lines back at 9600 baud                   ~100 ms
   //
   // The 1200 ms settles dominate and are inherited from the DC path check, which an AC
   // measurement does not actually need -- worth revisiting, and this constant should
@@ -1088,7 +1125,7 @@ window.Neurova.home = (function(){
   //
   // Rounded UP: a ring that reaches full and then waits reads as a hang, while one still
   // climbing when the result lands simply completes.
-  const SAMPLE_WINDOW_MS = 6800;
+  const SAMPLE_WINDOW_MS = 7800;
 
   const goTestBtn = document.getElementById('goTestBtn');
   const testOptionHint = document.getElementById('testOptionHint');
@@ -1141,18 +1178,9 @@ window.Neurova.home = (function(){
   const EMG_PLOT_MAX_POINTS = 200;
   const EMG_BASELINE_DURATION_MS = 10000;
   const EMG_STREAM_EXPECTED_INTERVAL_MS = 25;  // matches EMG_STREAM_INTERVAL_MS in the firmware
-  // This EMG module's envelope moves DOWN as the muscle works -- about 790 at rest and 350
-  // at full effort on the bench, graded in between, and confirmed as muscle activity rather
-  // than movement artifact by an isometric contraction producing the same swing while
-  // pressing on an electrode produces none. Everything below is written around a signal
-  // that RISES with effort, so the sample is flipped once here on the way in rather than
-  // teaching onset detection, peak tracking and the plot to each handle both directions.
-  //
-  // Done on this side rather than in firmware deliberately: the board's job is to report
-  // what it measures, and a polarity that belongs to one particular module should not be
-  // baked into the measurement path -- where it also cannot be changed without reflashing.
-  const EMG_SIGNAL_INVERTED = true;
-  const EMG_ADC_MAX = 1023;
+  // The MyoWare 2.0's envelope RISES as the muscle works -- about 350 at rest and 900 on a
+  // full clench -- so a reading is used exactly as the board sends it: the trace, RAW and
+  // BASELINE are all the same number, and higher always means more effort.
   const EMG_LIVE_SMOOTHING_ALPHA = 0.3;      // light smoothing for the plotted line only
   const EMG_DETECT_ALPHA = 0.6;              // faster, less-lagged signal used for the movement decision itself —
                                               // separate from the plot line, so a quick flex's peak doesn't get
@@ -1269,14 +1297,8 @@ window.Neurova.home = (function(){
     return emgDetectValue - emgDetectHistory[0];
   }
 
-  // Everything on screen is written the way the board reads it, so RAW and BASELINE can be
-  // held against each other.
-  function asRead(v){ return EMG_SIGNAL_INVERTED ? EMG_ADC_MAX - v : v; }
-
-  function feedEmgSample(reading){
+  function feedEmgSample(raw){
     if(emgPhase === 'idle') return;
-    // From here down, larger always means more effort.
-    const raw = EMG_SIGNAL_INVERTED ? (EMG_ADC_MAX - reading) : reading;
     emgSmoothedValue = (emgSmoothedValue === null) ? raw : (EMG_LIVE_SMOOTHING_ALPHA * raw + (1 - EMG_LIVE_SMOOTHING_ALPHA) * emgSmoothedValue);
     emgDetectValue = (emgDetectValue === null) ? raw : (EMG_DETECT_ALPHA * raw + (1 - EMG_DETECT_ALPHA) * emgDetectValue);
 
@@ -1293,7 +1315,7 @@ window.Neurova.home = (function(){
       if(rise !== null){ emgBaselineSlopes.push(rise); }
       emgPlotPoints.push({ raw, smoothed: emgSmoothedValue, onset: false, inEvent: false });
       if(emgPlotPoints.length > EMG_PLOT_MAX_POINTS){ emgPlotPoints.shift(); }
-      if(liveValueEl){ liveValueEl.textContent = reading; }
+      if(liveValueEl){ liveValueEl.textContent = raw; }
       drawEmgCanvas();
       return;
     }
@@ -1322,7 +1344,7 @@ window.Neurova.home = (function(){
     if(emgPlotPoints.length > EMG_PLOT_MAX_POINTS){ emgPlotPoints.shift(); }
 
     setEmgMovementUI(emgInEvent || now < emgMovementUntil);
-    if(liveValueEl){ liveValueEl.textContent = reading; }
+    if(liveValueEl){ liveValueEl.textContent = raw; }
 
     drawEmgCanvas();
   }
@@ -1405,14 +1427,14 @@ window.Neurova.home = (function(){
     emgEventPeak = null;
     emgPhase = 'live';
     const baseStat = document.getElementById('emgBaselineStat');
-    if(baseStat) baseStat.textContent = Math.round(asRead(mean)) + ' ± ' + Math.round(stdDev);
+    if(baseStat) baseStat.textContent = Math.round(mean) + ' ± ' + Math.round(stdDev);
     const thrStat = document.getElementById('emgThresholdStat');
     if(thrStat) thrStat.textContent = '+' + (Math.round(slopeThreshold * 10) / 10) + ' / ' +
       Math.round(EMG_SLOPE_WINDOW_SAMPLES * EMG_STREAM_EXPECTED_INTERVAL_MS) + 'ms';
     const phaseLabel = document.getElementById('emgPhaseLabel');
     if(phaseLabel) phaseLabel.textContent = 'WATCHING';
 
-    setEmgStatusText('Baseline: ' + Math.round(asRead(mean)) + ' ± ' + Math.round(stdDev) +
+    setEmgStatusText('Baseline: ' + Math.round(mean) + ' ± ' + Math.round(stdDev) +
       ' — watching for a rise of ' + (Math.round(slopeThreshold * 10) / 10) + '+ per ' +
       Math.round(EMG_SLOPE_WINDOW_SAMPLES * EMG_STREAM_EXPECTED_INTERVAL_MS) + 'ms.');
     const toggleBtn = document.getElementById('emgStreamToggleBtn');
@@ -1630,6 +1652,7 @@ window.Neurova.home = (function(){
   });
 
   function renderTestIdle(){
+    testRun++;   // a note about the last result has nowhere to go now
     setVerdict('Idle', 'muted', 'Run the test to sample this placement.');
     setResultIcon('testIcon', 'muted', false);
     setQualityMeter(null);
@@ -1681,11 +1704,13 @@ window.Neurova.home = (function(){
   // noisy nor ambiguous: the number IS the answer, so the job here is calibration and an
   // honest plot rather than inference.
   const FLEX_PLOT_MAX_POINTS = 240;
+  const FLEX_START_MS = 3000;                      // samples come every 60 ms once it has started
   let flexPoints = [];
   let flexStreaming = false;
   let flexCalibrated = false;                      // the board holds both ends of the range
   let flexCaptured = { flat: false, bent: false }; // the ends captured since the screen opened
   let flexCaptureTimer = null;
+  let flexLiveTimer = null;                        // gives up on a live view that never starts
 
   function setFlexText(id, text){
     const el = document.getElementById(id);
@@ -1693,6 +1718,7 @@ window.Neurova.home = (function(){
   }
 
   function feedFlexSample(sample){
+    clearTimeout(flexLiveTimer);
     // An uncalibrated board always sends exactly -1, so any other figure means it holds a
     // range. -1 itself settles nothing: a hand slightly flatter than its capture sends it too.
     if(sample.percent !== -1 && !flexCalibrated) setFlexCalibrated(true);
@@ -1739,8 +1765,8 @@ window.Neurova.home = (function(){
 
   // What the board has stored, asked for whenever the screen opens.
   function handleFlexStatus(range){
-    setFlexCalibrated(range.flat !== undefined);
-    if(!flexCalibrated) return;
+    if(range.flat === undefined){ resetFlexRange(); return; }
+    setFlexCalibrated(true);
     setFlexText('flexFlatStat', Math.round(range.flat));
     setFlexText('flexBentStat', Math.round(range.bent));
     showFlexPrompt();
@@ -1748,6 +1774,7 @@ window.Neurova.home = (function(){
 
   function resetFlexReadings(){
     clearTimeout(flexCaptureTimer);
+    clearTimeout(flexLiveTimer);
     flexCaptured = { flat: false, bent: false };
     flexPoints = [];
     const canvas = document.getElementById('flexCanvas');
@@ -1770,6 +1797,7 @@ window.Neurova.home = (function(){
   function stopFlexStream(){
     if(flexStreaming) sendCommand('FLEX_STREAM_STOP');
     flexStreaming = false;
+    clearTimeout(flexLiveTimer);
     document.getElementById('flexStreamToggleBtn').textContent = 'Start live view';
     showFlexPrompt();
   }
@@ -1843,7 +1871,9 @@ window.Neurova.home = (function(){
     flexStreaming = true;
     e.currentTarget.textContent = 'Stop live view';
     showFlexPrompt();
-    if(!await sendCommand('FLEX_STREAM_START')) stopFlexStream();
+    const noAnswer = () => { stopFlexStream(); setFlexText('flexStatusText', NO_ANSWER); };
+    const timer = flexLiveTimer = setTimeout(noAnswer, FLEX_START_MS);
+    if(!await sendCommand('FLEX_STREAM_START') && flexStreaming && timer === flexLiveTimer) noAnswer();
   });
 
   document.getElementById('goEmgDebugBtn').addEventListener('click', () => {
@@ -1859,8 +1889,9 @@ window.Neurova.home = (function(){
     if(!await sendCommand('EMG_STREAM_START') && emgStreamingActive) interruptEmgCapture();
   });
 
-  // How long to wait for the board to actually respond before giving up —
-  // this is a "something's wrong" timeout, separate from normal completion.
+  // How long the board can say nothing before the page gives up on it — a "something's
+  // wrong" timeout, separate from normal completion. The longest silence in a normal run is
+  // the 3.7 seconds before the first sample.
   const RESPONSE_TIMEOUT_MS = 8000;
   const NO_ANSWER = 'Didn\'t hear back from the glove — check the connection and try again.';
 
@@ -1870,11 +1901,13 @@ window.Neurova.home = (function(){
     const user = window.Neurova.getUser ? window.Neurova.getUser() : null;
     const loadFailed = window.Neurova.calibLoadFailed ? window.Neurova.calibLoadFailed() : false;
     if(user && loadFailed){
-      el.innerHTML = `<div class="calib-auth-note">Couldn't reach your saved baseline — check your connection. <a href="#" id="calibRetryLink">Try again</a>, or just run a new calibration below.</div>`;
+      el.innerHTML = `<div class="calib-auth-note">Couldn't reach your saved baseline — check your connection. <a href="#" id="calibRetryLink">Try again</a>, or just run a new calibration above.</div>`;
       const retry = document.getElementById('calibRetryLink');
       if(retry) retry.addEventListener('click', (e) => {
         e.preventDefault();
         el.innerHTML = `<div class="calib-auth-note">Checking your account for a saved baseline…</div>`;
+        // The link that had the focus is gone.
+        document.querySelector('.screen.active .screen-title').focus({ preventScroll: true });
         if(window.Neurova.retryLoadCalibration) window.Neurova.retryLoadCalibration();
       });
     } else if(user && user.isAnonymous){
@@ -1885,7 +1918,7 @@ window.Neurova.home = (function(){
       const gl = document.getElementById('calibAuthNoteLink');
       if(gl) gl.addEventListener('click', (e) => {
         e.preventDefault();
-        if(window.Neurova.goToPage) window.Neurova.goToPage('account');
+        window.Neurova.openSignUp();
       });
     } else if(user){
       el.innerHTML = '';
@@ -1911,6 +1944,7 @@ window.Neurova.home = (function(){
   let historyUid;   // undefined until the first answer, null when signed out
   window.Neurova.onAccountChange = function(){
     renderCalibAuthNote();
+    renderCalibScreen();
     const user = window.Neurova.getUser ? window.Neurova.getUser() : null;
     const uid = user ? user.uid : null;
     if(uid === historyUid) return;
@@ -1925,9 +1959,13 @@ window.Neurova.home = (function(){
     if(!data || typeof data.calibrationBaseline !== 'number') return;
     savedAccountCalib = data;
     maybePushSavedBaseline();
-    if(boardBaseline) return; // whatever the board already holds wins
     renderCalibScreen();
   };
+
+  // The board's number and the account's are the same calibration. The board reports whole ohms.
+  function isSavedBaseline(ohms){
+    return !!savedAccountCalib && Math.round(savedAccountCalib.calibrationBaseline) === Math.round(ohms);
+  }
 
   function savedAccountDateText(){
     const stamp = savedAccountCalib && savedAccountCalib.calibrationSavedAt;
@@ -1942,6 +1980,7 @@ window.Neurova.home = (function(){
   function applyBoardBaseline(report){
     // It will refuse the same number every time, so it is not offered again.
     if(report.source === 'refused') savedAccountCalib = null;
+    if(report.source === 'refused' && boardBaseline){ renderCalibScreen(); return; }
     if(report.ohms === null){
       boardBaseline = null;
       setTestUnlocked(false);
@@ -1954,16 +1993,32 @@ window.Neurova.home = (function(){
     // number to show the moment it connects instead of sitting on a dash.
     setHeroReading(report.ohms, 'Stored baseline');
     setTestUnlocked(true);
+    if(!report.taken) maybePushSavedBaseline();
     renderCalibScreen();
   }
 
-  // Hands the account's remembered baseline to the board, but only when the board is
-  // connected and doesn't already have one of its own.
+  // Hands the account's remembered baseline to the board, so a person is judged against
+  // their own. One restored from the board's memory can be somebody else's, so it gives way;
+  // one measured in this session never does. Not during a run: the board would act on it as
+  // soon as the run ended, on top of whatever that had just measured.
   function maybePushSavedBaseline(){
-    if(!link) return;
-    if(boardBaseline) return;
+    if(!link || starting || calibrating || testing) return;
     if(!savedAccountCalib || typeof savedAccountCalib.calibrationBaseline !== 'number') return;
+    if(boardBaseline && (boardBaseline.source === 'measured' || isSavedBaseline(boardBaseline.ohms))) return;
     sendCommand('SETBASELINE:' + savedAccountCalib.calibrationBaseline);
+  }
+
+  // Said when a result is on screen but its session record was not saved.
+  const NOT_LOGGED = 'This result could not be added to Data.';
+
+  function calibNote(){
+    const user = window.Neurova.getUser ? window.Neurova.getUser() : null;
+    const where = user && user.isAnonymous ? 'in this browser' : 'to your account';
+    if(calibSave === 'saving') return 'saving ' + where + '…';
+    if(calibSave === 'saved') return 'saved ' + where + '.' + (calibUnlogged ? ' ' + NOT_LOGGED : '');
+    if(calibSave === 'failed') return 'not saved ' + where + ', but ready for the contact test.';
+    if(calibSave === 'unsaved') return 'ready for the contact test.';
+    return 'measured on your skin in this session.';
   }
 
   // Draws the calibration screen from whatever is actually true right now, so opening the
@@ -1992,7 +2047,7 @@ window.Neurova.home = (function(){
       setCalibLiveValue(boardBaseline.ohms);
       setResultIcon('calibIcon', 'good', false);
       setCalibStatus('Calibrated', 'good',
-        'Baseline: ' + fmtOhms(boardBaseline.ohms) + ' — ' + (calibNote || 'measured on your skin in this session.'));
+        'Baseline: ' + fmtOhms(boardBaseline.ohms) + ' — ' + calibNote());
       return;
     }
 
@@ -2001,8 +2056,9 @@ window.Neurova.home = (function(){
       setCalibLiveValue(boardBaseline.ohms);
       setResultIcon('calibIcon', 'warn', false);
       setCalibStatus('Baseline restored', 'warn',
-        fmtOhms(boardBaseline.ohms) + savedAccountDateText() +
-        ' — reused from your last calibration, not measured today. Skin changes with hydration, temperature and exactly where the electrodes sit, so recalibrate if a verdict looks off.');
+        fmtOhms(boardBaseline.ohms) + (isSavedBaseline(boardBaseline.ohms)
+          ? savedAccountDateText() + ' — reused from your last calibration'
+          : ' — kept on the glove from its last calibration') + ', not measured today. Skin changes with hydration, temperature and exactly where the electrodes sit, so recalibrate if a verdict looks off.');
       return;
     }
 
@@ -2026,46 +2082,80 @@ window.Neurova.home = (function(){
   // account's baseline can never linger on screen or leave the contact test unlocked
   // for someone it doesn't belong to.
   //
-  // preserveMeasuredBaseline is true when nobody was signed in and someone now is, which
-  // covers a calibration run while the page was still waiting to hear who is signed in.
-  // That's the only case where "this is a physical fact about whoever's wearing the glove
-  // right now" safely holds. (A guest who creates an account keeps the same user id, so
-  // nothing is reset for them at all.) Any other transition — a
-  // different account taking over, or simply signing out — can't safely assume that, so
-  // it's treated exactly like a restored baseline and cleared. Without this distinction,
-  // a measured baseline from one account could otherwise silently carry into the next
-  // account that logs in on the same physical board.
-  window.Neurova.resetCalibration = function(preserveMeasuredBaseline){
+  // sameWearer is true when nobody was signed in and someone now is: whatever the glove
+  // holds and whatever was just measured on it stay with the person who connected it, and
+  // their own saved baseline replaces a restored one once it has loaded. It is also true
+  // when one account's saved data is being read again. Any other change -- a different
+  // account taking over, or simply signing out -- can't safely assume that, so every
+  // reading, verdict and log goes. (A guest who creates an account keeps the same user id,
+  // so nothing is reset for them at all.)
+  window.Neurova.resetCalibration = function(sameWearer){
     savedAccountCalib = null;
     calibRun++;   // a save still on its way belongs to the account that just left
-    calibNote = '';
-    const shouldClearMeasured = !preserveMeasuredBaseline;
-    if(boardBaseline && (boardBaseline.source === 'restored' || (boardBaseline.source === 'measured' && shouldClearMeasured))){
+    calibSave = '';
+    if(!sameWearer){
+      stopEmgStream();
+      resetEmgPlotState();
+      stopFlexStream();
+      clearRuns();
+      ['calibLog', 'testLog'].forEach(id => { document.getElementById(id).innerHTML = ''; });
       boardBaseline = null;
       setTestUnlocked(false);
+      setHeroReading(null);
+      goTo('HOME');
     }
     renderCalibScreen();
   };
 
+  // Ends whatever is running and forgets how the last runs came out.
+  function clearRuns(){
+    endCalibrationRun();
+    calibRun++;   // a save still on its way belongs to the glove or account that has gone
+    calibSave = '';
+    calibOverdue = false;
+    calibProblem = null;
+    endTestRun();
+    testUnseen = false;
+    renderTestIdle();
+  }
+
   // Attaches the board's own circuit constants to every record. A resistance is only
   // comparable against another taken through the same divider, so storing the divider
   // alongside the number is what keeps a resistor swap from silently corrupting a trend.
-  function logSessionIfPossible(session){
+  // onFailed runs if the session was refused.
+  function logSessionIfPossible(session, onFailed){
     if(!window.Neurova.logSession) return;
     if(!window.Neurova.getUser || !window.Neurova.getUser()) return;
     if(boardConfig){
       session.fixedResistorOhms = boardConfig.fixedResistorOhms;
       session.adcReferenceV = boardConfig.adcReferenceV;
     }
-    window.Neurova.logSession(session).then(saved => { if(saved) reloadHistory(); }, () => {});
+    window.Neurova.logSession(session).then(saved => { if(saved) reloadHistory(); else onFailed(); }, onFailed);
+  }
+
+  function limitSilence(){
+    clearTimeout(runTimeoutId);
+    runTimeoutId = setTimeout(calibrating ? noCalibrationAnswer : failTest, RESPONSE_TIMEOUT_MS);
   }
 
   function endCalibrationRun(){
-    clearTimeout(calibTimeoutId);
+    clearTimeout(runTimeoutId);
     clearInterval(calibProgressTimer);
     calibrating = false;
     syncControls();
   }
+
+  // What the glove prints just before a failed result says which of its checks failed. The
+  // last of these it prints is the one to show.
+  const CALIB_FAILURES = [
+    [/still falling/i, 'The electrodes are still settling. Leave the glove on for a few minutes, then calibrate again.'],
+    [/scattered/i, 'The readings moved around too much. Press the electrodes on firmly, hold still and calibrate again.'],
+    [/too high/i, 'The reading was too high for good contact. Put the electrodes on bare skin again, then calibrate again.'],
+    [/open line/i, 'The glove found no contact. Check that the electrodes are on your skin, then calibrate again.'],
+    [/junction pinned/i, 'The EMG sensor is blocking the reading. Unplug it and calibrate again.'],
+    [/plausible range/i, 'The reading was outside the range for skin. Check the electrodes, then calibrate again.']
+  ];
+  const CALIB_FAILED = 'The glove couldn\'t get enough valid readings — check electrode contact and try again.';
 
   function failCalibration(title, text){
     endCalibrationRun();
@@ -2073,38 +2163,52 @@ window.Neurova.home = (function(){
     renderCalibScreen();
   }
 
+  // Asking for its status is how the page finds out what a glove that comes back is holding.
+  function noCalibrationAnswer(){
+    failCalibration('No response from glove', NO_ANSWER);
+    calibOverdue = true;
+    sendCommand('STATUS');
+  }
+
   function finishCalibration(result){
+    calibOverdue = false;
     if(!result.ok || result.baseline === null){
-      failCalibration('Calibration failed', 'The glove couldn\'t get enough valid readings — check electrode contact and try again.');
+      failCalibration('Calibration failed', calibReason ? calibReason[1] : CALIB_FAILED);
+      maybePushSavedBaseline();   // one that arrived during the run had to wait
       return;
     }
     endCalibrationRun();
+    calibProblem = null;
+    calibUnlogged = false;
     boardBaseline = { ohms: result.baseline, source: 'measured' };
+    const run = calibRun;
     logSessionIfPossible({
       type: 'calibration',
       baselineOhms: result.baseline
+    }, () => {
+      if(run !== calibRun) return;
+      calibUnlogged = true;
+      renderCalibScreen();
     });
     setHeroReading(result.baseline, 'Baseline');
     setTestUnlocked(true);
 
     const user = window.Neurova.getUser ? window.Neurova.getUser() : null;
     if(user && window.Neurova.saveCalibration){
-      const where = user.isAnonymous ? 'in this browser' : 'to your account';
-      const run = calibRun;
-      calibNote = 'saving ' + where + '…';
+      calibSave = 'saving';
       window.Neurova.saveCalibration(result.baseline).then(saved => {
         if(run !== calibRun) return;
-        calibNote = saved ? 'saved ' + where + '.' : 'not saved ' + where + ', but ready for the contact test.';
+        calibSave = saved ? 'saved' : 'failed';
         renderCalibScreen();
       });
     } else {
-      calibNote = 'ready for the contact test.';
+      calibSave = 'unsaved';
     }
     renderCalibScreen();
   }
 
   function endTestRun(){
-    clearTimeout(testTimeoutId);
+    clearTimeout(runTimeoutId);
     testing = false;
     syncControls();
   }
@@ -2115,6 +2219,7 @@ window.Neurova.home = (function(){
     document.getElementById('statPills').innerHTML = '';
     setResultIcon('testIcon', 'bad', false);
     setVerdict('No response from glove', 'bad', NO_ANSWER);
+    maybePushSavedBaseline();
   }
 
   function renderTestProgress(done, total){
@@ -2123,6 +2228,7 @@ window.Neurova.home = (function(){
   }
 
   function finishContactTest(result){
+    const run = testRun;
     endTestRun();
     testUnseen = appState !== 'CONTACT_TEST';
 
@@ -2139,17 +2245,16 @@ window.Neurova.home = (function(){
       avgResistanceOhms: (result.avgResistance === null ? null : result.avgResistance),
       baselineOhms: boardBaseline ? boardBaseline.ohms : null,
       baselineSource: boardBaseline ? boardBaseline.source : null
+    }, () => {
+      if(run === testRun) document.getElementById('summaryText').textContent += ' ' + NOT_LOGGED;
     });
 
     const kind = LEVEL_KIND[result.verdict] || 'muted';
-    // "None" is what the meter beside it calls the same thing.
-    const label = result.verdict === 'NO_CONTACT' ? 'None'
-      : result.verdict.charAt(0) + result.verdict.slice(1).toLowerCase();
-
     setQualityMeter(result.verdict);
     setResultIcon('testIcon', kind, false);
     renderStatPills(result.good, result.poor, result.none, result.avgResistance);
-    setVerdict(label, kind, (result.good + result.poor + result.none) + ' samples taken.');
+    setVerdict(verdictLabel(result.verdict), kind, (result.good + result.poor + result.none) + ' samples taken.');
+    maybePushSavedBaseline();   // one that arrived during the test had to wait
   }
 
   // Both runs are marked as started before the command goes out, so a second press while it
@@ -2157,32 +2262,34 @@ window.Neurova.home = (function(){
   document.getElementById('runCalibrateBtn').addEventListener('click', async () => {
     if(appState !== 'CALIBRATE' || calibrating) return;
     const run = ++calibRun;
-    const noResponse = () => failCalibration('No response from glove', NO_ANSWER);
     calibrating = true;
     calibProblem = null;
-    calibNote = '';
+    calibReason = null;
+    calibOverdue = false;
+    calibSave = '';
     const start = Date.now();
     calibProgressTimer = setInterval(() => {
       setCalibProgress((Date.now() - start) / SAMPLE_WINDOW_MS);
     }, 60);
-    calibTimeoutId = setTimeout(noResponse, RESPONSE_TIMEOUT_MS);
+    limitSilence();
     syncControls();
     renderCalibScreen();
     appendLog('calibLog', '> CALIBRATE');
-    if(!await sendCommand('CALIBRATE') && calibrating && run === calibRun) noResponse();
+    if(!await sendCommand('CALIBRATE') && calibrating && run === calibRun) noCalibrationAnswer();
   });
 
   document.getElementById('runTestBtn').addEventListener('click', async () => {
     if(appState !== 'CONTACT_TEST' || testing) return;
+    const run = ++testRun;
     testing = true;
-    const timer = testTimeoutId = setTimeout(failTest, RESPONSE_TIMEOUT_MS);
+    limitSilence();
     syncControls();
     setVerdict('Sampling…', 'warn', 'Hold still and keep this contact.');
     setResultIcon('testIcon', 'muted', true);
     setQualityMeter(null);
     renderTestProgress(0, 10);
     appendLog('testLog', '> TEST');
-    if(!await sendCommand('TEST') && testing && timer === testTimeoutId) failTest();
+    if(!await sendCommand('TEST') && testing && run === testRun) failTest();
   });
 
   // Esc goes back, Space runs. A control that has the focus keeps its own keys.

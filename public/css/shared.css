@@ -1245,8 +1245,8 @@
     background:var(--primary); color:var(--primary-ink); border:none;
     display:inline-flex; align-items:center; gap:10px;
   }
-  .btn-pill:hover:not(:disabled){ background:#265a51; }
-  .btn-pill:disabled{ background:#1d3f38; color:rgba(244,246,244,0.6); cursor:default; }
+  .btn-pill:hover:not(:disabled, [aria-disabled="true"]){ background:#265a51; }
+  .btn-pill:disabled, .btn-pill[aria-disabled="true"]{ background:#1d3f38; color:rgba(244,246,244,0.6); cursor:default; }
   .btn-arrow{ transition:transform .18s ease; }
   .btn-pill:hover .btn-arrow{ transform:translateX(4px); }
 
@@ -1830,7 +1830,7 @@
   }
   .ios-tab:active{transform:scale(0.86);}
   /* A disabled control must not pretend to respond. */
-  .btn:disabled:active, .btn-google:disabled:active, .auth-linkish:disabled:active{
+  .btn:disabled:active, .btn[aria-disabled="true"]:active, .btn-google:disabled:active, .auth-linkish:disabled:active{
     transform:none;
   }
 

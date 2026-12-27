@@ -7,6 +7,7 @@ export default function Hero() {
   const panel = useRef(null);
   const read = useRef(null);
   const watched = useWatched(panel);
+  const busy = connected || connecting;
   const text = reading && reading.value + reading.unit;
 
   // The number settles into place when a new one arrives.
@@ -34,7 +35,8 @@ export default function Hero() {
         <p className="ec-hero-note">
           It calibrates to <em>your</em> body first, then logs every session over time.
         </p>
-        <button className="btn btn-pill ec-hero-connect" type="button" disabled={connected || connecting} onClick={connectGlove}>
+        {/* aria-disabled rather than disabled, which would drop the keyboard focus. */}
+        <button className="btn btn-pill ec-hero-connect" type="button" aria-disabled={busy} onClick={busy ? undefined : connectGlove}>
           {connected ? 'Glove connected' : connecting ? 'Connecting…' : 'Connect your glove'}
         </button>
         {/* A phone cannot reach the glove, so it is offered what it can show instead. */}

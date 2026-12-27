@@ -71,14 +71,12 @@
 
 ```
 electrodes ──▶ divider ──▶ Arduino ADC ──▶ serial / BLE ──▶ browser ──▶ account
-   skin         known R      counts         line protocol     ohms       history
+   skin         known R   counts to ohms    line protocol     chart       history
 ```
 
-The firmware reports raw ADC counts and declares the circuit constants those counts were
-measured through. Conversion to ohms happens in the browser, using those declared
-constants, and both are stored alongside every session — so swapping a resistor changes
-the arithmetic for new readings rather than silently corrupting a trend that already
-exists.
+The firmware converts its ADC counts to ohms and declares the circuit constants it used.
+The browser stores both alongside every session — so swapping a resistor shows in the
+record rather than silently corrupting a trend that already exists.
 
 Three signals share the glove: **electrode contact**, **surface EMG** through a single
 channel of two active electrodes and one reference, and **finger flex** across the joint
@@ -120,8 +118,9 @@ protocol as the board, so calibration, contact tests and live streaming can all 
 exercised end to end with no hardware present — which is how the interface gets built
 and tested independently of the bench.
 
-**The application is plain JavaScript.** No framework, no build step, no bundler. The
-files served are the files written.
+**The home page is React; everything else is plain JavaScript.** A Vite build draws the
+home page ahead of time, so it reads without scripts, then shortens the rest and stamps
+the release.
 
 ## Design principles
 
@@ -149,7 +148,7 @@ than showing a plausible number. A convincing wrong answer costs more than a bla
 | Board | Arduino Uno, newline-delimited protocol over serial |
 | Sensing | Surface EMG front end, flex sensor, resistive divider for contact |
 | Link | Web Serial, Web Bluetooth over Nordic UART |
-| App | Vanilla JavaScript, installable PWA, network-first service worker |
+| App | React home page, vanilla JavaScript elsewhere, installable PWA, network-first service worker |
 | Accounts and data | Firebase Auth, Cloud Firestore |
 | Type | Space Grotesk, IBM Plex Sans, IBM Plex Mono |
 

@@ -53,7 +53,12 @@
     --shadow: 0 1px 2px rgba(28,43,39,0.06), 0 8px 24px -12px rgba(28,43,39,0.18);
   }
   *{box-sizing:border-box;}
-  html{scroll-behavior:smooth;}
+  /* Whatever the browser scrolls to, by keyboard, link or focus, lands clear of the header,
+     and on a phone clear of the tab bar. */
+  html{scroll-behavior:smooth; scroll-padding-top:76px;}
+  @media (max-width:700px){
+    html:has(.app:not(.auth-fullscreen)){scroll-padding-bottom:calc(104px + env(safe-area-inset-bottom));}
+  }
   @media (prefers-reduced-motion: reduce){
     html{scroll-behavior:auto;}
     *{animation-duration:0.001ms !important; animation-iteration-count:1 !important; transition-duration:0.001ms !important;}
@@ -608,6 +613,18 @@
   #dataLog .log-row{display:grid; grid-template-columns:25ch 13ch 12ch 1fr; opacity:1;}
   #dataLog .log-row:last-child{margin-bottom:0;}
   #dataLog .log-none{margin:0; white-space:normal;}
+  /* On paper there is no scrolling: the whole log, and the whole chart, which is redrawn
+     for it (see beforeprint) with both halves shrinking together to fit the sheet. */
+  @media print{
+    .app .ios-tabbar{display:none;}
+    #dataLog{max-height:none; overflow:visible;}
+    #dataLog .log-row{break-inside:avoid;}
+    .chart-frame{break-inside:avoid;}
+    .chart-scroll{overflow:visible; flex:var(--print-width, 1) 1 0;}
+    #dataChartAxis{flex:var(--print-width, 1) 1 0; min-width:0; height:auto;}
+    #dataChartSvg{width:100%; height:auto;}
+    .chart-line.is-drawing{animation:none;}
+  }
   .log-row:nth-child(-n+12){animation:logFadeIn 0.4s ease both;}
   @keyframes logFadeIn{from{opacity:0; transform:translateY(-3px);} to{opacity:1; transform:translateY(0);}}
   .data-note{background:#fff8e6; border:1px solid #e6d28a; border-radius:var(--radius); padding:12px 14px; font-size:13px; color:#6b5a1f; margin-bottom:16px;}
@@ -669,7 +686,7 @@
   .contact-status{font-size:13.5px; line-height:1.45; margin-bottom:14px;}
   .contact-status:empty{display:none;}
   .form-group .contact-status{margin:0;}
-  .contact-form .form-group{scroll-margin-block:84px 100px;}   /* clear of the header and the tab bar */
+  .contact-form .form-group{scroll-margin-top:8px;}
   .contact-form [readonly]{color:var(--muted);}
   .contact-status.is-err{
     background:#fdeceb; border:1px solid #f0c4bd; color:#9a3b2e;

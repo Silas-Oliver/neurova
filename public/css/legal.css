@@ -19,9 +19,11 @@
 .legal-body h2{
   font-size:21px; margin:48px 0 0; padding-top:28px;
   border-top:1px solid var(--line);
-  scroll-margin-top:40px;   /* clears the sticky header; the padding above supplies the rest */
+  scroll-margin-top:-36px;   /* the padding above already keeps it clear of the header */
 }
 .legal-body h3{font-size:16px; margin:28px 0 0;}
+.legal-body h2, .legal-body h3{break-after:avoid;}   /* never the last line of a printed page */
+.legal-body p, .legal-body li{orphans:3; widows:3;}
 .legal-body p, .legal-body li{color:var(--muted); font-size:15px; line-height:1.65;}
 .legal-body p{margin:12px 0 0; max-width:68ch;}
 .legal-body ul{margin:12px 0 0; padding-left:22px; max-width:68ch;}

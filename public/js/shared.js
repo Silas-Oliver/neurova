@@ -2356,6 +2356,7 @@ window.Neurova.home = (function(){
   let chartScale = { min: 0, max: 1, step: 1 };
   let chartWidth = 0;
   let chartView = 0;            // how much of that width was in view when it was drawn
+  let chartPrinting = false;    // drawn for paper: every session, in one sheet's width
   let chartFromEnd = 0;         // how far it has been scrolled back from the newest session
   // The spacing actually used between points. CHART.pointGap is the floor, not the
   // value: with a handful of sessions the chart spreads to fill whatever width the card
@@ -2418,25 +2419,31 @@ window.Neurova.home = (function(){
     const axisWidth = Math.ceil(Math.max(...ticks.map(t => t.text.length)) * CHART_CHAR) + 12;
     axis.setAttribute('width', axisWidth);
     axis.setAttribute('height', CHART.height);
+    axis.setAttribute('viewBox', `0 0 ${axisWidth} ${CHART.height}`);
+    axis.style.setProperty('--print-width', axisWidth);
     axis.innerHTML = ticks.map(t =>
       `<text x="${axisWidth - 8}" y="${t.y + 4}" text-anchor="end" ${CHART_FONT}>${t.text}</text>`).join('');
 
     // Fill the card, with CHART.pointGap as the minimum -- so a long history still
     // reaches the point where it scrolls instead of cramming.
-    const avail = scroller.clientWidth, ends = CHART.padLeft + CHART.padRight;
-    chartGap = n > 1 ? Math.max(CHART.pointGap, (avail - ends) / (n - 1)) : 0;
+    const avail = chartPrinting ? 640 : scroller.clientWidth, ends = CHART.padLeft + CHART.padRight;
+    const least = chartPrinting ? 0 : CHART.pointGap;
+    chartGap = n > 1 ? Math.max(least, (avail - ends) / (n - 1)) : 0;
     chartView = avail;
     chartWidth = Math.max(avail, Math.round(ends + (n - 1) * chartGap));
     svg.setAttribute('viewBox', `0 0 ${chartWidth} ${CHART.height}`);
     svg.setAttribute('width', chartWidth);
     svg.setAttribute('height', CHART.height);
+    scroller.style.setProperty('--print-width', chartWidth);
 
     let grid = ticks.map(t =>
       `<line x1="0" y1="${t.y}" x2="${chartWidth}" y2="${t.y}" stroke="#e3e9e6" stroke-width="1"/>`).join('');
     // The year goes under the first session of each, once any session is from another year.
     const years = chartPoints.some(p => p.year && p.year !== new Date().getFullYear());
+    // On paper the sessions close up, so only as many dates as fit, counted back from the newest.
+    const every = chartPrinting && chartGap ? Math.ceil(50 / chartGap) : 1;
     chartPoints.forEach((p, i) => {
-      grid += `<text class="chart-date" x="${xFor(i)}" y="${CHART.height - 18}" text-anchor="middle" ${CHART_FONT}>${p.label}</text>`;
+      if((n - 1 - i) % every === 0) grid += `<text class="chart-date" x="${xFor(i)}" y="${CHART.height - 18}" text-anchor="middle" ${CHART_FONT}>${p.label}</text>`;
       if(years && p.year && (i === 0 || chartPoints[i - 1].year !== p.year)){
         grid += `<text class="chart-date" x="${xFor(i)}" y="${CHART.height - 4}" text-anchor="middle" ${CHART_FONT}>${p.year}</text>`;
       }
@@ -2463,6 +2470,7 @@ window.Neurova.home = (function(){
   // A date half way past the edge of a scrolled chart reads as another date ("11" for
   // "Dec 11"), so it waits until all of it fits.
   function hideCutDates(){
+    if(chartPrinting) return;
     const scroller = document.getElementById('chartScroll');
     const left = scroller.scrollLeft - 1, right = left + scroller.clientWidth + 2;
     scroller.querySelectorAll('.chart-date').forEach(t => {
@@ -2627,6 +2635,13 @@ window.Neurova.home = (function(){
       if(page && page.classList.contains('page-active') && chartPoints.length) renderChart(false, true);
     }, 150);
   });
+
+  function redrawForPrint(printing){
+    chartPrinting = printing;
+    if(chartPoints.length) renderChart(false, true);
+  }
+  window.addEventListener('beforeprint', () => redrawForPrint(true));
+  window.addEventListener('afterprint', () => redrawForPrint(false));
 
   // Built once and then only updated, so choosing a metric leaves the focus on its button.
   function renderMetricTabs(){

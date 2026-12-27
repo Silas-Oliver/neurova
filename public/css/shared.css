@@ -1944,6 +1944,20 @@
     .measure-row{ grid-template-columns:1fr; gap:3px; padding:12px 16px; }
   }
 
+  /* Windows contrast themes drop every background colour. These are the marks that were
+     drawn with nothing else. */
+  @media (forced-colors:active){
+    .data-toolbar .btn[aria-pressed="true"], .quality-seg.active,
+    .ec-dot.active::before, .onboard-dot.is-current{
+      forced-color-adjust:none; background:Highlight !important; color:HighlightText !important;
+    }
+    .quality-seg, .ec-dot::before, .onboard-dot{border:1px solid ButtonText;}
+    #dataChartSvg text, #dataChartAxis text{fill:CanvasText;}
+    #dataChartSvg line{stroke:GrayText;}
+    .chart-line path{stroke:CanvasText;}
+    .chart-line circle{fill:CanvasText;}
+  }
+
   /* Last in the file, because narrow paper also gets the phone rules above.
      On paper there is no scrolling: the whole log, and the whole chart, which is redrawn
      for it (see beforeprint) with both halves shrinking together to fit the sheet. */

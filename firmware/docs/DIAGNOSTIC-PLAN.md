@@ -1,8 +1,9 @@
 # Diagnostic plan
 
-Written because every EMG test so far has had at least two faults present at once --
-a dead supply, an ungrounded board, megohm contact, often all three -- and a test
-with two unknowns in it resolves neither.
+Written because every EMG test on the old module had at least two faults present at
+once -- a dead supply, an ungrounded board, megohm contact, often all three -- and a
+test with two unknowns in it resolves neither. The MyoWare 2.0 that replaced it follows
+each clench, so this is now for tracking down a reading that has gone wrong.
 
 Work in order. Do not start a phase until the one before it passes. A failure in
 phase 3 means nothing if phase 1 and 2 were never verified.
@@ -56,45 +57,31 @@ with no amplifier fault at all.
 
 ## Phase 2 -- supply
 
-The v3 needs **±3.5 V minimum**. Two facts worth holding together:
+The MyoWare 2.0 runs from the Arduino's `5V` pin. There is no battery supply to build:
+the dual supply belonged to the old module. **Never connect a 9 V battery to this sensor.**
 
-- A 9 V battery through the 220 Ω divider gives ±4.5 V, in spec -- but that battery
-  measured **0.9 V** on a verified probe.
-- A virtual ground off the Arduino's 5 V gives only ±2.5 V, which is **below spec**.
+### 2.1 Check the three clips
 
-So it is entirely possible the v3 has never once been correctly powered, and that no
-EMG result so far means anything.
+With USB unplugged: `VIN` to `5V`, `GND` to `GND`, `ENV` to `A0`, as in `WIRING.md`. No two
+clip jaws may touch; `VIN` against `GND` shorts the supply.
 
-### 2.1 Build a real dual supply
+### 2.2 Check the ground
 
-Two **equal** battery packs in series, centre tap to ground. Two 9 V gives ±9 V; two
-3-cell AA holders give ±4.5 V and AA cells are likelier to already be in the house.
-
-No resistor divider. The 220 Ω pair was always a compromise -- it shifts whenever the
-load is uneven and drains about 15 mA continuously.
-
-### 2.2 Verify before connecting the sensor
-
-Probe each rail against the centre tap. Both should read within 10% of each other.
-
-### 2.3 Verify again with the sensor connected
-
-A supply that holds unloaded and sags loaded is a different fault, and it looks exactly
-like a sensor problem if you never check.
+Tug the `GND` clip gently at both ends. A loose one can look exactly like a sensor problem,
+with a reading that sits high at rest.
 
 ## Phase 3 -- EMG
 
-Only after 1 and 2 pass. `6`, clench hard several times, `7`.
+Only after 1 and 2 pass. Flash `EmgBringUp`, open the Serial Monitor at 9600, and watch the
+first number under `A0` while you clench hard several times. Electrodes on skin means a
+battery or an unplugged laptop, never a desktop.
 
 | Result | Meaning | Action |
 |---|---|---|
-| Envelope rises on clench | The whole chain works | Buy nothing yet |
-| Completely flat | Amplifier implicated | MyoWare justified on evidence |
-| Noisy but responsive | Interference, not gain | See 1.3 -- mismatch or missing right-leg drive |
-
-The third outcome is the likeliest and the most informative. A difference amplifier
-with 10k inputs has no right-leg drive and poor common-mode rejection under mismatch,
-so a responsive-but-buried signal points at the architecture rather than a fault.
+| Envelope rises on clench | The whole chain works | Score it with `EmgCompare` |
+| Completely flat | No signal is reaching the pin | Check the `ENV` clip and that the pads are pressed on, then try fresh gel |
+| High at rest, near 850 | Not a usable baseline | Check the `GND` clip at both ends, then turn the gain down |
+| Noisy but responsive | Interference, not gain | See 1.3 -- mismatch between electrodes |
 
 ## What each phase rules out
 
@@ -103,8 +90,8 @@ so a responsive-but-buried signal points at the architecture rather than a fault
 | 1.1 | Electrode mounting, electrode condition |
 | 1.2 | Day-to-day reproducibility |
 | 1.3 | Electrode mismatch as a CMRR cause |
-| 2.2 | Dead cells, wrong topology |
-| 2.3 | Supply sag under load |
+| 2.1 | A sensor with no power, a short at the clips |
+| 2.2 | An ungrounded sensor |
 | 3 | Everything upstream of the amplifier |
 
-Only when 1 and 2 have passed does a phase 3 failure justify buying anything.
+Only when 1 and 2 have passed does a phase 3 failure point at the sensor itself.

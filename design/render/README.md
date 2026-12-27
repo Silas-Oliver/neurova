@@ -148,7 +148,7 @@ mirror finish reflects the whole scene and reads as jewellery.
 
 **NV_Trace is optional.** An emissive material in the site's accent green, for a
 signal line running over the glove if you want the render to carry the same idea
-as the heading glyph.
+as the line in the site's artwork.
 
 ## Settings worth knowing
 
@@ -163,10 +163,9 @@ as the heading glyph.
 
 ## Where this is worth using
 
-Full-size images: a hero, the Specs page, funding material. **Not the heading
-chip** -- that renders at 194x86 on desktop and 80x36 on a phone, where detail
-and material are exactly what gets thrown away. The line-art glyph reads better
-at that size than any render would.
+Full-size images: a hero, the Specs page, funding material. **Not icons or
+anything thumbnail-sized**, where detail and material are exactly what gets
+thrown away. Line art reads better at that size than any render would.
 
 ## Before spending a weekend on it
 

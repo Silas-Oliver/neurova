@@ -111,7 +111,7 @@ running at all.
 | Direction | Examples |
 |---|---|
 | To the board | `STATUS`, `CALIBRATE`, `TEST`, `SETBASELINE:<ohms>`, `CHECK`, `BURST` |
-| From the board | `CONFIG:<fixedR>:<adcRef>`, `TEST_RESULT:<verdict>:<good>,<poor>,<none>:<ohms>`, `CONTACT_LIVE:<n>`, `EMG_LIVE:<n>`, `FLEX_LIVE:<pct>,<raw>` |
+| From the board | `CONFIG:<fixedR>:<adcRef>`, `TEST_RESULT:<verdict>:<good>,<poor>,<none>:<ohms>`, `CONTACT_LIVE:<amp>,<ohms>,<min>,<max>,<opens>,<pinned>`, `EMG_LIVE:<mean>,<p2p>`, `FLEX_LIVE:<pct>,<raw>` |
 
 **A simulated glove ships alongside the real transports.** It speaks the same line
 protocol as the board, so calibration, contact tests and live streaming can all be

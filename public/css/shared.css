@@ -401,13 +401,6 @@
   .section-head h2{font-size:28px;}
   .section-head p{color:var(--muted); margin-top:10px; font-size:15px;}
 
-  .status-chip-sm{
-    font-family:'IBM Plex Mono', monospace; font-size:10.5px; letter-spacing:0.02em;
-    padding:3px 9px; border-radius:20px; display:inline-block; width:fit-content;
-  }
-  .status-chip-sm.st-live{color:var(--good); background:rgba(63,143,95,0.12);}
-  .status-chip-sm.st-next{color:var(--warn); background:rgba(217,138,61,0.14);}
-
   /* ---------- panel (functional app) ---------- */
   .panel-section{background:#eef2ee; border-top:1px solid var(--line); border-bottom:1px solid var(--line);}
   .panel-shell{
@@ -1019,6 +1012,9 @@
 
     /* Specs read as a comparison, so they stay a grid -- just two across rather than one. */
     .app .specs{ grid-template-columns:1fr 1fr; }
+}
+@media (max-width: 480px) {
+    .app .specs{ grid-template-columns:1fr; }
 }
 
 

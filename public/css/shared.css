@@ -233,12 +233,6 @@
   body.auth-fullscreen.on-account .mobile-nav-panel,
   body.auth-fullscreen.on-account footer{display:none !important;}
 
-  /* The version switch stays, because this screen is now where every signed-out visitor
-     lands, and it is the only control that undoes a wrong desktop/mobile choice. Hiding
-     it here meant someone on the wrong layout and not signed in was simply stuck.
-     It was originally hidden along with the rest of the chrome for a real reason -- it
-     sits outside the footer, and .auth-split is min-height:100vh, so anything following
-     it in flow pushed the sign-in card 28px off the bottom of the screen. Taking it out
   body.auth-fullscreen.on-account{background:var(--bg);}
   body.auth-fullscreen.on-account #page-account section{padding:0;}
   /* Every .wrap in the chain, not just the one inside the page: the site's outer
@@ -274,10 +268,8 @@
     position:fixed; top:22px; left:28px;
     display:flex; align-items:center; gap:8px;
     font-size:19px; font-weight:600; color:var(--ink);
-    /* Not a link any more. It used to navigate home, which let anyone step past the
-       sign-in screen by clicking the logo -- so the cursor should not invite the click
-       either. "Continue as a guest" is the sanctioned way in. */
-    cursor:default; text-decoration:none;
+    /* The way back to the open pages, since the menu is not on this screen. */
+    text-decoration:none; z-index:1;
   }
   .auth-brand .brand-mark{width:23px; height:23px; color:var(--primary);}
 
@@ -301,7 +293,6 @@
   .auth-split .auth-actions{margin-top:4px;}
   .auth-split .auth-actions .btn-primary{width:100%; padding:12px 16px; font-size:15px;}
   .auth-split .auth-toggle{color:var(--muted); font-size:14px; text-align:center; margin-top:16px;}
-  .auth-split .auth-toggle a{color:var(--primary); text-decoration:underline; cursor:pointer;}
 
   /* Minimal variant: no artwork, single centred column. Used for the wait screen and
      onboarding, where one action is the whole point of the page. */
@@ -324,13 +315,6 @@
 
   /* A button that reads as a link — used for the escape hatches (change email, skip,
      use a password) so they never compete with the primary action. */
-  /* The exact code, kept next to the message. Small and quiet, but it is the difference
-     between "something went wrong" and knowing which setting to change. */
-  .auth-error-code{
-    display:block; margin-top:5px;
-    font-family:'IBM Plex Mono', monospace; font-size:10.5px; opacity:0.75;
-  }
-
   .auth-linkish{
     display:block; width:100%; margin-top:12px; padding:6px;
     background:none; border:0; cursor:pointer;
@@ -353,6 +337,13 @@
     box-shadow:var(--shadow);
   }
 
+  /* Below this the headline reaches the corner the brand sits in, so the column starts
+     under it and the brand scrolls along instead of lying on top. */
+  @media (max-width: 1240px){
+    .auth-split{padding-top:64px;}
+    .auth-brand{position:absolute;}
+  }
+
   /* Mobile sign-in is a single column sized to the screen rather than a scrolling page:
      brand pinned at the top, artwork taking whatever height is left over, and the form
      resting on the bottom edge where a thumb can reach it. */
@@ -360,12 +351,12 @@
     .auth-split{
       display:flex; flex-direction:column; gap:0;
       max-width:none; margin:0;
-      height:100dvh; min-height:100dvh;
+      min-height:100vh; min-height:100svh;
       padding:52px 20px 14px;
       text-align:center;
     }
     .auth-brand{
-      position:fixed; top:14px; left:50%; transform:translateX(-50%);
+      top:14px; left:50%; transform:translateX(-50%);
       font-size:18px;
     }
 
@@ -384,7 +375,7 @@
       object-fit:contain; box-shadow:none;
     }
 
-    .auth-split-form{order:2; flex:0 0 auto; width:100%; max-width:none; margin:0;}
+    .auth-split-form{order:2; flex:0 0 auto; width:100%; max-width:450px; margin:0 auto;}
     .auth-headline{font-size:26px; line-height:1.15; margin:14px 0 12px;}
     /* Dropped on the sign-in screen, where three fields in sign-up mode ran past the
        bottom and the headline already says what the page is. Kept everywhere else: on the
@@ -417,6 +408,10 @@
       border-radius:999px; padding:14px 18px; font-size:15px;
     }
     .auth-split .auth-toggle{margin-top:10px; font-size:13px;}
+  }
+  /* A phone on its side has no height to spare for the picture. */
+  @media (max-width: 860px) and (max-height: 500px){
+    .auth-split-art{display:none;}
   }
 
   /* ---------- section shared ---------- */
@@ -838,6 +833,10 @@
     resize:vertical; min-height:120px; line-height:1.5;
   }
   .form-group textarea:focus-visible{outline:2px solid var(--primary); outline-offset:1px;}
+  /* iOS zooms the page when a focused field is under 16px. */
+  @media (pointer:coarse){
+    .form-group input, .form-group textarea, .auth-split .form-group input{font-size:16px;}
+  }
   .auth-actions{display:flex; gap:10px; margin-top:6px; flex-wrap:wrap;}
 
   /* ---- contact form ---- */
@@ -889,7 +888,11 @@
     padding:10px 12px; font-size:13px; margin-bottom:16px; line-height:1.45;
   }
   .auth-toggle{font-size:13px; color:var(--muted); margin-top:18px; text-align:center;}
-  .auth-toggle a{color:var(--primary); cursor:pointer; text-decoration:underline;}
+  .auth-toggle button{
+    background:none; border:0; padding:0; font:inherit;
+    color:var(--primary); cursor:pointer; text-decoration:underline;
+  }
+  .auth-toggle button:disabled, .auth-linkish:disabled{opacity:0.5; cursor:not-allowed;}
   .auth-signed-in-row{display:flex; align-items:center; gap:12px; margin-bottom:20px;}
   .auth-avatar{
     width:42px; height:42px; border-radius:50%; background:var(--primary); color:var(--primary-ink);
@@ -897,7 +900,7 @@
   }
   .auth-note{
     background:#fbfcfb; border:1px solid var(--line); border-radius:var(--radius);
-    padding:12px 14px; font-size:13px; color:var(--muted); margin-top:18px; line-height:1.5;
+    padding:12px 14px; font-size:13px; color:var(--muted); margin-bottom:18px; line-height:1.5;
   }
   .data-auth-banner{
     display:flex; align-items:center; justify-content:space-between; gap:14px; flex-wrap:wrap;
@@ -987,6 +990,10 @@
     }
     .account-stat-value{font-size:16px; text-align:right;}
     .account-stat-label{flex:none;}
+  }
+  @media (max-width: 360px){
+    .account-stat{gap:8px; padding-inline:10px;}
+    .account-stat-label{letter-spacing:0.02em;}
   }
   .danger-zone-wrap{margin-top:22px; padding-top:18px; border-top:1px solid var(--line);}
 
@@ -2150,7 +2157,8 @@
   }
 
   .consent-hint{
-    color:var(--warn); font-size:13px; margin:2px 0 0; min-height:18px;
+    /* A darker amber than --warn, which is too pale for text on white. */
+    color:#8a5316; font-size:13px; margin:2px 0 0; min-height:18px;
     opacity:0; transition:opacity 220ms ease;
   }
   .consent-hint.is-shown{opacity:1;}
@@ -2324,7 +2332,7 @@
      else, so it should be findable without competing with the links beside it. */
   .site-version{
     font-family:'IBM Plex Mono', ui-monospace, monospace;
-    font-size:11.5px; color:var(--line-strong); letter-spacing:0.02em;
+    font-size:11.5px; color:var(--muted); letter-spacing:0.02em;
     user-select:all;   /* one click selects the whole string to paste into a message */
   }
 @media (max-width: 700px) {

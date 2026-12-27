@@ -181,7 +181,7 @@
     <div class="topbar-right">
       <div class="status-chip">
         <span class="status-dot" id="topStatusDot"></span>
-        <span id="topStatusText">No device connected</span>
+        <span id="topStatusText" role="status">No glove connected</span>
       </div>
       <button class="hamburger" id="hamburgerBtn" aria-label="Open menu" aria-expanded="false" aria-controls="mobileNavPanel">
         <span></span><span></span><span></span>
@@ -487,7 +487,7 @@
       <div class="specs">
         <div style="background:var(--panel); padding:22px;">
           <h3 style="margin-top:0;">EMG sensing</h3>
-          <p style="color:var(--muted); font-size:14px;">Single channel, 3 contacts total — 2 active electrodes plus 1 reference — read through a MyoWare-style EMG sensor.</p>
+          <p style="color:var(--muted); font-size:14px;">Single channel, 3 contacts total — 2 active electrodes plus 1 reference — read through a MyoWare 2.0 EMG sensor.</p>
         </div>
         <div style="background:var(--panel); padding:22px;">
           <h3 style="margin-top:0;">Flex sensor</h3>
@@ -528,21 +528,8 @@
         <div class="measure-row"><span class="measure-k">Flex channel</span><span class="measure-v">32 reads per sample on its own divider.</span></div>
       </div>
 
-      <div class="section-head" style="margin-top:44px;">
-        <h2>Current status</h2>
-        <p>What's actually working right now, versus what's still ahead.</p>
-      </div>
-      <div style="display:flex; flex-direction:column; gap:10px; max-width:520px;">
-        <div style="display:flex; align-items:center; gap:12px;"><span class="status-chip-sm st-live">Live</span><span>Electrode contact check</span></div>
-        <div style="display:flex; align-items:center; gap:12px;"><span class="status-chip-sm st-live">Live</span><span>Calibration</span></div>
-        <div style="display:flex; align-items:center; gap:12px;"><span class="status-chip-sm st-next">Next</span><span>Reaction-time test</span></div>
-        <div style="display:flex; align-items:center; gap:12px;"><span class="status-chip-sm st-next">Next</span><span>Baseline recording</span></div>
-        <div style="display:flex; align-items:center; gap:12px;"><span class="status-chip-sm st-live">Live</span><span>Session logging</span></div>
-        <div style="display:flex; align-items:center; gap:12px;"><span class="status-chip-sm st-live">Live</span><span>Recovery tracking over time</span></div>
-      </div>
-
       <div class="data-note" style="margin-top:28px;">
-        Readings are taken in the browser and stay there. Sign in and your baseline and sessions are saved to your account. The Data page charts your own sessions once you have logged any; until then it shows clearly labelled sample data so the view is never empty.
+        Readings are taken in the browser and stay there. Sign in and your baseline and sessions are saved to your account. The Data page charts your own sessions once you have logged any; until then it shows clearly labeled sample data so the view is never empty.
       </div>
     </div>
   </section>
@@ -550,7 +537,7 @@
 
 <div class="page" data-page="contact" id="page-contact">
   <section>
-    <div class="wrap" style="padding-top:64px; padding-bottom:40px;">
+    <div class="wrap" style="padding-top:56px; padding-bottom:40px;">
       <div class="contact-layout">
         <div class="contact-intro">
           <h2>Contact</h2>
@@ -563,12 +550,12 @@
             <input type="text" id="contactName" autocomplete="name" maxlength="80" required>
           </div>
           <div class="form-group">
-            <label for="contactEmail">Return Address</label>
+            <label for="contactEmail">Email</label>
             <input type="email" id="contactEmail" autocomplete="email" maxlength="120" placeholder="name@example.com" required>
           </div>
           <div class="form-group">
             <label for="contactMessage">Message</label>
-            <textarea id="contactMessage" rows="9" maxlength="2000" required></textarea>
+            <textarea id="contactMessage" rows="9" required></textarea>
           </div>
           <div class="contact-hp" aria-hidden="true">
             <label for="contactCompany">Company</label>
@@ -584,7 +571,7 @@
 
 <div class="page" data-page="account" id="page-account">
   <section>
-    <div class="wrap" style="padding-top:56px; padding-bottom:56px; max-width:520px; margin:0 auto;">
+    <div class="wrap" style="padding-top:56px; padding-bottom:56px; max-width:464px; margin:0 auto;">
       <div class="section-head">
         <h2>Account</h2>
         <p id="accountLead">Your calibration baseline and session history, kept with this account on every device you sign in on.</p>
@@ -595,8 +582,7 @@
 </div><!-- /page-account -->
 
   <footer>
-    <a href="privacy.html">Privacy</a><span class="footer-sep">&middot;</span><a href="terms.html">Terms</a>
-    <span class="footer-sep">&middot;</span><span class="site-version" data-version title="Build currently loaded in this tab">&mdash;</span>
+    <a href="privacy.html">Privacy</a><span class="footer-sep">&middot;</span><a href="terms.html">Terms</a><span class="footer-sep">&middot;</span><span class="site-version" data-version title="Build currently loaded in this tab">&mdash;</span>
   </footer>
 
 </main>

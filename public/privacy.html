@@ -3,9 +3,19 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Neurova | Privacy</title>
+<title>Neurova | Privacy Policy</title>
 <meta name="description" content="What the Neurova site and Reach app collect, where it goes, and how to get it back or delete it.">
 <link rel="canonical" href="https://neurovatech.me/privacy.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Neurova">
+<meta property="og:title" content="Neurova | Privacy Policy">
+<meta property="og:description" content="What the Neurova site and Reach app collect, where it goes, and how to get it back or delete it.">
+<meta property="og:url" content="https://neurovatech.me/privacy.html">
+<meta property="og:image" content="https://neurovatech.me/og-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="700">
+<meta property="og:image:alt" content="Neurova: instruments that make nerve recovery visible">
+<meta name="twitter:card" content="summary_large_image">
 <!-- SVG first: browsers that take one get the adaptive, resolution-independent
      version. The PNG ladder below is the fallback, kept down to 96 so nothing
      that already cached that URL starts 404ing. -->
@@ -48,8 +58,8 @@
 <main>
 
 <div class="legal-wrap legal-head">
-  <h1>Privacy</h1>
-  <p class="legal-date">Last updated 17 November 2026</p>
+  <h1>Privacy Policy</h1>
+  <p class="legal-date">Last updated 27 December 2026</p>
   <p class="legal-lede">
     There are no advertisers, no analytics, and nothing here is sold or shared with anyone.
     This page says exactly what is collected, where it goes, and how to get it back or
@@ -70,7 +80,7 @@
 
   <h2>Readings from the glove</h2>
   <p>
-    The glove connects straight to your browser over USB or Bluetooth. Measurements travel
+    The glove connects straight to your browser over USB. Measurements travel
     from the board to the page in front of you and go nowhere else. If you are not signed
     in, closing or reloading the tab discards them and no copy exists anywhere.
   </p>
@@ -95,14 +105,16 @@
   <h2>Your account, if you make one</h2>
   <p>
     Accounts exist for one reason: so a baseline and a session history can follow you
-    between devices. You can sign in four ways — with Google, with an email address and a
-    password, with a one-time link sent to your email, or as a guest.
+    between devices. You can sign in three ways — with Google, with an email address and a
+    password, or as a guest.
   </p>
   <h3>Signing in normally</h3>
   <p>
-    Stored against your account: your email address, the display name you choose, and your
-    calibration baseline. If you set a password, it is handled entirely by Google's
-    authentication service and stored only as a hash — it is never visible to Neurova.
+    Stored against your account: your email address, the display name you choose, your
+    calibration baseline, the date the account was created, and which version of the Terms
+    and of this policy you agreed to and when. If you set a password, it is handled entirely
+    by Google's authentication service and stored only as a hash — it is never visible to
+    Neurova. If you forget it, that service emails you a link to set a new one.
   </p>
   <h3>Signing in as a guest</h3>
   <p>
@@ -113,16 +125,20 @@
     be reached, including by you. Guest sign-in is meant for trying the app, not for
     keeping anything.
   </p>
+  <p>
+    If you create an account while you are a guest, your baseline and sessions stay with you
+    and become part of that account. If you leave guest mode instead, they are deleted.
+  </p>
 
   <h2>The contact form</h2>
   <p>
-    When you send a message, three fields are submitted: your name, the return address you
-    give, and the message itself. Each submission goes two places at once — to a database
+    When you send a message, three fields are submitted: your name, your email address,
+    and the message itself. Each submission goes two places at once — to a database
     record and to a mailbox read directly — because a single route can fail silently and a
     message that quietly vanishes is worse than one that bounces.
   </p>
   <p>
-    Your return address is used to reply to you and for nothing else. It is not added to a
+    Your email address is used to reply to you and for nothing else. It is not added to a
     mailing list, because there is no mailing list. The form also carries a hidden field
     that only an automated script would fill in; when that happens the submission is
     discarded on the spot and neither stored nor emailed.
@@ -133,14 +149,18 @@
     A few small values are kept in your browser's own storage and are never transmitted:
   </p>
   <ul>
-    <li>Whether you chose the desktop or mobile version of the site</li>
     <li>A flag noting that an account has been used in this browser, so the sign-in screen opens on the right form</li>
-    <li>Your email address, briefly, while a one-time sign-in link is being completed — then removed</li>
+    <li>How far down each page you were, so going back returns you there, until you close the tab</li>
     <li>A cached copy of the site's own files, so it still opens without a connection</li>
   </ul>
   <p>
     Google's authentication service also keeps a sign-in token in browser storage while you
     are logged in. That is what signing out clears.
+  </p>
+  <p>
+    The database keeps a copy of your baseline and sessions in this browser too, so they still
+    open on a poor connection. Signing out does not remove that copy. On a shared computer,
+    clear this site's data in the browser's settings when you are done.
   </p>
 
   <h2>Services this site relies on</h2>
@@ -152,7 +172,7 @@
   <ul>
     <li><strong>GitHub Pages</strong> — hosts and serves the site's files.</li>
     <li><strong>Google Firebase</strong> — provides sign-in and the database holding accounts, baselines and session records.</li>
-    <li><strong>Google Fonts</strong> — serves the two typefaces the site is set in.</li>
+    <li><strong>Google Fonts</strong> — serves the typefaces the site is set in.</li>
     <li><strong>Web3Forms</strong> — delivers contact form messages to the project's mailbox. Contacted only when you press send.</li>
   </ul>
   <p>
@@ -178,18 +198,20 @@
 
   <h2>Getting your data, and deleting it</h2>
   <p>
-    Both live on the Account page, available to anyone signed in, with no need to ask first:
+    Both live on the Account page, with no need to ask first:
   </p>
   <ul>
-    <li><strong>Export my data</strong> downloads a JSON file holding your account details, your saved calibration baseline, and every session you have logged, each with its date.</li>
-    <li><strong>Delete my account</strong> removes your session history, then your profile record, then the account itself, and signs you out. It cannot be undone.</li>
+    <li><strong>Export my data</strong> downloads a JSON file holding your account details, your saved calibration baseline, and every session you have logged, each with its date. Guests can use it too.</li>
+    <li><strong>Delete account</strong> removes your session history, then your profile record, then the account itself, and signs you out. If you signed in a while ago, you are asked to confirm it is you first. It cannot be undone.</li>
+    <li><strong>Leave guest mode</strong> does the same for a guest: the sessions and baseline saved as a guest are deleted.</li>
   </ul>
   <p>
     Deletion is done in that order deliberately. A database of this kind does not remove
     records beneath a deleted account automatically — they survive their own parent — so
     the history is cleared first, while the account still exists and has permission to
-    clear it. The result is that pressing the button genuinely empties the account rather
-    than only detaching it.
+    clear it. If a step fails, the deletion stops there and the account stays, so you can try
+    again. The result is that pressing the button genuinely empties the account rather than
+    only detaching it.
   </p>
 
   <h2>Children</h2>

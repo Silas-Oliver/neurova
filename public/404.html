@@ -3,39 +3,54 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Neurova</title>
+<title>Neurova | Page Not Found</title>
 <script>
-(function(){
-  // GitHub Pages serves this file for any URL that doesn't match a real file.
-  // The most common reason for that on this site is someone typing or linking
-  // to the right page with the wrong capitalization — GitHub Pages' file
-  // matching is case-sensitive even though the domain itself never is.
-  // If lowercasing the path gives us a different URL, try that instead.
-  // Temporary Commit Comment
-  var path = window.location.pathname;
-  var lower = path.toLowerCase();
-
-  // A bare folder path (no filename, e.g. "/neurova") needs its trailing slash
-  // added back before GitHub Pages will treat it as "serve index.html here" —
-  // without this, "/Neurova" would lowercase to "/neurova" and still 404.
-  var lastSegment = lower.substring(lower.lastIndexOf('/') + 1);
-  var looksLikeFile = lastSegment.indexOf('.') !== -1;
-  if(!looksLikeFile && lower.charAt(lower.length - 1) !== '/'){
-    lower += '/';
-  }
-
-  if(lower !== path){
-    window.location.replace(window.location.origin + lower + window.location.search + window.location.hash);
-  }
-})();
+  // GitHub Pages serves this file for any address that matches no file, and its matching is
+  // case-sensitive. The usual cause is the right page typed with a capital letter, so try
+  // the lowercase address when that is a different one.
+  (function(){
+    var path = window.location.pathname;
+    var lower = path.toLowerCase();
+    if(lower !== path){
+      window.location.replace(window.location.origin + lower + window.location.search + window.location.hash);
+    }
+  })();
 </script>
+<!-- Every path here starts at the root: this page is shown at any address. -->
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="icon" type="image/png" sizes="96x96" href="/favicon-96x96.png">
+<meta name="theme-color" content="#f4f6f4">
+<link rel="apple-touch-icon" sizes="180x180" href="/icons/touch-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/shared.css?v=20261227-112">
+<link rel="stylesheet" href="/css/legal.css?v=20261227-112">
 </head>
-<body style="font-family:sans-serif; max-width:520px; margin:15vh auto; padding:0 24px; color:#1c2b27;">
-  <h1 style="font-size:22px;">Page not found</h1>
-  <p style="color:#5c6d68; line-height:1.6;">
-    That address doesn't match a page on this site. If you typed or pasted a link with different capitalization,
-    you should be redirected automatically in a moment — if not, head back to the homepage.
-  </p>
-  <p><a href="/" style="color:#2f6e63; font-weight:600;">Go to the homepage</a></p>
+<body>
+
+<div class="site-header">
+  <div class="topbar">
+    <a class="brand" href="/" style="text-decoration:none; color:inherit;">
+      <svg class="brand-mark" viewBox="0 0 24 24" fill="none">
+        <circle cx="6" cy="12" r="3" stroke="#2f6e63" stroke-width="1.6"/>
+        <circle cx="18" cy="12" r="3" stroke="#2f6e63" stroke-width="1.6"/>
+        <path d="M9 12H15" stroke="#2f6e63" stroke-width="1.6"/>
+      </svg>
+      Neurova
+    </a>
+  </div>
+</div>
+
+<main>
+  <div class="legal-wrap legal-head">
+    <h1>Page not found</h1>
+    <p class="legal-lede">That address doesn't match a page on this site.</p>
+  </div>
+  <div class="legal-wrap legal-body">
+    <p><a href="/">Go to the homepage</a></p>
+  </div>
+</main>
+
 </body>
 </html>

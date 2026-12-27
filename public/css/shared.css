@@ -9,6 +9,8 @@
        reader sees under it is that padding plus this gap. Matching the section rhythm
        here stacked them and left the next heading adrift. */
     --ec-gap-panel:72px;
+    /* From the edge of the window to the content: header, pages and footer alike. */
+    --gutter:28px;
 
     --bg:#f4f6f4;
     --panel:#ffffff;
@@ -22,7 +24,6 @@
     --warn:#d98a3d;
     --warn-ink:#a8621c;   /* amber for text: --warn is too pale to read on white */
     --bad:#c24b3e;
-    --grid: rgba(47,110,99,0.09);
     --radius: 4px;
     --radius-lg: 10px;
 
@@ -93,12 +94,8 @@
   }
   .topbar{
     display:flex; align-items:center; justify-content:space-between;
-    padding:14px 28px;
-    /* The desktop header is brand + six nav links + the status chip, which together
-       cannot shrink below about 590px. The router sends anything under 860px to the
-       mobile page, but "Switch to desktop version" lets a phone land here anyway, and
-       the header then ran off the side and dragged the page with it. Wrapping costs
-       nothing above 590px, where it never has to. */
+    /* The same column as .wrap, so the logo and the chip stand over the page's edges. */
+    width:100%; max-width:1340px; margin:0 auto; padding-block:14px;
     flex-wrap:wrap; row-gap:10px;
   }
   .topnav{flex-wrap:wrap; row-gap:8px;}
@@ -126,18 +123,17 @@
   .status-dot{width:7px; height:7px; border-radius:50%; background:var(--muted); flex:none;}
   .status-dot.on{background:var(--good); box-shadow:0 0 0 3px rgba(63,143,95,0.18);}
 
-  .wrap{max-width:1340px; margin:0 auto; padding:0 28px;}
+  .wrap{max-width:1340px; margin:0 auto;}
+  /* On a phone held sideways the notch can be wider than the gutter. */
+  .wrap, .topbar{
+    padding-left:max(var(--gutter), env(safe-area-inset-left));
+    padding-right:max(var(--gutter), env(safe-area-inset-right));
+  }
+  /* A page sits inside main.wrap, which already has the gutter, and its own .wrap carries
+     the space above it. */
+  .page > section > .wrap{max-width:none; padding-left:0; padding-right:0;}
+  .page:not(#page-home) > section{padding-top:0;}
 
-  /* ---------- hero ---------- */
-  .hero{padding:64px 0 40px;}
-  /* The text column was narrow enough that a 44px headline wrapped to five lines, which
-     reads as cramped rather than emphatic. Widening the column and relaxing the measure
-     from 15ch lets it break in three. */
-  .hero-grid{display:grid; grid-template-columns:1.25fr 0.9fr; gap:48px; align-items:center;}
-  .eyebrow{font-size:13px; color:var(--muted); margin-bottom:14px;}
-  .hero h1{font-size:42px; line-height:1.1; max-width:21ch;}
-  .hero p.lede{margin-top:18px; max-width:44ch; color:var(--muted); font-size:16px;}
-  .hero-actions{display:flex; gap:12px; margin-top:28px;}
   .btn{
     font-family:'IBM Plex Sans', sans-serif; font-size:14px; font-weight:600;
     padding:11px 20px; border-radius:var(--radius); border:1px solid transparent;
@@ -170,25 +166,6 @@
   }
   .scope-head{display:flex; justify-content:space-between; align-items:baseline; position:relative;}
   .scope-label{font-family:'IBM Plex Mono', monospace; font-size:11px; color:#7fa89c; letter-spacing:0.04em;}
-  .scope-value{font-family:'IBM Plex Mono', monospace; font-size:46px; color:#eaf6f1; margin-top:14px; position:relative;}
-  /* Until a board is attached these are invented numbers, and they were presented exactly
-     as a live reading would be. Muting them and labelling the panel SAMPLE keeps the
-     visual without implying the device is reporting something. */
-  .scope.is-sample .scope-value,
-  .scope.is-sample .scope-stat b{ color:#7fa89c; }
-  .scope.is-sample .scope-wave{ opacity:0.45; }
-  .scope.is-sample .scope-sweep{ display:none; }
-  .scope-value span{font-size:16px; color:#7fa89c; margin-left:6px;}
-  .scope-wave{width:100%; height:80px; margin-top:14px; position:relative;}
-  .scope-sweep{
-    position:absolute; top:0; bottom:0; width:2px; background:rgba(217,138,61,0.9);
-    animation:sweep 3.6s linear infinite;
-  }
-  @keyframes sweep{
-    0%{left:0%; opacity:0.9;}
-    98%{opacity:0.9;}
-    100%{left:100%; opacity:0;}
-  }
   .scope-foot{display:flex; gap:18px; margin-top:16px; position:relative;}
   .scope-stat{font-family:'IBM Plex Mono', monospace; font-size:11px; color:#7fa89c;}
   .scope-stat b{display:block; color:#eaf6f1; font-size:15px; font-weight:500; margin-top:3px;}
@@ -261,7 +238,7 @@
     min-height:100vh;
     min-height:100svh;
     max-width:1260px; margin:0 auto;
-    padding:30px 40px;
+    padding:30px max(40px, env(safe-area-inset-right)) 30px max(40px, env(safe-area-inset-left));
     color:var(--ink);
   }
   .auth-brand{
@@ -352,7 +329,7 @@
       display:flex; flex-direction:column; gap:0;
       max-width:none; margin:0;
       min-height:100vh; min-height:100svh;
-      padding:52px 20px 14px;
+      padding:52px max(20px, env(safe-area-inset-right)) 14px max(20px, env(safe-area-inset-left));
       text-align:center;
     }
     .auth-brand{
@@ -420,79 +397,6 @@
   .section-head h2{font-size:28px;}
   .section-head p{color:var(--muted); margin-top:10px; font-size:15px;}
 
-  /* how it works */
-  .how-grid{display:grid; grid-template-columns:1fr 1fr; gap:48px; align-items:start;}
-  .how-diagram{background:var(--panel); border:1px solid var(--line); border-radius:var(--radius-lg); padding:20px; box-shadow:var(--shadow);}
-  .how-steps{display:flex; flex-direction:column; gap:26px;}
-  .how-step{display:flex; gap:16px;}
-  .how-step .idx{
-    font-family:'IBM Plex Mono', monospace; font-size:12px; color:var(--primary);
-    width:26px; height:26px; border:1px solid var(--line-strong); border-radius:50%;
-    display:flex; align-items:center; justify-content:center; flex:none;
-  }
-  .how-step h3{font-size:16px; margin-bottom:4px;}
-  .how-step p{color:var(--muted); font-size:14px; margin:0; max-width:42ch;}
-
-  /* ---------- roadmap: featured card + small-card grid, auto-cycling ---------- */
-  .roadmap-layout{display:grid; grid-template-columns:1.3fr 1fr; gap:22px; align-items:stretch;}
-  .test-featured{
-    background:var(--panel); border:1px solid var(--line); border-radius:var(--radius-lg);
-    padding:32px; display:flex; flex-direction:column; gap:14px; box-shadow:var(--shadow);
-  }
-  .test-featured .icon-wrap{
-    width:56px; height:56px; border-radius:14px; display:flex; align-items:center; justify-content:center;
-    background:var(--bg); flex:none;
-  }
-  .test-featured .icon-wrap svg{width:32px; height:32px;}
-  .test-featured h3{font-size:22px; margin:2px 0 0;}
-  .test-featured p{color:var(--muted); font-size:14.5px; margin:0; max-width:48ch; line-height:1.55;}
-  /* The featured card is stretched to match the height of the four cards beside it, and
-     its content does not fill that. Letting the body grow and centre distributes the slack
-     above and below rather than leaving a blank third beneath the text. */
-  .test-featured-body{
-    transition:opacity 0.22s ease; opacity:1;
-    display:flex; flex-direction:column; gap:14px;
-    flex:1; justify-content:center;
-  }
-  .test-featured-body.fading{opacity:0;}
-  .roadmap-dots{display:flex; gap:8px; margin-top:auto; padding-top:18px;}
-  .roadmap-dot{
-    width:8px; height:8px; border-radius:50%; background:var(--line-strong); border:none; padding:0;
-    cursor:pointer; transition:background 0.2s ease, transform 0.2s ease; flex:none;
-  }
-  .roadmap-dot:hover{background:var(--line-strong-hover, var(--muted));}
-  .roadmap-dot.active{background:var(--primary); transform:scale(1.35);}
-
-  .test-grid{display:grid; grid-template-columns:1fr 1fr; grid-template-rows:1fr 1fr; gap:14px;}
-  .test-card{
-    background:var(--panel); border:1px solid var(--line); border-radius:var(--radius-lg);
-    padding:18px; display:flex; flex-direction:column; gap:10px; cursor:pointer;
-    transition:border-color 0.15s ease, opacity 0.22s ease;
-    text-align:left; font:inherit; color:inherit; width:100%;
-  }
-  .test-card:hover{border-color:var(--primary);}
-  /* Descriptions vary in length, so without this the trailing space lands differently in
-     each card and the grid reads as ragged even though the boxes are the same height. */
-  .test-card p{flex:1; margin:0;}
-  .test-card.fading{opacity:0;}
-  .test-card .icon-wrap{
-    width:38px; height:38px; border-radius:10px; display:flex; align-items:center; justify-content:center;
-    background:var(--bg); flex:none;
-  }
-  .test-card .icon-wrap svg{width:22px; height:22px;}
-  @media (max-width: 860px){
-    .roadmap-layout{grid-template-columns:1fr;}
-  }
-  .status-chip-sm{
-    font-family:'IBM Plex Mono', monospace; font-size:10.5px; letter-spacing:0.02em;
-    padding:3px 9px; border-radius:20px; display:inline-block; width:fit-content;
-  }
-  .status-chip-sm.st-live{color:var(--good); background:rgba(63,143,95,0.12);}
-  .status-chip-sm.st-next{color:var(--warn); background:rgba(217,138,61,0.14);}
-  .status-chip-sm.st-planned{color:var(--muted); background:rgba(92,109,104,0.10);}
-  .test-card h3{font-size:15px; margin:0;}
-  .test-card p{color:var(--muted); font-size:13.5px; margin:0; line-height:1.45;}
-
   /* ---------- panel (functional app) ---------- */
   .panel-section{background:#eef2ee; border-top:1px solid var(--line); border-bottom:1px solid var(--line);}
   .panel-shell{
@@ -538,28 +442,14 @@
   }
   .menu-option-aside h3{font-size:14px;}
 
-  .readout-row{display:flex; gap:28px; align-items:flex-start; flex-wrap:wrap;}
-  .verdict-box{
-    flex:1; min-width:220px;
-    border:1px solid var(--line-strong); border-radius:var(--radius); padding:22px;
-    background:#fbfcfb;
-  }
   .verdict-label{font-family:'IBM Plex Mono', monospace; font-size:11px; color:var(--muted); letter-spacing:0.03em;}
   .verdict-text{font-size:28px; margin-top:8px; font-weight:600; color:var(--accent, var(--muted));}
   .summary-text{margin-top:10px; color:var(--muted); font-size:14px; min-height:20px;}
 
-  .log{
-    flex:1; min-width:220px; background:#132622; color:#dce9e3; border-radius:var(--radius);
-    font-family:'IBM Plex Mono', monospace; font-size:12px; padding:14px 16px;
-    height:160px; overflow-y:auto;
-  }
-  .log div{opacity:0.9; margin-bottom:4px;}
-  .log div.faint{opacity:0.5;}
-
   /* meter / gauge layout */
   .meter-row{display:flex; gap:36px; align-items:stretch; flex-wrap:wrap; margin-top:24px;}
   .meter-panel{
-    flex:none; width:320px; background:#132622; border-radius:var(--radius-lg);
+    flex:none; width:320px; max-width:100%; background:#132622; border-radius:var(--radius-lg);
     display:flex; flex-direction:column; align-items:center; justify-content:center;
     gap:14px; padding:26px 20px; position:relative; box-shadow:var(--shadow);
   }
@@ -596,7 +486,7 @@
   @keyframes iconPulse{0%,100%{transform:scale(1);} 50%{transform:scale(1.08);}}
 
   /* contact-test quality meter */
-  .quality-meter{width:264px;}
+  .quality-meter{width:264px; max-width:100%;}
   .quality-track{display:grid; grid-template-columns:repeat(5,1fr); gap:4px; height:16px; border-radius:8px; overflow:hidden;}
   .quality-seg{background:rgba(255,255,255,0.10); transition:background 0.3s ease;}
   .quality-seg.active[data-level="NO_CONTACT"], .quality-seg.active[data-level="POOR"]{background:var(--bad);}
@@ -638,10 +528,7 @@
   .menu-option:disabled:hover, .menu-option[disabled]:hover{border-color:var(--line-strong);}
 
 
-  .screen-actions{display:flex; gap:12px; margin-top:28px;}
-
-  .pulse-dot{width:9px; height:9px; border-radius:50%; background:var(--warn); animation:pulse 1s ease-in-out infinite; display:inline-block; margin-right:8px;}
-  @keyframes pulse{0%,100%{opacity:1;} 50%{opacity:0.35;}}
+  .screen-actions{display:flex; flex-wrap:wrap; gap:12px; margin-top:28px;}
 
   .unsupported{
     border:1px solid var(--line-strong); background:#fbf6ee; color:#7a5c2e;
@@ -650,9 +537,6 @@
 
   /* ---------- specs / footer ---------- */
   .specs{display:grid; grid-template-columns:repeat(3,1fr); gap:1px; background:var(--line); border:1px solid var(--line); border-radius:var(--radius-lg); overflow:hidden;}
-  .spec{background:var(--panel); padding:22px 24px;}
-  .spec .k{font-family:'IBM Plex Mono', monospace; font-size:11px; color:var(--muted);}
-  .spec .v{font-size:18px; margin-top:8px;}
 
   footer{padding:40px 0 64px; color:var(--muted); font-size:13px; border-top:1px solid var(--line);}
   footer a{display:inline-block; padding:14px 0; margin:-14px 0; color:var(--muted); text-decoration:underline; text-decoration-color:var(--line-strong);}
@@ -685,24 +569,19 @@
   .mobile-nav-panel a.active{color:var(--primary); font-weight:600;}
 
   @media (max-width: 860px){
-    .hero-grid{grid-template-columns:1fr;}
-    .how-grid{grid-template-columns:1fr;}
+    :root{--gutter:18px;}
     .menu-options{grid-template-columns:1fr;}
     .specs{grid-template-columns:1fr;}
     .topnav{display:none;}
     .hamburger{display:flex;}
     .mobile-nav-panel{display:block;}
     .mobile-nav-panel.open{max-height:280px;}
-    .hero h1{font-size:34px;}
-    .topbar{padding:12px 18px;}
+    .topbar{padding-block:12px;}
+    .topnav{gap:16px;}
     .brand{font-size:14px; gap:7px;}
-    .status-chip{padding:5px 8px; font-size:10.5px; gap:5px; max-width:120px;}
-    /* Below 860px the nav is hidden and the chip is capped, so nothing needs reserving. */
-    #topStatusText{ min-width:0; }
+    .status-chip{padding:5px 8px; font-size:10.5px; gap:5px;}
     .status-chip span:not(.status-dot){white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
-    .wrap{padding:0 18px;}
     .panel-body{padding:26px 20px;}
-    .scope-value{font-size:34px;}
   }
   .page{display:none;}
   .page.page-active{display:block;}
@@ -737,9 +616,6 @@
   }
   .chart-note[hidden], .chart-frame[hidden]{display:none;}
   .btn-small{padding:5px 10px; font-size:12px;}
-  .chart-legend{display:flex; gap:20px; margin-bottom:10px;}
-  .legend-item{display:flex; align-items:center; gap:6px; font-size:13px; color:var(--muted);}
-  .legend-dot{width:9px; height:9px; border-radius:50%; display:inline-block;}
   .chart-frame{display:flex;}
   .chart-scroll{flex:1; min-width:0; overflow-x:auto;}
   #dataChartSvg, #dataChartAxis{display:block; flex:none;}
@@ -758,42 +634,6 @@
   @keyframes logFadeIn{from{opacity:0; transform:translateY(-3px);} to{opacity:1; transform:translateY(0);}}
   .data-note{background:#fff8e6; border:1px solid #e6d28a; border-radius:var(--radius); padding:12px 14px; font-size:13px; color:#6b5a1f; margin-bottom:16px;}
 
-  /* ---------- under the hood: wiring + data pipeline ---------- */
-  .wiring-grid{display:grid; grid-template-columns:repeat(3, 1fr); gap:20px;}
-  .wiring-card{
-    background:var(--panel); border:1px solid var(--line); border-radius:var(--radius-lg);
-    padding:22px; display:flex; flex-direction:column; gap:12px;
-  }
-  .wiring-card h3{font-size:16px; margin:2px 0 0;}
-  .wiring-conn{
-    font-family:'IBM Plex Mono', monospace; font-size:12px; color:var(--ink);
-    background:#fbfcfb; border:1px solid var(--line); border-radius:var(--radius);
-    padding:12px 14px; display:flex; flex-direction:column; gap:7px;
-  }
-  .wiring-conn div{display:flex; justify-content:space-between; gap:10px; align-items:baseline;}
-  .wiring-conn b{color:var(--primary); font-weight:600; flex:none;}
-  .wiring-conn span{color:var(--muted); text-align:right;}
-  .wiring-card > p{color:var(--muted); font-size:13.5px; margin:0; line-height:1.55;}
-  .wiring-card details{margin-top:2px;}
-  .wiring-card details summary{
-    cursor:pointer; font-size:12.5px; color:var(--primary); font-weight:600;
-    user-select:none; list-style:none;
-  }
-  .wiring-card details summary::-webkit-details-marker{display:none;}
-  .wiring-card details summary::before{content:"+ "; }
-  .wiring-card details[open] summary::before{content:"– "; }
-  .wiring-card details[open] summary{margin-bottom:10px;}
-  .wiring-card details p{color:var(--muted); font-size:13px; line-height:1.55; margin:0 0 8px;}
-  .wiring-card details ul{margin:0 0 8px; padding-left:18px; color:var(--muted); font-size:13px; line-height:1.6;}
-  .wiring-note{
-    font-size:13px; color:var(--muted); background:#fbfcfb; border:1px solid var(--line);
-    border-radius:var(--radius); padding:14px 16px; margin-top:6px;
-  }
-  .pipeline-grid{display:grid; grid-template-columns:1fr 1fr; gap:30px 44px; margin-top:8px;}
-  @media (max-width: 860px){
-    .wiring-grid{grid-template-columns:1fr;}
-    .pipeline-grid{grid-template-columns:1fr;}
-  }
 @media (min-width: 701px) {
 
 
@@ -848,7 +688,7 @@
      form uses that width with the one thing the page already had to say. */
   .contact-layout{
     display:grid; grid-template-columns:minmax(0,1fr) minmax(0,520px);
-    gap:64px; align-items:center;
+    gap:64px; align-items:start;
   }
   .contact-intro h2{
     font-size:clamp(44px, 6.5vw, 92px);
@@ -862,6 +702,8 @@
   /* Full width inside the card -- a small button floating at the bottom-left of a card
      this wide looks like it was left there rather than placed. */
   .contact-send{width:100%; padding:13px 20px; font-size:15px;}
+  /* Not disabled while it sends, which would drop the keyboard focus. */
+  .contact-send[aria-disabled="true"]{opacity:0.45; cursor:not-allowed;}
   /* A honeypot, not a real field: offscreen rather than display:none, because some
      bots skip hidden inputs but will happily fill one they can still read. Anything
      typed here came from a script, so the submit is dropped and reported as sent. */
@@ -879,7 +721,7 @@
   /* Stacks heading over form on a phone, and drops the heading out of display size --
      at 92px it would push the form itself below the fold. */
   @media (max-width:900px){
-    .contact-layout{grid-template-columns:1fr; gap:26px; align-items:start;}
+    .contact-layout{grid-template-columns:1fr; gap:26px;}
     .contact-intro h2{font-size:clamp(32px, 8vw, 42px); line-height:1.05;}
     .contact-intro p{font-size:15.5px; max-width:none;}
   }
@@ -1042,7 +884,9 @@
   .btn-danger:hover{background:#a83f34;}
   .btn-danger:disabled{opacity:0.6; cursor:not-allowed;}
 
-  /* ---------- mobile.html: explain the Web Serial limitation instead of a dead-end button ---------- */
+  /* ---------- a phone or tablet cannot reach the glove: say so instead of a dead-end button ----------
+     shared.js sets .no-glove-link. It goes by the device, not the width, so a narrow window
+     or a zoomed-in page on a computer keeps the panel. */
   .mobile-hardware-explainer{
     display:none;
     background:var(--panel); border:1px solid var(--line); border-radius:var(--radius-lg);
@@ -1051,11 +895,9 @@
   .mobile-hardware-explainer h3{font-size:16px; margin:0 0 10px;}
   .mobile-hardware-explainer p{color:var(--muted); font-size:13.5px; line-height:1.55; margin:0 0 10px;}
   .mobile-hardware-explainer p:last-child{margin-bottom:0;}
+  .no-glove-link .mobile-hardware-explainer{display:block;}
+  .no-glove-link .live-hardware-block{display:none;}
 @media (max-width: 700px) {
-
-    .app .mobile-hardware-explainer{display:block;}
-    .app .live-hardware-block{display:none;}
-  /*BlahBlah*/
 
     /* ---------- iOS-flavoured mobile ----------
        Scoped entirely to .app, so desktop is untouched. The aim is for the phone
@@ -1067,7 +909,7 @@
       --ios-grouped:#f2f2f7;      /* the grey behind grouped content */
       --ios-card:#ffffff;
       --ios-sep:rgba(60,60,67,0.16);
-      --ios-secondary:rgba(60,60,67,0.62);
+      --ios-secondary:rgba(60,60,67,0.78);
       --radius:10px;
       --radius-lg:13px;
       background:var(--ios-grouped);
@@ -1081,27 +923,12 @@
       font-family:-apple-system, BlinkMacSystemFont, 'SF Pro Display', system-ui, sans-serif;
       letter-spacing:-0.022em; font-weight:700;
     }
-    /* Large title: iOS leads a screen with the name set big and flush left. */
-    .app .hero h1{ font-size:34px; line-height:1.12; }
-    .app .lede{ font-size:16px; color:var(--ios-secondary); }
-    .app .eyebrow{ font-size:12px; letter-spacing:0.04em; }
 
     /* Grouped-list section headers: small, uppercase, inset, quiet. */
     .app .section-head h2{ font-size:20px; }
-    .app .section-head{ padding-inline:2px; }
 
     /* Cards become inset grouped rows: white on grey, generously rounded, no hard borders. */
-    .app .scope,
-    .app .test-card,
-    .app .test-featured,
-    .app .wiring-card,
-    .app .how-step,
-    .app .meter-panel,
-    .app .menu-option,
-    .app .spec,
-    .app .verdict-box,
     .app .data-chart-wrap,
-    .app .emg-scope,
     .app .auth-card{
       background:var(--ios-card);
       border:none;
@@ -1120,16 +947,12 @@
       transition:transform .12s ease, opacity .12s ease;
     }
     .app .btn:active{ transform:scale(0.97); opacity:0.85; }
-    .app .hero-actions .btn{ width:100%; }
     .app .btn-ghost{
       background:rgba(47,110,99,0.10);
       border:none;
       color:var(--primary);
       text-decoration:none;
     }
-    /* The hero's second action is genuinely a link onward, not a peer of the button above
-       it, so that one stays plain. */
-    .app .hero-actions .btn-ghost{ background:transparent; }
     /* Two secondary actions side by side, as they are on desktop, rather than stacked. */
     .app .auth-actions{ display:flex; flex-wrap:wrap; gap:10px; }
     .app .auth-actions .btn{ flex:1 1 auto; }
@@ -1157,7 +980,8 @@
     .app .ios-tabbar{
       display:flex;
       position:fixed; z-index:60;
-      left:50%; transform:translateX(-50%);
+      left:0; right:0; margin-inline:auto;
+      width:fit-content; max-width:calc(100vw - 16px);
       bottom:calc(10px + env(safe-area-inset-bottom));
       padding:7px 9px;
       gap:3px;
@@ -1171,7 +995,7 @@
     .app .ios-tab{
       position:relative;
       display:flex; align-items:center; justify-content:center;
-      width:52px; height:44px;
+      width:52px; min-width:0; height:44px;   /* six of them narrow to fit a 320px phone */
       border-radius:15px;
       text-decoration:none;
       color:var(--muted);
@@ -1201,8 +1025,6 @@
     .app.auth-fullscreen .ios-tabbar{ display:none !important; }
     .app.auth-fullscreen{ padding-bottom:env(safe-area-inset-bottom); }
 
-    /* Primary actions stack full-width on a phone rather than sitting side by side. */
-    .app .hero-actions{ flex-direction:column; align-items:stretch; }
     .app .btn-ghost{ text-decoration:none; }
     /* iOS zooms the page when a focused input is under 16px, which throws the layout off
        and cannot be undone by the user. 17px is the system body size and avoids it. */
@@ -1212,40 +1034,15 @@
     }
     .app .status-chip{ font-size:12px; max-width:52vw; }
     /* Momentum scrolling, as every native list has. */
-    .app .log, .app .raw-log, .app .chart-scroll{
+    .app .raw-log, .app .chart-scroll{
       -webkit-overflow-scrolling:touch;
     }
 
-    /* ---------- iOS mobile: horizontal card rows ----------
-       These sets were designed as multi-column rows and were collapsing to one column on a
-       phone, turning the page into a very long scroll. Rows of swipeable cards keep the
-       horizontal reading the content was written for, and match how iOS presents groups of
-       cards. They bleed to the screen edges so a card is visibly cut off, which is what
-       tells you the row scrolls. */
-    .app .test-grid,
-    .app .wiring-grid,
-    .app .how-steps{
-      display:flex;
-      grid-template-columns:none;      /* these are grids at wider widths */
-      gap:12px;
-      overflow-x:auto;
-      scroll-snap-type:x mandatory;
-      -webkit-overflow-scrolling:touch;
-      margin-inline:-18px;             /* matches .wrap's mobile gutter */
-      padding:2px 18px 8px;
-      scroll-padding-left:18px;
-    }
-    .app .test-grid::-webkit-scrollbar,
-    .app .wiring-grid::-webkit-scrollbar,
-    .app .how-steps::-webkit-scrollbar{ display:none; }
-    .app .test-grid > *,
-    .app .wiring-grid > *,
-    .app .how-steps > *{
-      flex:0 0 80%;
-      scroll-snap-align:start;
-    }
     /* Specs read as a comparison, so they stay a grid -- just two across rather than one. */
     .app .specs{ grid-template-columns:1fr 1fr; }
+}
+@media (max-width: 480px) {
+    .app .specs{ grid-template-columns:1fr; }
 }
 
 
@@ -1260,10 +1057,6 @@
 @media (max-width: 700px) {
 
     .app .ios-dash{ display:block; padding:4px 0 8px; }
-    .app #page-home .hero,
-    .app #page-home .status-band,
-    .app #page-home #how,
-    .app #page-home #under-the-hood{ display:none; }
 
     .app .dash-title{ font-size:30px; margin:8px 0 14px; }
 
@@ -1282,7 +1075,6 @@
       background:var(--muted); flex:0 0 auto;
     }
     .app .dash-dot.ok{ background:var(--good); }
-    .app .dash-dot.bad{ background:var(--bad); }
     .app .dash-status-text{ font-size:17px; font-weight:600; }
     .app .dash-status-sub{
       font-size:13px; color:var(--ios-secondary); margin-top:3px; padding-left:18px;
@@ -1372,12 +1164,6 @@
       min-height:32px; padding:5px 12px; font-size:13px; align-self:flex-start;
     }
     .app .chart-source{ font-size:11px; line-height:1.4; }
-    /* The sections wrapping those sub-pages carry desktop top padding too, on top of the
-       wrap's. Excluding home is what keeps this general: home's sections space the dashboard
-       away from what follows it, while every sub-page is a single section whose heading
-       should start where the others do. Naming the sub-pages instead is what left test-menu
-       and account at 56px while data and specs were fixed. */
-    .app .page:not(#page-home) > section{ padding-top:0; }
 }
 
 
@@ -1456,34 +1242,6 @@
        quiet so the content carries the page.
        ================================================================== */
 
-    /* Lets a section escape the centred .wrap and run edge to edge, without
-       restructuring the markup around it. */
-    .app .full-bleed{
-      margin-left:calc(50% - 50vw);
-      width:100vw;
-      padding-inline:calc(50vw - 50% + 28px);
-    }
-
-    /* ---- type scale ----
-       The old hero was 42px, which is a large paragraph rather than a display
-       size. At 72px the headline becomes the thing you see first. */
-    .app .hero h1{
-      font-size:72px;
-      line-height:1.0;
-      letter-spacing:-0.035em;
-      max-width:17ch;
-    }
-    .app .hero .lede{
-      font-size:19px;
-      line-height:1.6;
-      max-width:54ch;
-      color:var(--muted);
-    }
-    .app .eyebrow{
-      font-size:11px;
-      letter-spacing:0.16em;
-      text-transform:uppercase;
-    }
     .app .section-head h2{
       font-size:44px;
       line-height:1.05;
@@ -1492,38 +1250,6 @@
     }
     .app .section-head p{ font-size:17px; line-height:1.65; max-width:56ch; }
 
-    /* ---- hero: one column, lots of air ---- */
-    .app .hero{ padding:96px 0 72px; }
-    .app .hero-grid{ grid-template-columns:1fr; gap:0; }
-    .app .hero-actions{ margin-top:36px; gap:14px; }
-
-    /* ---- the status panel as a full-width dark band ----
-       In the examples the product shot is the full width of the page rather
-       than a panel beside the text. The readout is this product's equivalent
-       of a product shot, so it gets the same treatment. */
-    .app .status-band{
-      background:#0f1f1b;
-      padding:64px 0;
-      margin-bottom:96px;
-    }
-    .app .status-band-inner{ max-width:1340px; margin:0 auto; }
-    .app .status-band .scope{
-      border:none;
-      background:transparent;
-      padding:0;
-      box-shadow:none;
-    }
-    .app .status-band .scope-value{ font-size:84px; line-height:1; }
-    .app .status-band .scope-value span{ font-size:20px; }
-    .app .status-band .scope-wave{ height:120px; }
-    .app .status-band .scope-foot{ margin-top:28px; }
-
-    /* ---- section rhythm ----
-       The gaps between sections were inconsistent, which reads as accidental.
-       One value everywhere, and a generous one. */
-    .app #roadmap,
-    .app #how,
-    .app #under-the-hood{ padding:0 0 96px; }
     .app .section-head{ margin-bottom:40px; }
 
     /* ---- quieter chrome ---- */
@@ -1549,9 +1275,6 @@
     margin-bottom:20px;
   }
   .pill-sm{ font-size:10.5px; padding:5px 11px; margin-bottom:16px; }
-  /* Inside a flex column an inline-block still stretches to the cross axis, which turns
-     the pill into a full-width bar. */
-  .stat-card .pill, .hero-inner .pill{ align-self:flex-start; width:max-content; }
   .pill-on-dark{ background:rgba(255,255,255,0.14); color:#dceee7; }
   .muted-line{ color:var(--muted); }
 
@@ -1564,89 +1287,6 @@
   .btn-pill:disabled{ background:#1d3f38; color:rgba(244,246,244,0.6); cursor:default; }
   .btn-arrow{ transition:transform .18s ease; }
   .btn-pill:hover .btn-arrow{ transform:translateX(4px); }
-  .btn-pill-ghost{
-    border-radius:100px; padding:15px 26px; font-size:15px; font-weight:600;
-    background:rgba(255,255,255,0.10); color:#eaf6f1; border:1px solid rgba(255,255,255,0.22);
-  }
-  .btn-pill-ghost:hover{ background:rgba(255,255,255,0.18); }
-
-  /* ---- hero: one dark panel doing the work the photograph does there ---- */
-  .hero{ padding:28px 0 0; }
-  .hero-panel{
-    position:relative; overflow:hidden;
-    background:#0f1f1b; border-radius:28px;
-    padding:104px 64px 120px;
-    isolation:isolate;
-  }
-  .hero-trace{
-    position:absolute; inset:auto 0 0 0; width:100%; height:58%;
-    color:rgba(95,191,143,0.22); z-index:-1;
-  }
-  .hero-inner{ max-width:720px; display:flex; flex-direction:column; align-items:flex-start; }
-  .hero h1{
-    font-size:76px; line-height:1.0; letter-spacing:-0.04em;
-    color:#f3faf7; margin:0; max-width:none;
-  }
-  .hero h1 .muted-line{ color:rgba(220,238,231,0.55); }
-  .hero .lede{
-    font-size:19px; line-height:1.5; color:rgba(220,238,231,0.72);
-    margin:22px 0 0; max-width:34ch;
-  }
-  .hero-actions{ margin-top:34px; display:flex; gap:12px; }
-
-  /* The floating stat card the template overlays on its hero image. */
-  .hero-float{
-    position:absolute; right:48px; bottom:48px;
-    background:rgba(255,255,255,0.10);
-    backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
-    border:1px solid rgba(255,255,255,0.18);
-    border-radius:20px; padding:22px 26px; max-width:290px;
-  }
-  .hero-float-num{
-    font-family:'Space Grotesk', sans-serif; font-weight:700;
-    font-size:46px; line-height:1; color:#f3faf7; letter-spacing:-0.03em;
-  }
-  .hero-float-num span{ font-size:18px; margin-left:6px; color:rgba(220,238,231,0.6); }
-  .hero-float-label{ font-size:13px; line-height:1.45; color:rgba(220,238,231,0.72); margin-top:10px; }
-
-  /* ---- stat row: three cards that are deliberately not the same ---- */
-  .stat-row{ display:grid; grid-template-columns:1fr 1fr 1fr; gap:16px; margin:16px 0 96px; }
-  .stat-card{ border-radius:22px; padding:30px; display:flex; flex-direction:column; }
-  .stat-card p{ font-size:14.5px; line-height:1.5; margin:10px 0 0; }
-  .stat-num{
-    font-family:'Space Grotesk', sans-serif; font-weight:700;
-    font-size:60px; line-height:1; letter-spacing:-0.04em; margin-top:auto;
-  }
-  .stat-num span{ font-size:22px; margin-left:4px; opacity:0.6; }
-  .stat-light{ background:var(--panel); border:1px solid var(--line); min-height:260px; }
-  .stat-light p{ color:var(--muted); }
-  .stat-dark{ background:#0f1f1b; color:#f3faf7; min-height:260px; }
-  .stat-dark p{ color:rgba(220,238,231,0.7); }
-  .stat-bars{ width:100%; height:56px; margin-top:20px; fill:rgba(95,191,143,0.55); }
-  .stat-accent{ background:var(--primary); color:var(--primary-ink); min-height:260px; }
-  .stat-accent p{ color:rgba(244,246,244,0.8); }
-
-  /* ---- the giant ghosted wordmark the template closes on ---- */
-  .wordmark-foot{
-    position:relative; overflow:hidden;
-    background:#0f1f1b; border-radius:28px;
-    margin:0 0 28px; padding:64px 48px 0;
-  }
-  .wordmark-foot .ghost{
-    display:block; width:100%; margin-top:40px;
-    font-family:'Space Grotesk', sans-serif; font-weight:700;
-    font-size:clamp(80px, 15vw, 190px); line-height:0.82;
-    letter-spacing:-0.05em; text-align:center;
-    color:rgba(255,255,255,0.055);
-    user-select:none;
-  }
-
-  @media (max-width: 1000px){
-    .hero-panel{ padding:72px 32px 96px; }
-    .hero h1{ font-size:48px; }
-    .hero-float{ position:static; margin-top:32px; max-width:none; }
-    .stat-row{ grid-template-columns:1fr; }
-  }
 
   /* The hero's trace draws itself on a loop, so the panel reads as an instrument
      that is running rather than a picture of one. The line counts as one unit long. */
@@ -1706,14 +1346,6 @@
      width between the mobile breakpoint and full size, where the panel is narrow enough
      for the note to have run underneath the card. */
   .ec-hero-body{ max-width:none; padding-right:300px; }
-  /* Scales with the viewport instead of stepping at one breakpoint, so the headline is
-     the largest thing on the page at every width rather than only at the designed one. */
-  .ec-hero h1{
-    font-size:clamp(40px, 7vw, 96px);
-    line-height:0.98; letter-spacing:-0.045em; font-weight:700;
-    color:#f3faf7; margin:0;
-  }
-  .ec-hero h1 .muted-line{ color:rgba(220,238,231,0.42); }
   /* The name carries the panel, so it is set at display size rather than as a caption
      above the text. Reach takes the accent so the product reads as distinct from the
      company without needing a second line to say so. */
@@ -1743,16 +1375,6 @@
   .ec-hero-card .status-dot:not(.on){ background:rgba(220,238,231,0.6); }
   .ec-hero-card .status-dot.on{ background:#5fbf8f; }
   .ec-hero-history{ display:none; }
-
-  /* 2. strip ------------------------------------------------------- */
-  .ec-strip{
-    display:flex; justify-content:space-between; align-items:center;
-    padding:40px 20px 96px; flex-wrap:wrap; gap:22px;
-  }
-  .ec-strip span{
-    font-family:'IBM Plex Mono',monospace; font-size:13px;
-    letter-spacing:0.12em; text-transform:uppercase; color:var(--line-strong);
-  }
 
   /* 3. features ---------------------------------------------------- */
   .ec-feature-grid{ display:grid; grid-template-columns:1fr 1fr 1fr; gap:18px; }
@@ -1802,8 +1424,7 @@
 
   /* 6. why grid ---------------------------------------------------- */
   .ec-why{ display:grid; grid-template-columns:repeat(3,1fr); gap:18px; }
-  .ec-why .ec-card{ min-height:200px; }
-  .ec-why .ec-card-mid{ grid-row:span 2; min-height:0; }
+  .ec-why .ec-card-mid{ grid-row:span 2; }
 
   /* 7. steps ------------------------------------------------------- */
   .ec-steps{ display:grid; grid-template-columns:repeat(4,1fr); gap:18px; }
@@ -1813,10 +1434,6 @@
     height:190px; border-radius:20px;
     background:linear-gradient(150deg, #13302a, #0f1f1b 70%);
     position:relative; overflow:hidden;
-  }
-  .ec-step-art::after{
-    content:''; position:absolute; inset:auto 0 32% 0; height:1px;
-    background:rgba(95,191,143,0.35);
   }
 
   /* 8. faq --------------------------------------------------------- */
@@ -1905,7 +1522,6 @@
   /* ---- 1. step cards: artwork instead of an empty panel ---- */
   .ec-step-art{ display:flex; align-items:center; justify-content:center; }
   .ec-step-art svg{ width:118px; height:auto; color:rgba(142,216,183,0.78); }
-  .ec-step-art::after{ display:none; }
 
   /* ---- 2. why cards: sized to their content ----
      200px minimums left a third of each card empty. The grid still aligns because
@@ -1994,10 +1610,6 @@
        control was sitting flush against that line. */
     padding:0 0 var(--ec-gap);
   }
-  /* The band needed its own .wrap when it was full-bleed. Nested inside main.wrap it
-     just pays the 28px gutter twice, which made the panel 56px narrower than every
-     other block on the site. */
-  #page-test-menu .panel-section > .wrap{ max-width:none; padding:0; }
   #page-test-menu .ec-intro{ padding:52px 0 var(--ec-gap-tight); }
 
   /* The eyebrow does the wayfinding here, so the headline does not have to. At the
@@ -2046,6 +1658,12 @@
     #page-test-menu .ec-intro-lead{ font-size:16px; margin-top:16px; }
     #page-home .ec-intro h1{ line-height:1.06; letter-spacing:-0.035em; }
   }
+  /* A computer zoomed far in: the five words under the meter need the width. */
+  @media (max-width: 400px){
+    #page-test-menu .panel-body{ padding:24px 14px; }
+    .meter-panel{ padding:26px 10px; }
+    .quality-labels span{ font-size:8.5px; }
+  }
 
   /* ---- 3. rotating band ----
      Every slide sits in the same grid cell, so the tallest sets the height and the band
@@ -2081,10 +1699,7 @@
   }
 
   /* ---- 4. no underline on the pill links ---- */
-  .btn-pill, .btn-pill:hover, .btn-pill-ghost, .btn-pill-ghost:hover{ text-decoration:none; }
-
-  /* ---- 5. strip reads as specs rather than a parts list ---- */
-  .ec-strip span{ text-transform:none; letter-spacing:0.02em; font-size:13.5px; }
+  .btn-pill, .btn-pill:hover{ text-decoration:none; }
 
   /* ---------- consent modal ---------- */
   /*
@@ -2144,7 +1759,6 @@
      reads as an error. The ring is painted with box-shadow so adding it cannot shift
      the row by a pixel the way a thicker border would. */
   .consent-row.is-missing{border-color:var(--warn);}
-  .consent-row.is-missing::after{content:none;}
   @keyframes consentNudge{
     from{box-shadow:0 0 0 0 rgba(217,138,61,0);}
     to{box-shadow:0 0 0 3px rgba(217,138,61,0.22);}
@@ -2334,6 +1948,7 @@
     font-family:'IBM Plex Mono', ui-monospace, monospace;
     font-size:11.5px; color:var(--muted); letter-spacing:0.02em;
     user-select:all;   /* one click selects the whole string to paste into a message */
+    white-space:nowrap;
   }
 @media (max-width: 700px) {
 
@@ -2399,6 +2014,4 @@
   @media (max-width: 560px){
     /* Two columns at 164px leaves the value four words wide on a phone. Stack instead. */
     .measure-row{ grid-template-columns:1fr; gap:3px; padding:12px 16px; }
-  }
-
   }

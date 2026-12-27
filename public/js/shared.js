@@ -2005,10 +2005,10 @@ window.Neurova.home = (function(){
 
   // ---------------- data page: session history (pure SVG, no external libs) ----------------
   //
-  // Shows real logged sessions when there are any, and clearly-labelled sample data when
-  // there are not, so an empty account never looks like a flat trend. Which quantity is
-  // plotted is switchable, because the sessions carry several and they are measured in
-  // different units — contact quality is a percentage, the others are resistances.
+  // Four things can be on screen, and dataView() is the one place that decides which: the
+  // person's own sessions, a wait for them, a read that failed, or sample data. The sample
+  // is only for an account that was read and is empty, never a stand-in for history that
+  // is late or could not be reached.
 
   function fmtOhms(v){
     if(v === null || v === undefined || !isFinite(v)) return '—';
@@ -2016,6 +2016,8 @@ window.Neurova.home = (function(){
     if(Math.abs(v) >= 1e3) return (v / 1e3).toFixed(1) + ' kΩ';
     return Math.round(v) + ' Ω';
   }
+
+  const showOhms = v => (window.Neurova.formatOhms || fmtOhms)(v);
 
   function fmtMultiple(v){ return (v === null || v === undefined) ? '—' : v.toFixed(2) + '×'; }
 
@@ -2025,10 +2027,10 @@ window.Neurova.home = (function(){
   // line that can slope. What replaces it is the same measurement judged against the
   // baseline it was taken under, which does carry information across sessions.
   const DATA_METRICS = [
-    { key: 'resistance', label: 'Contact resistance', from: 'contact', fmt: fmtOhms,
+    { key: 'resistance', label: 'Contact resistance', from: 'contact', fmt: showOhms,
       blurb: 'Average skin resistance measured during the test. Lower usually means firmer contact.',
       value: s => (typeof s.avgResistanceOhms === 'number' ? s.avgResistanceOhms : null) },
-    { key: 'baseline', label: 'Calibrated baseline', from: 'calibration', fmt: fmtOhms,
+    { key: 'baseline', label: 'Calibrated baseline', from: 'calibration', fmt: showOhms,
       blurb: 'The personal baseline captured at each calibration. How much this moves between days is your drift.',
       value: s => (typeof s.baselineOhms === 'number' ? s.baselineOhms : null) },
     { key: 'margin', label: 'Contact vs baseline', from: 'contact', fmt: fmtMultiple,
@@ -2039,98 +2041,138 @@ window.Neurova.home = (function(){
         ? (s.avgResistanceOhms / s.baselineOhms) : null }
   ];
 
-  let dataSessions = null;      // real sessions, oldest first; null when not signed in
+  let dataSessions = null;      // the account's sessions, oldest first; null until one read succeeds
+  let dataOwner = null;         // whose they are
+  let dataBusy = false;         // a read is in flight
+  let dataFailed = false;       // the last read did not come back
   let dataMetricKey = 'resistance';   // 'contact' was removed; this is the first tab now
-  let chartPoints = [];         // { value, label, detail }
+  let chartPoints = [];         // { value, label, year, full }
 
   function activeMetric(){ return DATA_METRICS.find(m => m.key === dataMetricKey) || DATA_METRICS[0]; }
 
-  const CHART = { padLeft: 58, padRight: 24, padTop: 16, padBottom: 30, pointGap: 68, height: 240 };
-  function easeInOutCubic(t){ return t < 0.5 ? 4*t*t*t : 1 - Math.pow(-2*t+2, 3)/2; }
+  // padLeft and padRight leave room for half a date under the first and last points. The
+  // value labels have their own column beside the plot, so they stay put when it scrolls.
+  const CHART = { padLeft: 30, padRight: 30, padTop: 16, padBottom: 38, pointGap: 68, height: 240 };
+  const CHART_FONT = 'font-family="IBM Plex Mono" font-size="11" fill="var(--muted)"';
+  const CHART_CHAR = 6.7;       // width of one character of that font
 
-  // The y-axis is derived from the data rather than fixed, since a resistance trend and a
-  // percentage cannot share one scale. Percentages keep a 0-100 frame so a good run still
-  // looks like a good run rather than being stretched to fill the panel.
-  let chartScale = { min: 0, max: 100 };
+  let chartScale = { min: 0, max: 1, step: 1 };
+  let chartWidth = 0;
+  let chartView = 0;            // how much of that width was in view when it was drawn
+  let chartFromEnd = 0;         // how far it has been scrolled back from the newest session
   // The spacing actually used between points. CHART.pointGap is the floor, not the
   // value: with a handful of sessions the chart spreads to fill whatever width the card
   // has, and only once the points are dense enough to need more than that does it stop
   // widening and start scrolling.
   let chartGap = CHART.pointGap;
-  function computeScale(values, metric){
-    const vals = values.filter(v => typeof v === 'number' && isFinite(v));
-    if(metric.fixed) return { min: metric.fixed[0], max: metric.fixed[1] };
-    if(!vals.length) return { min: 0, max: 1 };
-    let min = Math.min.apply(null, vals), max = Math.max.apply(null, vals);
-    if(min === max){ const bump = Math.abs(min) * 0.1 || 1; min -= bump; max += bump; }
-    const pad = (max - min) * 0.15;
-    return { min: min - pad, max: max + pad };
+
+  // Whole steps of 1, 2, 2.5 or 5. The axis always spans at least a tenth of the reading,
+  // so a difference too small to mean anything is not stretched to the height of the card.
+  function computeScale(values){
+    if(!values.length) return { min: 0, max: 1, step: 1 };
+    let min = Math.min(...values), max = Math.max(...values);
+    const widen = ((Math.abs(max) * 0.1 || 1) - (max - min)) / 2;
+    if(widen > 0){ min -= widen; max += widen; }
+    const rough = (max - min) / 4;
+    const power = Math.pow(10, Math.floor(Math.log10(rough)));
+    const step = power * [1, 2, 2.5, 5, 10].find(m => m * power >= rough * 0.999);
+    return { min: Math.max(0, Math.floor(min / step) * step), max: Math.ceil(max / step) * step, step: step };
   }
 
-  function xFor(i){ return CHART.padLeft + i * chartGap; }
+  // One unit and one number of decimals for the whole axis.
+  function axisLabels(){
+    const top = Math.max(...chartPoints.map(p => p.value));
+    const [size, unit] = activeMetric().fmt === fmtMultiple ? [1, '×']
+      : top >= 1e6 ? [1e6, ' MΩ'] : top >= 1e3 ? [1e3, ' kΩ'] : [1, ' Ω'];
+    const step = chartScale.step / size;
+    let places = 0;
+    while(places < 3 && Math.abs(step - Number(step.toFixed(places))) > step * 1e-6) places++;
+    const out = [];
+    const count = Math.round((chartScale.max - chartScale.min) / chartScale.step);
+    for(let k = 0; k <= count; k++){
+      const v = chartScale.min + k * chartScale.step;
+      out.push({ y: yFor(v), text: (v / size).toFixed(places) + unit });
+    }
+    return out;
+  }
+
+  function xFor(i){ return chartPoints.length === 1 ? chartWidth / 2 : CHART.padLeft + i * chartGap; }
   function yFor(v){
-    const span = chartScale.max - chartScale.min || 1;
-    const t = (v - chartScale.min) / span;
+    const t = (v - chartScale.min) / (chartScale.max - chartScale.min);
     return CHART.padTop + (1 - t) * (CHART.height - CHART.padTop - CHART.padBottom);
   }
 
-  function renderChart(revealCount, frac){
+  // The chart is always drawn finished. The line drawing itself is a CSS animation that
+  // uncovers it, so a new metric chosen half way through, or a browser that has stopped
+  // painting, can never leave part of an old chart on screen.
+  function renderChart(animate, keepScroll){
     const svg = document.getElementById('dataChartSvg');
-    if(!svg) return;
-    const n = chartPoints.length;
-    if(n === 0){ svg.innerHTML = ''; svg.setAttribute('viewBox', '0 0 260 240'); return; }
-
-    const metric = activeMetric();
-
-    // Fill the card rather than drawing a fixed 68px per point and leaving the rest of
-    // it empty. Five sessions at a fixed gap came to 354px, so on a desktop the chart sat
-    // in the left quarter of a 1240px card with nothing beside it. The gap now stretches
-    // to whatever room there is, with CHART.pointGap as the minimum -- so a long history
-    // still reaches the point where it scrolls instead of cramming.
+    const axis = document.getElementById('dataChartAxis');
     const scroller = document.getElementById('chartScroll');
-    const avail = scroller ? scroller.clientWidth : 0;
-    const gaps = Math.max(0, n - 1);
-    const roomPerGap = gaps ? (avail - CHART.padLeft - CHART.padRight) / gaps : CHART.pointGap;
-    chartGap = Math.max(CHART.pointGap, roomPerGap || CHART.pointGap);
+    if(!svg || !axis || !scroller) return;
+    // Someone reading along the chart by keyboard keeps their place when it is redrawn.
+    const reading = document.activeElement === svg ? scrubIndex : null;
+    if(!keepScroll) chartFromEnd = 0;
+    clearScrub();
+    const n = chartPoints.length;
+    if(n === 0){ svg.innerHTML = ''; axis.innerHTML = ''; return; }
 
-    const width = CHART.padLeft + gaps * chartGap + CHART.padRight;
-    svg.setAttribute('viewBox', `0 0 ${Math.max(width, 260)} ${CHART.height}`);
-    svg.setAttribute('width', Math.max(width, 260));
+    const ticks = axisLabels();
+    const axisWidth = Math.ceil(Math.max(...ticks.map(t => t.text.length)) * CHART_CHAR) + 12;
+    axis.setAttribute('width', axisWidth);
+    axis.setAttribute('height', CHART.height);
+    axis.innerHTML = ticks.map(t =>
+      `<text x="${axisWidth - 8}" y="${t.y + 4}" text-anchor="end" ${CHART_FONT}>${t.text}</text>`).join('');
+
+    // Fill the card, with CHART.pointGap as the minimum -- so a long history still
+    // reaches the point where it scrolls instead of cramming.
+    const avail = scroller.clientWidth, ends = CHART.padLeft + CHART.padRight;
+    chartGap = n > 1 ? Math.max(CHART.pointGap, (avail - ends) / (n - 1)) : 0;
+    chartView = avail;
+    chartWidth = Math.max(avail, Math.round(ends + (n - 1) * chartGap));
+    svg.setAttribute('viewBox', `0 0 ${chartWidth} ${CHART.height}`);
+    svg.setAttribute('width', chartWidth);
     svg.setAttribute('height', CHART.height);
 
-    // Clamped at both ends, and the partial segment checks the point it is about to read.
-    // An in-flight animation frame can land after chartPoints has been replaced by a
-    // metric switch, and a negative revealCount indexes chartPoints[-1]; either way this
-    // threw "Cannot read properties of undefined (reading 'value')" and killed the frame.
-    const shownFull = Math.max(0, Math.min(revealCount, n - 1));
-    const hasPartial = frac > 0 && shownFull < n - 1 && !!chartPoints[shownFull + 1];
+    let grid = ticks.map(t =>
+      `<line x1="0" y1="${t.y}" x2="${chartWidth}" y2="${t.y}" stroke="#e3e9e6" stroke-width="1"/>`).join('');
+    // The year goes under the first session of each, once any session is from another year.
+    const years = chartPoints.some(p => p.year && p.year !== new Date().getFullYear());
+    chartPoints.forEach((p, i) => {
+      grid += `<text class="chart-date" x="${xFor(i)}" y="${CHART.height - 18}" text-anchor="middle" ${CHART_FONT}>${p.label}</text>`;
+      if(years && p.year && (i === 0 || chartPoints[i - 1].year !== p.year)){
+        grid += `<text class="chart-date" x="${xFor(i)}" y="${CHART.height - 4}" text-anchor="middle" ${CHART_FONT}>${p.year}</text>`;
+      }
+    });
 
-    let grid = '';
-    for(let k = 0; k <= 4; k++){
-      const v = chartScale.min + (chartScale.max - chartScale.min) * (k / 4);
-      const y = yFor(v);
-      grid += `<line x1="${CHART.padLeft}" y1="${y}" x2="${Math.max(width, 260) - CHART.padRight}" y2="${y}" stroke="#e3e9e6" stroke-width="1"/>`;
-      grid += `<text x="${CHART.padLeft - 10}" y="${y + 3}" text-anchor="end" font-family="IBM Plex Mono" font-size="10" fill="#8fa39d">${metric.fmt(v)}</text>`;
-    }
-    for(let i = 0; i < n; i++){
-      grid += `<text x="${xFor(i)}" y="${CHART.height - 10}" text-anchor="middle" font-family="IBM Plex Mono" font-size="10" fill="#8fa39d">${chartPoints[i].label}</text>`;
-    }
-
-    const pts = [];
-    for(let i = 0; i <= shownFull; i++) pts.push([xFor(i), yFor(chartPoints[i].value)]);
-    if(hasPartial){
-      const a = chartPoints[shownFull].value, b = chartPoints[shownFull + 1].value;
-      pts.push([xFor(shownFull + frac), yFor(a + (b - a) * frac)]);
-    }
-    const d = pts.map((p, i) => (i === 0 ? 'M' : 'L') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
-    let dots = '';
-    for(let i = 0; i <= shownFull; i++){
-      dots += `<circle cx="${pts[i][0]}" cy="${pts[i][1]}" r="3.4" fill="var(--primary)"/>`;
-    }
-
+    const at = chartPoints.map((p, i) => xFor(i).toFixed(1) + ' ' + yFor(p.value).toFixed(1));
+    const dots = at.map(xy => { const [x, y] = xy.split(' '); return `<circle cx="${x}" cy="${y}" r="3.4" fill="var(--primary)"/>`; }).join('');
+    const dashed = dataView() === 'sample' ? ' stroke-dasharray="5 6"' : '';
+    // Only the stretch in view is uncovered; the rest of a long history is off to the left.
+    svg.style.setProperty('--draw', Math.min(avail, chartWidth) + 'px');
     svg.innerHTML = grid +
-      `<path d="${d}" fill="none" stroke="var(--primary)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>` +
-      dots;
+      `<g class="chart-line${animate ? ' is-drawing' : ''}">` +
+      `<path d="M${at.join('L')}" fill="none" stroke="var(--primary)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"${dashed}/>` +
+      dots + '</g>';
+
+    scroller.scrollLeft = chartWidth - avail - chartFromEnd;
+    hideCutDates();
+    svg.setAttribute('aria-label', activeMetric().label + ' chart');
+    svg.setAttribute('aria-valuemax', String(n));
+    describePoint(n - 1);
+    if(reading !== null) drawScrub(Math.min(reading, n - 1));
+  }
+
+  // A date half way past the edge of a scrolled chart reads as another date ("11" for
+  // "Dec 11"), so it waits until all of it fits.
+  function hideCutDates(){
+    const scroller = document.getElementById('chartScroll');
+    const left = scroller.scrollLeft - 1, right = left + scroller.clientWidth + 2;
+    scroller.querySelectorAll('.chart-date').forEach(t => {
+      const x = Number(t.getAttribute('x')), half = t.textContent.length * CHART_CHAR / 2;
+      const cut = x - half < left || x + half > right;
+      if(cut !== (t.style.visibility === 'hidden')) t.style.visibility = cut ? 'hidden' : '';
+    });
   }
 
   // ---- reading one session off the chart ----
@@ -2139,23 +2181,37 @@ window.Neurova.home = (function(){
   // use the arrow keys, and the nearest session is marked with its date and value. This
   // replaces a <title> on each 3.4px dot, which a phone could not reach at all.
   let scrubIndex = null;
-  function clearScrub(){
-    scrubIndex = null;
+  function describePoint(i){
+    const svg = document.getElementById('dataChartSvg');
+    const p = chartPoints[i];
+    if(!svg || !p) return;
+    svg.setAttribute('aria-valuenow', String(i + 1));
+    svg.setAttribute('aria-valuetext', p.full + ', ' + activeMetric().fmt(p.value));
+  }
+  function removeScrub(){
     const old = document.getElementById('chartScrub');
     if(old) old.remove();
   }
+  function clearScrub(){
+    scrubIndex = null;
+    removeScrub();
+    describePoint(chartPoints.length - 1);
+  }
   function drawScrub(i){
     const svg = document.getElementById('dataChartSvg');
-    if(!svg || !chartPoints.length) return;
+    const scroller = document.getElementById('chartScroll');
+    if(!svg || !scroller || !chartPoints.length) return;
     i = Math.max(0, Math.min(chartPoints.length - 1, i));
-    if(i === scrubIndex && document.getElementById('chartScrub')) return;
-    clearScrub();
+    removeScrub();
+    if(i !== scrubIndex) describePoint(i);
     scrubIndex = i;
     const p = chartPoints[i], x = xFor(i), y = yFor(p.value);
+    const viewLeft = scroller.scrollLeft, viewRight = viewLeft + scroller.clientWidth;
+    // Scrolled out of view. It is drawn again if the chart comes back to it.
+    if(x < viewLeft || x > viewRight) return;
     const value = activeMetric().fmt(p.value);
-    const boxW = Math.max(84, 22 + Math.max(value.length * 9.6, p.label.length * 6.8)), boxH = 46;
-    const right = svg.viewBox.baseVal.width - 4;
-    const bx = Math.max(CHART.padLeft, Math.min(right - boxW, x - boxW / 2));
+    const boxW = Math.max(84, 22 + Math.max(value.length * 9.6, p.full.length * CHART_CHAR)), boxH = 46;
+    const bx = Math.max(viewLeft + 2, Math.min(viewRight - boxW - 2, x - boxW / 2));
     // Above the point unless there is no room, then below.
     const by = y - boxH - 14 >= 0 ? y - boxH - 14 : y + 14;
     const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
@@ -2168,81 +2224,51 @@ window.Neurova.home = (function(){
       `<text x="${bx + 11}" y="${by + 18}" font-family="IBM Plex Mono" font-size="11" fill="#a9c4ba"></text>` +
       `<text x="${bx + 11}" y="${by + 36}" font-family="Space Grotesk" font-weight="600" font-size="16" fill="#f3faf7"></text>`;
     const t = g.querySelectorAll('text');
-    t[0].textContent = p.label;
+    t[0].textContent = p.full;
     t[1].textContent = value;
     svg.appendChild(g);
-    svg.setAttribute('aria-valuemax', String(chartPoints.length));
-    svg.setAttribute('aria-valuenow', String(i + 1));
-    svg.setAttribute('aria-valuetext', p.label + ', ' + p.detail);
   }
   (function(){
     const svg = document.getElementById('dataChartSvg');
-    if(!svg) return;
+    const scroller = document.getElementById('chartScroll');
+    if(!svg || !scroller) return;
     svg.setAttribute('tabindex', '0');
     svg.setAttribute('role', 'slider');
-    svg.setAttribute('aria-label', 'Session');
     svg.setAttribute('aria-valuemin', '1');
     const at = e => {
-      const r = svg.getBoundingClientRect();
-      if(!r.width) return;
-      const x = (e.clientX - r.left) * svg.viewBox.baseVal.width / r.width;
-      drawScrub(Math.round((x - CHART.padLeft) / chartGap));
+      if(!chartPoints.length) return;
+      const x = e.clientX - svg.getBoundingClientRect().left;
+      let i = Math.max(0, Math.min(chartPoints.length - 1, Math.round((x - CHART.padLeft) / (chartGap || 1))));
+      // At the edge of a scrolled chart the nearest point can be just out of sight.
+      if(xFor(i) < scroller.scrollLeft) i++;
+      else if(xFor(i) > scroller.scrollLeft + scroller.clientWidth) i--;
+      if(i !== scrubIndex || !document.getElementById('chartScrub')) drawScrub(i);
     };
     svg.addEventListener('pointermove', at);
     svg.addEventListener('pointerdown', at);
     // A finger lifting also fires leave. Keep the reading up so it can be read.
     svg.addEventListener('pointerleave', e => { if(e.pointerType !== 'touch') clearScrub(); });
-    svg.addEventListener('focus', () => { if(svg.matches(':focus-visible')) drawScrub(chartPoints.length - 1); });
+    svg.addEventListener('focus', () => { if(svg.matches(':focus-visible')) readAt(chartPoints.length - 1); });
     svg.addEventListener('blur', clearScrub);
+    scroller.addEventListener('scroll', () => {
+      // A resize also moves it, before the redraw. That is not the person scrolling.
+      if(scroller.clientWidth === chartView) chartFromEnd = chartWidth - scroller.scrollLeft - chartView;
+      hideCutDates();
+      // Keeps the reading whole and in view while the chart moves under it.
+      if(scrubIndex !== null) drawScrub(scrubIndex);
+    }, { passive: true });
+    function readAt(i){
+      drawScrub(i);
+      scroller.scrollTo({ left: xFor(scrubIndex) - scroller.clientWidth / 2, behavior: prefersReducedMotion ? 'auto' : 'smooth' });
+    }
     svg.addEventListener('keydown', e => {
       const lastI = chartPoints.length - 1, now = scrubIndex === null ? lastI : scrubIndex;
       const to = { ArrowLeft: now - 1, ArrowDown: now - 1, ArrowRight: now + 1, ArrowUp: now + 1, Home: 0, End: lastI }[e.key];
       if(to === undefined || lastI < 0) return;
       e.preventDefault();
-      drawScrub(to);
-      const scroller = document.getElementById('chartScroll');
-      if(scroller) scroller.scrollLeft = xFor(scrubIndex) - scroller.clientWidth / 2;
+      readAt(to);
     });
   })();
-
-  let animFrame = null;
-  let animFallback = null;
-  function animateReveal(fromCount, toCount, duration){
-    if(animFrame) cancelAnimationFrame(animFrame);
-    if(animFallback) clearTimeout(animFallback);
-    if(toCount <= 0){ renderChart(0, 0); return; }
-    const start = performance.now();
-    const span = toCount - fromCount;
-    let settled = false;
-
-    function settle(){
-      if(settled) return;
-      settled = true;
-      if(animFrame) cancelAnimationFrame(animFrame);
-      renderChart(toCount, 0);
-      const scroller = document.getElementById('chartScroll');
-      if(scroller) scroller.scrollLeft = scroller.scrollWidth;
-    }
-
-    // The chart is only ever drawn inside a frame callback, so if frames stop arriving
-    // it keeps whatever was on screen before. document.hidden does not catch that: a
-    // window that is merely backgrounded, occluded or power-throttled still reports
-    // itself visible while rAF drops to a couple of frames a second. Measured two frames
-    // in 800ms in one such case, which left the chart showing the previous metric while
-    // the blurb beneath it described the new one. setTimeout keeps firing when rAF does
-    // not, so this guarantees the final state lands either way.
-    animFallback = setTimeout(settle, duration + 400);
-
-    function frame(now){
-      if(settled) return;
-      const t = Math.min(1, (now - start) / duration);
-      const current = fromCount + span * easeInOutCubic(t);
-      renderChart(Math.floor(current), current - Math.floor(current));
-      if(t < 1){ animFrame = requestAnimationFrame(frame); }
-      else { clearTimeout(animFallback); settle(); }
-    }
-    animFrame = requestAnimationFrame(frame);
-  }
 
   const SAMPLE_SESSIONS = [
     { type:'contact', goodCount:6, poorCount:3, noneCount:1, avgResistanceOhms: 980000, baselineOhms: 760000 },
@@ -2255,120 +2281,207 @@ window.Neurova.home = (function(){
     { type:'calibration', baselineOhms: 752000 }
   ];
 
-  function usingRealData(){ return Array.isArray(dataSessions) && dataSessions.length > 0; }
+  /** 'history', 'loading', 'failed' or 'sample'. */
+  function dataView(){
+    if(dataSessions && dataSessions.length) return 'history';
+    if(dataBusy) return 'loading';
+    return dataFailed || !dataSessions ? 'failed' : 'sample';
+  }
 
+  // Every session of the kind the chosen metric is measured in, whether or not it has a
+  // value to plot.
   function sessionsForChart(){
-    const metric = activeMetric();
-    const source = usingRealData() ? dataSessions : SAMPLE_SESSIONS;
-    return source.filter(s => s.type === metric.from);
+    const view = dataView();
+    const source = view === 'history' ? dataSessions : view === 'sample' ? SAMPLE_SESSIONS : [];
+    return source.filter(s => s.type === activeMetric().from);
+  }
+
+  // The year is left out while it is the current one.
+  function fmtWhen(ms, alwaysYear){
+    const d = new Date(ms);
+    return d.toLocaleString(undefined, {
+      year: alwaysYear || d.getFullYear() !== new Date().getFullYear() ? 'numeric' : undefined,
+      month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'
+    });
   }
 
   function rebuildChartPoints(){
     const metric = activeMetric();
-    const rows = sessionsForChart();
-    chartPoints = rows.map((s, i) => {
-      const v = metric.value(s);
-      const when = s.atMs ? new Date(s.atMs).toLocaleDateString(undefined, { month:'short', day:'numeric' }) : ('S' + (i + 1));
-      return { value: v, label: when, detail: metric.label + ': ' + metric.fmt(v) };
+    chartPoints = sessionsForChart().map((s, i) => {
+      const when = s.atMs ? new Date(s.atMs) : null;
+      return {
+        value: metric.value(s),
+        label: when ? when.toLocaleDateString(undefined, { month:'short', day:'numeric' }) : 'S' + (i + 1),
+        year: when && when.getFullYear(),
+        full: when ? fmtWhen(s.atMs) : 'Sample ' + (i + 1)
+      };
     }).filter(p => p.value !== null && isFinite(p.value));
-    chartScale = computeScale(chartPoints.map(p => p.value), metric);
+    chartScale = computeScale(chartPoints.map(p => p.value));
   }
 
   // The chart sizes itself from the card, so it has to be redrawn when the card changes
-  // width -- rotating a tablet, or dragging a desktop window narrower. Debounced, drawn
-  // in its settled state, and only while the Data page is the one on screen.
+  // width -- rotating a tablet, or dragging a desktop window narrower. Debounced, and only
+  // while the Data page is the one on screen.
   let chartResizeTimer = null;
   window.addEventListener('resize', () => {
     if(chartResizeTimer) clearTimeout(chartResizeTimer);
     chartResizeTimer = setTimeout(() => {
       const page = document.getElementById('page-data');
-      if(page && page.classList.contains('page-active') && chartPoints.length){
-        renderChart(chartPoints.length - 1, 0);
-      }
+      if(page && page.classList.contains('page-active') && chartPoints.length) renderChart(false, true);
     }, 150);
   });
 
+  // Built once and then only updated, so choosing a metric leaves the focus on its button.
   function renderMetricTabs(){
     const wrap = document.getElementById('dataMetricTabs');
     if(!wrap) return;
-    wrap.innerHTML = '';
-    DATA_METRICS.forEach(m => {
+    if(!wrap.children.length) DATA_METRICS.forEach(m => {
       const b = document.createElement('button');
-      b.className = 'btn ' + (m.key === dataMetricKey ? 'btn-primary' : 'btn-ghost');
+      b.type = 'button';
       b.textContent = m.label;
       b.addEventListener('click', () => {
         if(dataMetricKey === m.key) return;
         dataMetricKey = m.key;
         renderMetricTabs();
-        refreshDataView(true);
+        renderDataChart(true);
       });
       wrap.appendChild(b);
+    });
+    DATA_METRICS.forEach((m, i) => {
+      const on = m.key === dataMetricKey;
+      wrap.children[i].className = 'btn ' + (on ? 'btn-primary' : 'btn-ghost');
+      wrap.children[i].setAttribute('aria-pressed', String(on));
     });
   }
 
   function renderSessionLog(){
+    const block = document.getElementById('dataLogBlock');
     const el = document.getElementById('dataLog');
-    if(!el) return;
-    const rows = usingRealData() ? dataSessions : SAMPLE_SESSIONS;
-    const tag = usingRealData() ? '' : '  [sample]';
+    if(!block || !el) return;
+    const view = dataView();
+    block.hidden = view === 'failed';
+    el.classList.toggle('is-loading', view === 'loading');
     el.innerHTML = '';
-    rows.slice().reverse().forEach(s => {
-      const when = s.atMs ? new Date(s.atMs).toLocaleString() : '—';
+    if(view === 'sample'){
+      const none = document.createElement('div');
+      none.className = 'log-none';
+      none.textContent = 'No sessions yet — run one from the Test menu and it will appear here.';
+      el.appendChild(none);
+    }
+    const count = document.getElementById('dataLogCount');
+    if(count) count.textContent = view !== 'history' ? ''
+      : ' · ' + dataSessions.length + ' session' + (dataSessions.length === 1 ? '' : 's');
+    if(view !== 'history') return;
+    dataSessions.slice().reverse().forEach(s => {
+      const calibration = s.type === 'calibration';
       const row = document.createElement('div');
       row.className = 'log-row';
-      row.textContent = s.type === 'calibration'
-        ? `${when}  calibration  baseline ${fmtOhms(s.baselineOhms)}${tag}`
-        : `${when}  contact  ${String(s.verdict || '').toLowerCase() || 'n/a'}  avg ${fmtOhms(s.avgResistanceOhms)}${tag}`;
+      [
+        s.atMs ? fmtWhen(s.atMs, true) : '—',
+        calibration ? 'calibration' : 'contact',
+        calibration ? '' : String(s.verdict || '—').replace(/_/g, ' ').toLowerCase(),
+        calibration ? 'baseline ' + showOhms(s.baselineOhms) : 'avg ' + showOhms(s.avgResistanceOhms)
+      ].forEach(text => {
+        const part = document.createElement('span');
+        part.textContent = text;
+        row.appendChild(part);
+      });
       el.appendChild(row);
     });
+    el.scrollTop = 0;
   }
 
-  function refreshDataView(animate){
-    const metric = activeMetric();
-    rebuildChartPoints();
-    renderSessionLog();
-
+  // The line above the chart and the Refresh button: everything that can change without
+  // the chart itself changing.
+  function renderDataStatus(){
+    const view = dataView();
     const src = document.getElementById('dataSourceLabel');
     if(src){
-      src.textContent = usingRealData()
-        ? chartPoints.length + ' logged session' + (chartPoints.length === 1 ? '' : 's')
-        : 'sample data — nothing logged yet';
+      const total = sessionsForChart().length;
+      const kind = (activeMetric().from === 'calibration' ? 'calibration' : 'contact test') + (total === 1 ? '' : 's');
+      src.textContent = view === 'loading' ? 'loading your sessions…'
+        : view === 'failed' ? 'your sessions could not be loaded'
+        : view === 'sample' ? 'sample data — nothing logged yet'
+        : chartPoints.length === total ? total + ' ' + kind
+        : chartPoints.length + ' of ' + total + ' ' + kind + ' plotted';
+      src.classList.toggle('is-bad', view === 'failed');
     }
-    const blurb = document.getElementById('dataMetricBlurb');
-    if(blurb) blurb.textContent = metric.blurb;
+    // A refresh that failed under a history that is still on screen.
+    const stale = document.getElementById('dataStale');
+    if(stale) stale.hidden = !(dataFailed && view === 'history');
 
-    const empty = document.getElementById('dataEmpty');
-    if(empty) empty.hidden = chartPoints.length > 0;
-
-    // requestAnimationFrame does not run while the page is hidden, so an animated reveal
-    // started in a background tab would never paint and the chart would sit showing
-    // whatever was there before. Draw straight away in that case.
-    if(animate && chartPoints.length > 1 && !document.hidden) animateReveal(0, chartPoints.length - 1, 700);
-    else renderChart(chartPoints.length - 1, 0);
+    const btn = document.getElementById('refreshDataBtn');
+    if(btn){
+      // aria-disabled rather than disabled, which would drop the keyboard focus.
+      btn.setAttribute('aria-disabled', String(dataBusy));
+      btn.textContent = dataBusy && refreshPressed ? 'Refreshing…' : dataFailed ? 'Try again' : 'Refresh';
+    }
   }
 
-  // Pulls the account's own history. Kept separate from rendering so a failed or slow
-  // read leaves the page showing something rather than nothing.
-  //
-  // Auth changes and manual refreshes can both start a load, so two can be in flight at
-  // once — and whichever finishes last would otherwise win regardless of which was asked
-  // for last. The token means a superseded load discards its own result instead of
-  // overwriting newer data, which is what made a signed-in page fall back to sample data.
-  async function initDataChart(){
-    const token = ++dataLoadToken;
-    renderMetricTabs();
-    refreshDataView(false);
+  function renderDataChart(animate){
+    rebuildChartPoints();
+    renderDataStatus();
+    const blurb = document.getElementById('dataMetricBlurb');
+    if(blurb) blurb.textContent = activeMetric().blurb;
 
-    const rows = window.Neurova.loadSessions ? await window.Neurova.loadSessions(200) : null;
+    // The note stands exactly where the chart would, so nothing below it moves.
+    const view = dataView();
+    const frame = document.getElementById('chartFrame');
+    const note = document.getElementById('dataNote');
+    if(frame) frame.hidden = chartPoints.length === 0;
+    if(note){
+      note.hidden = chartPoints.length > 0;
+      note.textContent = view === 'failed' ? "Couldn't reach the server — check your connection and try again."
+        : view === 'history' ? 'No sessions of this kind yet — run one from the Test menu and it will appear here.' : '';
+    }
+    renderChart(animate);
+  }
+
+  // Auth changes, page visits and Refresh can all start a load, so two can be in flight at
+  // once — and whichever finishes last would otherwise win regardless of which was asked
+  // for last. The token means a superseded load discards its own result.
+  let refreshPressed = false;
+  async function initDataChart(pressed){
+    const token = ++dataLoadToken;
+    const user = window.Neurova.getUser ? window.Neurova.getUser() : null;
+    const owner = user ? user.uid : null;
+    if(owner !== dataOwner){ dataOwner = owner; dataSessions = null; dataFailed = false; }
+    dataBusy = true;
+    refreshPressed = !!pressed;
+    renderMetricTabs();
+    if(pressed && dataView() === 'history') renderDataStatus();
+    else { renderDataChart(false); renderSessionLog(); }
+
+    let rows = null, failed = false;
+    try{
+      // As many as the account page counts, so the two agree.
+      if(window.Neurova.loadSessions) rows = await window.Neurova.loadSessions(5000);
+    }catch(e){ failed = true; }
     if(token !== dataLoadToken) return;
 
-    dataSessions = rows;
-    refreshDataView(true);
+    if(!failed && rows === null){
+      // Nobody to read for. While sign-in has not answered that only means wait: it calls
+      // refreshDataPage when it does. Without the accounts script it never will.
+      if(window.firebase && !window.Neurova.authSettled) return;
+      failed = true;
+    }
+    const key = list => JSON.stringify((list || []).map(s => [s.id, s.atMs]));
+    const unchanged = dataView() === 'history' && (failed || key(rows) === key(dataSessions));
+    dataBusy = false;
+    dataFailed = failed;
+    if(!failed) dataSessions = rows;
+    if(unchanged) renderDataStatus();
+    else { renderDataChart(true); renderSessionLog(); }
   }
   window.Neurova.refreshDataPage = () => { if(dataChartReady) initDataChart(); };
 
   const refreshBtn = document.getElementById('refreshDataBtn');
-  if(refreshBtn) refreshBtn.addEventListener('click', () => initDataChart());
+  if(refreshBtn) refreshBtn.addEventListener('click', () => {
+    if(dataBusy) return;
+    // With no accounts script there is nothing to ask again; only a reload can fetch it.
+    if(!window.firebase) location.reload();
+    else initDataChart(true);
+  });
 
   // ---- dev bridge --------------------------------------------------------------
   // The only way dev.js reaches anything in this closure. One object, so the whole
@@ -2613,16 +2726,23 @@ window.Neurova.home = (function(){
     return n;
   };
 
-  // Returns oldest-first for charting, or null when there is no account to read from —
-  // which the Data page needs to tell apart from an account that simply has no sessions.
+  // Oldest first, for charting. Null when nobody is signed in, an empty list only for an
+  // account that really has no sessions, and it throws when the read fails: a caller must
+  // never be left to mistake "could not reach it" for "nothing there".
   window.Neurova.loadSessions = async function(max){
     if(!firebaseReady || !currentUser || !db) return null;
     try{
-      const snap = await db.collection('users').doc(currentUser.uid).collection('sessions')
-        .orderBy('at', 'desc').limit(max || 200).get();
+      const snap = await withTimeout(db.collection('users').doc(currentUser.uid).collection('sessions')
+        .orderBy('at', 'desc').limit(max || 200).get(), NETWORK_TIMEOUT_MS * 2);
+      // Offline, Firestore answers from its local copy, and an empty copy looks exactly
+      // like an empty account.
+      if(snap.empty && snap.metadata && snap.metadata.fromCache){
+        throw Object.assign(new Error('Offline, with no local copy of the sessions'), { code: 'unavailable' });
+      }
       const out = [];
       snap.forEach(doc => {
-        const d = doc.data();
+        // A session the server has not confirmed yet has no time without the estimate.
+        const d = doc.data({ serverTimestamps: 'estimate' });
         out.push(Object.assign({ id: doc.id }, d, {
           atMs: (d.at && typeof d.at.toMillis === 'function') ? d.at.toMillis() : null
         }));
@@ -2630,7 +2750,7 @@ window.Neurova.home = (function(){
       return out.reverse();
     }catch(e){
       console.error('Loading sessions failed:', e);
-      return null;
+      throw e;
     }
   };
 

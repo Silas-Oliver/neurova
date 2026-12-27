@@ -478,20 +478,28 @@
         <p>Every calibration and contact test you run while signed in is saved to your account with the date and the circuit it was measured through. This is that history.</p>
       </div>
       <div id="dataAuthBanner"></div>
-      <div class="data-toolbar" id="dataMetricTabs"></div>
+      <div class="data-toolbar" id="dataMetricTabs" role="group" aria-label="Measurement"></div>
       <div class="data-chart-wrap">
         <div class="chart-head">
-          <span class="chart-source mono" id="dataSourceLabel">sample data</span>
-          <button class="btn btn-ghost btn-small" id="refreshDataBtn">Refresh</button>
+          <div role="status">
+            <span class="chart-source mono" id="dataSourceLabel">loading your sessions…</span>
+            <p class="chart-stale" id="dataStale" hidden>Couldn't reach the server — check your connection and try again.</p>
+          </div>
+          <button type="button" class="btn btn-ghost btn-small" id="refreshDataBtn">Refresh</button>
         </div>
         <p class="chart-blurb" id="dataMetricBlurb"></p>
-        <div class="chart-scroll" id="chartScroll">
-          <svg id="dataChartSvg" width="600" height="260"></svg>
+        <div class="chart-frame" id="chartFrame" hidden>
+          <svg id="dataChartAxis" aria-hidden="true"></svg>
+          <div class="chart-scroll" id="chartScroll">
+            <svg id="dataChartSvg"></svg>
+          </div>
         </div>
-        <p class="chart-empty" id="dataEmpty" hidden>No sessions of this kind yet — run one from the Test menu and it will appear here.</p>
+        <p class="chart-note" id="dataNote"></p>
       </div>
-      <p style="color:var(--muted); font-size:12px; margin-top:14px;">Session log</p>
-      <div class="mini-feed mono" id="dataLog" style="max-height:160px;"></div>
+      <div id="dataLogBlock">
+        <p style="color:var(--muted); font-size:12px; margin-top:14px;">Session log<span id="dataLogCount"></span></p>
+        <div class="mini-feed mono is-loading" id="dataLog"></div>
+      </div>
     </div>
   </section>
 </div><!-- /page-data -->

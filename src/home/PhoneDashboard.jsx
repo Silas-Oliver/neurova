@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { authSettled, formatOhms, loadSessions, savedBaseline, signedInAs, useNeurova, usePhone, verdictLabel } from './neurova.js';
+import { authSettled, formatOhms, loadSessions, signedInAs, useNeurova, usePhone, verdictLabel } from './neurova.js';
 import PageLink from './PageLink.jsx';
 
 const TILES = [
@@ -34,11 +34,10 @@ const TILES = [
 const latest = async () => {
   const rows = await loadSessions(50);
   if (!rows) return authSettled() ? { contact: 'Sign in to see' } : {};
-  // The saved baseline is the one the glove is given. Older accounts may only have the session.
-  const baseline = savedBaseline() ?? rows.findLast(r => r.type === 'calibration' && r.baselineOhms > 0)?.baselineOhms;
+  const calibration = rows.findLast(r => r.type === 'calibration' && r.baselineOhms > 0);
   const test = rows.findLast(r => r.type === 'contact' && r.verdict);
   return {
-    baseline: baseline && formatOhms(baseline),
+    baseline: calibration?.baselineOhms,
     verdict: test && verdictLabel(test.verdict),
     contact: rows.length ? undefined : 'No tests yet'
   };
@@ -56,11 +55,13 @@ function Metric({ label, value, prompt = '—' }) {
 
 /** What a phone opens on: the glove's status and the last thing it measured. */
 export default function PhoneDashboard() {
-  const { connected, account } = useNeurova();
+  const { connected, account, baseline } = useNeurova();
   const phone = usePhone();
   const dash = useRef(null);
   const [visit, setVisit] = useState(0);
   const [last, setLast] = useState({});
+  // The saved baseline is the one the glove is given. Older accounts may only have the session.
+  const ohms = baseline ?? last.baseline;
 
   // Coming back to Home, or to the tab, counts as a visit: the test may have been run on a
   // computer in the meantime.
@@ -110,7 +111,7 @@ export default function PhoneDashboard() {
       </PageLink>
 
       <div className="dash-metrics">
-        <Metric label="Baseline" value={last.baseline} />
+        <Metric label="Baseline" value={ohms && formatOhms(ohms)} />
         <Metric label="Last contact" value={last.verdict} prompt={last.contact} />
       </div>
 

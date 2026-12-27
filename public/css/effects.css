@@ -22,7 +22,7 @@
 .menu-option.fx-card{ --light:47,110,99; --wash:0.11; --rim:0.8; }
 
 /* ---- reading a session off the chart ---- */
-#dataChartSvg{ cursor:crosshair; touch-action:pan-x pan-y; }
+#dataChartSvg{ cursor:crosshair; touch-action:manipulation; }
 /* The ring goes round the visible part. Round the chart itself it is cut off by the scroller. */
 #dataChartSvg:focus{ outline:none; }
 .chart-scroll:has(#dataChartSvg:focus-visible){ outline:2px solid var(--primary); outline-offset:2px; border-radius:8px; }

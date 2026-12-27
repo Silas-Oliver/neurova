@@ -60,6 +60,12 @@
   color:var(--muted); font-size:14px;
 }
 
+/* A finger gets the whole row. */
+@media (pointer:coarse){
+  .legal-toc li{padding:0;}
+  .legal-toc a{display:block; padding:8px 0;}
+}
+
 @media (max-width:560px){
   .legal-head{padding-top:36px;}
   .legal-body h2{margin-top:36px;}

@@ -28,17 +28,18 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/shared.css?v=20261227-113">
+<link rel="stylesheet" href="css/shared.css?v=20261227-114">
 <!-- Standalone, and deliberately so. This page loads no Firebase, no shared.js and no
      service worker: it is the page an app store reviewer, a parent or a teacher opens
      cold, possibly before they trust the site at all, and it should render from HTML and
      CSS alone with nothing phoning home. It is also why this is its own file rather than
      another page inside index.html, which needs all of those to run. -->
-<link rel="stylesheet" href="css/legal.css?v=20261227-113">
+<link rel="stylesheet" href="css/legal.css?v=20261227-114">
+<noscript><style>.legal-version{display:none;}</style></noscript>
 </head>
 <body>
 
-<div class="site-header">
+<header class="site-header">
   <div class="topbar">
     <a class="brand" href="./" style="text-decoration:none; color:inherit;">
       <svg class="brand-mark" viewBox="0 0 24 24" fill="none">
@@ -52,7 +53,7 @@
       <a href="./" style="color:var(--muted); font-size:14px; text-decoration:none;">Back to the site</a>
     </div>
   </div>
-</div>
+</header>
 
 <main>
 
@@ -236,14 +237,14 @@
 
 </div>
 
-<div class="legal-wrap legal-foot">
+</main>
+
+<footer class="legal-wrap legal-foot">
   Neurova Reach &mdash; a peripheral nerve recovery tracking glove.
   <a href="terms.html" style="color:var(--primary);">Terms</a> &middot;
   <a href="./" style="color:var(--primary);">Back to the site</a>
-  &middot; <span class="site-version" data-version title="Build currently loaded in this tab">&mdash;</span>
-</div>
-
-</main>
+  <span class="legal-version">&middot; <span class="site-version" data-version title="Build currently loaded in this tab">&mdash;</span></span>
+</footer>
 
 <script>
   // Reads the build out of the ?v= already on this page's own stylesheet rather than

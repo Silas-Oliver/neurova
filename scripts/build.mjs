@@ -1,7 +1,7 @@
 // Builds the site into dist/, then finishes what Vite leaves alone:
 //   the home page is drawn into index.html, so its text is there for search engines and for
 //   the first paint;
-//   the files copied from public/ lose their comments, which nobody visiting needs;
+//   the pages, scripts and styles lose their comments, which nobody visiting needs;
 //   every ?v= gets a stamp of the site's contents, so no change can ship under an old address;
 //   the service worker gets the list of files that make up this release;
 //   the sitemap gets each page's date.
@@ -14,6 +14,7 @@ import { build, minifySync } from 'vite';
 
 const SLOT = '<!--home-->';
 const PAGES = ['index.html', 'privacy.html', 'terms.html', '404.html'];
+const SIGN_IN_ART = 'img/login-art.jpg';
 const scratch = resolve('dist/.prerender');
 
 const read = file => readFile(resolve('dist', file), 'utf8');
@@ -24,7 +25,20 @@ const swap = (text, from, to, where) => {
   return text.replace(from, () => to);
 };
 
+const minify = (file, text) => {
+  const { code, errors } = minifySync(file, text, { sourcemap: false });
+  if (errors.length) throw new Error(`${file}: ${errors[0].message}`);
+  return code;
+};
+
 await build();
+
+// The pages' comments, except the slot. React needs the ones it leaves in the home page, so
+// this comes before that is drawn in.
+for (const file of [...PAGES, 'desktop.html', 'mobile.html']) {
+  const text = await read(file);
+  await write(file, text.replace(/^[ \t]*<!--(?!home-->)[\s\S]*?-->[ \t]*\n/gm, '').replace(/<!--(?!home-->)[\s\S]*?-->/g, ''));
+}
 
 // The home page.
 await build({
@@ -40,9 +54,7 @@ await write('index.html', swap(await read('index.html'), SLOT, render(), 'index.
 // values for one property, and those are fallbacks for older browsers.
 for (const file of await files('js', '.js')) {
   const text = await read(file);
-  const { code, errors } = minifySync(file, text, { sourcemap: false });
-  if (errors.length) throw new Error(`${file}: ${errors[0].message}`);
-  await write(file, [...text.match(/\/\*![\s\S]*?\*\//g) ?? [], code].join('\n'));
+  await write(file, [...text.match(/\/\*![\s\S]*?\*\//g) ?? [], minify(file, text)].join('\n'));
 }
 for (const file of await files('css', '.css')) {
   const text = await read(file);
@@ -51,13 +63,13 @@ for (const file of await files('css', '.css')) {
 
 // The release. The number typed in the pages stays in front, for people to read.
 const assets = await files('assets', '');
-const parts = [...PAGES, ...await files('js', '.js'), ...await files('css', '.css'), ...assets, 'sw.js'];
+const parts = [...PAGES, ...await files('js', '.js'), ...await files('css', '.css'), ...assets, SIGN_IN_ART, 'sw.js'];
 const hash = createHash('sha256');
 for (const file of parts) hash.update(file).update(await readFile(resolve('dist', file)));
 const typed = /shared\.js\?v=([\w-]+)/.exec(await read('index.html'))[1];
 const release = `${typed}.${hash.digest('hex').slice(0, 4)}`;
 
-const kept = new Set(['/', '/privacy.html', '/terms.html', '/img/login-art.jpg', ...assets.map(f => `/${f}`)]);
+const kept = new Set(['/', '/privacy.html', '/terms.html', `/${SIGN_IN_ART}`, ...assets.map(f => `/${f}`)]);
 for (const file of PAGES) {
   const html = (await read(file)).replaceAll(typed, release);
   if (!html.includes(release)) throw new Error(`${file} carries another version than index.html`);
@@ -67,7 +79,7 @@ for (const file of PAGES) {
 let worker = await read('sw.js');
 worker = swap(worker, "const RELEASE = '';", `const RELEASE = '${release}';`, 'sw.js');
 worker = swap(worker, 'const FILES = [];', `const FILES = ${JSON.stringify([...kept])};`, 'sw.js');
-await write('sw.js', worker);
+await write('sw.js', minify('sw.js', worker));
 
 // The sitemap. A page is as new as the last commit to what is in it.
 const SOURCES = { '/': ['index.html', 'src'], '/privacy.html': ['public/privacy.html'], '/terms.html': ['public/terms.html'] };

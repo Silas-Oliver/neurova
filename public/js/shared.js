@@ -593,7 +593,7 @@ window.Neurova.home = (function(){
     enable(['emgStreamToggleBtn', 'flexCalFlatBtn', 'flexCalBentBtn', 'flexStreamToggleBtn'], on && !busy);
   }
 
-  const CANNOT_CONNECT = 'This browser can\'t connect to the glove. Use Chrome or Edge on a desktop or laptop.';
+  const CANNOT_CONNECT = 'This browser can\'t connect to the glove. Use Chrome or Edge on a computer.';
 
   async function connectSerial(){
     if(link || connecting) return;
@@ -2845,6 +2845,8 @@ window.Neurova.home = (function(){
   window.Neurova.refreshAccountPanel = () => renderAccountPanel();
   window.Neurova.getUser = () => currentUser;
   window.Neurova.calibLoadFailed = () => calibLoadFailed;
+  window.Neurova.savedBaseline = () =>
+    (cachedProfile && typeof cachedProfile.calibrationBaseline === 'number') ? cachedProfile.calibrationBaseline : null;
 
   window.Neurova.saveCalibration = async function(baselineOhms){
     if(!firebaseReady || !currentUser || !db) return false;

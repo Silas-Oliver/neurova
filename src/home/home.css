@@ -10,7 +10,8 @@
   background:var(--primary); border-radius:14px; pointer-events:none;
   transition:transform .32s var(--ease-rise), height .32s var(--ease-rise);
 }
-.fx-list .ec-row{ outline-offset:-3px; }
+.fx-list .ec-row{ outline-offset:-4px; }
+.fx-list .ec-row:focus-visible{ outline-color:#f4f6f4; border-radius:14px; }
 .fx-list .ec-row b, .fx-list .ec-row span, .fx-list .ec-row i{ transition:color var(--dur-quick) var(--ease), transform .22s var(--ease-rise); }
 .fx-list .ec-row.is-lit{ padding-left:16px; padding-right:4px; border-color:transparent; }
 .fx-list .ec-row.is-lit b{ color:#fff; }
@@ -18,8 +19,10 @@
 .fx-list .ec-row.is-lit i{ color:#fff; transform:translateX(-10px); }
 
 /* ---- counting figures ----
-   The counter is spans inside .ec-stat, whose span rule is meant for the unit. */
-.ec-stat .ec-stat-count, .ec-stat .ec-stat-count span{ font-size:inherit; opacity:1; margin:0; }
+   The final number holds the space and the count is drawn over it, against the unit. */
+.ec-stat-count{ display:inline-grid; justify-items:end; }
+.ec-stat-count > *{ grid-area:1 / 1; }
+.ec-stat-count > [aria-hidden]{ visibility:hidden; }
 
 /* ---- step artwork ----
    Centres its drawing itself, so it does without the card padding of the light. */

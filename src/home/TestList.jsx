@@ -2,8 +2,8 @@ import { useLayoutEffect, useEffect, useRef, useState } from 'react';
 import PageLink from './PageLink.jsx';
 
 const TESTS = [
-  { to: 'test-menu', name: 'Contact check', note: 'Verifies electrode-to-skin contact before anything else.' },
   { to: 'test-menu', name: 'Calibration', note: 'Captures your own best-contact baseline.' },
+  { to: 'test-menu', name: 'Contact check', note: 'Verifies electrode-to-skin contact before anything else.' },
   { to: 'test-menu', name: 'EMG', note: 'Reads the muscle firing as it works.' },
   { to: 'test-menu', name: 'Flex', note: 'Bend angle across the finger, live.' },
   { to: 'data', name: 'Sessions', note: 'Every run logged and plotted over time.' }

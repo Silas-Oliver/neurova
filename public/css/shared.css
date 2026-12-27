@@ -660,7 +660,7 @@
   .spec .v{font-size:18px; margin-top:8px;}
 
   footer{padding:40px 0 64px; color:var(--muted); font-size:13px; border-top:1px solid var(--line);}
-  footer a{color:var(--muted); text-decoration:underline; text-decoration-color:var(--line-strong);}
+  footer a{display:inline-block; padding:14px 0; margin:-14px 0; color:var(--muted); text-decoration:underline; text-decoration-color:var(--line-strong);}
   footer a:hover{color:var(--ink);}
   .footer-sep{margin:0 8px; color:var(--line-strong);}
 
@@ -1290,7 +1290,7 @@
       display:block; font-size:12px; color:var(--ios-secondary);
       letter-spacing:0.01em; margin-bottom:4px;
     }
-    .app .dash-metric b{ font-size:22px; font-weight:650; letter-spacing:-0.02em; }
+    .app .dash-metric b{ display:block; line-height:33px; font-size:22px; font-weight:650; letter-spacing:-0.02em; }
 
     .app .dash-grid{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
     .app .dash-tile{
@@ -1553,6 +1553,8 @@
     background:var(--primary); color:var(--primary-ink); border:none;
     display:inline-flex; align-items:center; gap:10px;
   }
+  .btn-pill:hover:not(:disabled){ background:#265a51; }
+  .btn-pill:disabled{ background:#1d3f38; color:rgba(244,246,244,0.6); cursor:default; }
   .btn-arrow{ transition:transform .18s ease; }
   .btn-pill:hover .btn-arrow{ transform:translateX(4px); }
   .btn-pill-ghost{
@@ -1639,163 +1641,13 @@
     .stat-row{ grid-template-columns:1fr; }
   }
 
-  /* ==================================================================
-     Home, rebuilt as an instrument rather than a landing page.
-     The old one explained the product in paragraphs. This one shows the
-     device's state and gets you into a test, because that is what the
-     page is for. No prose, no marketing sections.
-     ================================================================== */
-
-  .inst{ padding:28px 0 16px; }
-  .inst-panel{
-    position:relative; overflow:hidden; isolation:isolate;
-    background:#0f1f1b; border-radius:28px;
-    padding:38px 44px 34px; min-height:380px;
-    display:flex; flex-direction:column;
-  }
-  .inst-trace{
-    position:absolute; inset:auto 0 -4% 0; width:100%; height:62%;
-    color:rgba(95,191,143,0.20); z-index:-1;
-  }
-  .inst-top{ display:flex; justify-content:space-between; align-items:center; }
-  .inst-state{
-    display:inline-flex; align-items:center; gap:9px;
-    font-size:13px; color:rgba(220,238,231,0.8);
-    background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.14);
-    padding:8px 16px; border-radius:100px;
-  }
-  .inst-stamp{
-    font-family:'IBM Plex Mono', monospace; font-size:11px;
-    letter-spacing:0.14em; color:rgba(220,238,231,0.45);
-  }
-
-  /* The reading is the largest thing on the page, which is the point. */
-  .inst-read{
-    margin:auto 0; display:flex; align-items:baseline; gap:12px;
-  }
-  .inst-num{
-    font-family:'Space Grotesk', sans-serif; font-weight:700;
-    font-size:clamp(96px, 13vw, 168px); line-height:0.84;
-    letter-spacing:-0.05em; color:#f3faf7;
-  }
-  .inst-unit{ font-size:30px; color:rgba(220,238,231,0.5); letter-spacing:-0.01em; }
-
-  .inst-foot{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
-  .inst-chip{
-    display:flex; flex-direction:column; gap:3px;
-    background:rgba(255,255,255,0.07); border:1px solid rgba(255,255,255,0.12);
-    border-radius:16px; padding:12px 18px; min-width:118px;
-  }
-  .inst-chip span{ font-size:10.5px; letter-spacing:0.12em; text-transform:uppercase; color:rgba(220,238,231,0.45); }
-  .inst-chip b{ font-size:17px; color:#f3faf7; font-weight:600; }
-  .inst-connect{ margin-left:auto; }
-
-  /* Sample state: the panel stops pretending to be live. */
-  .inst-panel.is-sample .inst-num,
-  .inst-panel.is-sample .inst-chip b{ color:rgba(220,238,231,0.42); }
-  .inst-panel.is-sample .inst-trace{ color:rgba(95,191,143,0.10); }
-
-  /* ---- jump tiles: five entries, four different treatments ---- */
-  .jump{
-    display:grid; grid-template-columns:repeat(6, 1fr); gap:14px;
-    margin:0 0 28px;
-  }
-  .jump-tile{
-    grid-column:span 2;
-    display:flex; flex-direction:column; gap:4px;
-    background:var(--panel); border:1px solid var(--line);
-    border-radius:22px; padding:26px 26px 30px;
-    text-decoration:none; color:inherit; min-height:168px;
-    transition:transform .18s cubic-bezier(.2,.8,.3,1), border-color .18s ease;
-  }
-  .jump-tile:hover{ transform:translateY(-4px); border-color:var(--primary); }
-  .jump-wide{ grid-column:span 3; }
-  .jump-k{
-    font-family:'IBM Plex Mono', monospace; font-size:11px;
-    letter-spacing:0.14em; color:var(--muted); margin-bottom:auto;
-  }
-  .jump-tile b{ font-size:21px; font-weight:600; letter-spacing:-0.02em; }
-  .jump-s{ font-size:13.5px; color:var(--muted); }
-  .jump-dark{ background:#0f1f1b; border-color:#0f1f1b; color:#f3faf7; }
-  .jump-dark .jump-k, .jump-dark .jump-s{ color:rgba(220,238,231,0.6); }
-  .jump-accent{ background:var(--primary); border-color:var(--primary); color:var(--primary-ink); }
-  .jump-accent .jump-k, .jump-accent .jump-s{ color:rgba(244,246,244,0.75); }
-
-  @media (max-width: 900px){
-    .jump{ grid-template-columns:1fr 1fr; }
-    .jump-tile, .jump-wide{ grid-column:span 1; }
-    .inst-panel{ padding:28px 24px; min-height:0; }
-    .inst-connect{ margin-left:0; width:100%; justify-content:center; }
-  }
-
-  /* ==================================================================
-     Motion. The eleken list's most repeated technique, and the thing the
-     rebuild was missing: scroll reveals, animated charts, instrument-panel
-     interactivity. All of it respects prefers-reduced-motion, which the
-     same list calls out under accessibility.
-     ================================================================== */
-
-  /* The trace draws itself on a loop, so the panel reads as an instrument
-     that is running rather than a picture of one. */
-  .inst-trace polyline{
-    stroke-dasharray:2800;
-    stroke-dashoffset:2800;
-    animation:traceDraw 7s cubic-bezier(.4,0,.2,1) infinite;
-  }
+  /* The hero's trace draws itself on a loop, so the panel reads as an instrument
+     that is running rather than a picture of one. The line counts as one unit long. */
   @keyframes traceDraw{
-    0%   { stroke-dashoffset:2800; }
+    0%   { stroke-dashoffset:1; }
     55%  { stroke-dashoffset:0; }
     85%  { stroke-dashoffset:0; opacity:1; }
     100% { stroke-dashoffset:0; opacity:0; }
-  }
-
-  /* An oscilloscope sweep crossing the panel. */
-  .inst-panel::after{
-    content:''; position:absolute; top:0; bottom:0; width:120px; z-index:-1;
-    background:linear-gradient(90deg, transparent, rgba(95,191,143,0.10), transparent);
-    animation:instSweep 7s linear infinite;
-  }
-  @keyframes instSweep{ from{ transform:translateX(-140px); } to{ transform:translateX(calc(100vw + 140px)); } }
-
-  /* Faint instrument gridlines behind the reading. */
-  .inst-panel::before{
-    content:''; position:absolute; inset:0; z-index:-1; opacity:0.5;
-    background-image:
-      linear-gradient(rgba(95,191,143,0.055) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(95,191,143,0.055) 1px, transparent 1px);
-    background-size:46px 46px;
-  }
-
-  /* The reading counts up on arrival instead of simply appearing. */
-  .inst-num{ font-variant-numeric:tabular-nums; }
-
-  /* Scroll reveal, staggered down the row. */
-  .reveal{ opacity:0; transform:translateY(22px); }
-  .reveal.in{
-    opacity:1; transform:none;
-    transition:opacity .6s cubic-bezier(.2,.8,.3,1), transform .6s cubic-bezier(.2,.8,.3,1);
-  }
-
-  /* Tiles gain an arrow that moves, rather than only lifting. */
-  .jump-tile{ position:relative; overflow:hidden; }
-  .jump-tile::after{
-    content:'→'; position:absolute; right:24px; bottom:26px;
-    font-size:19px; opacity:0; transform:translateX(-8px);
-    transition:opacity .22s ease, transform .22s cubic-bezier(.2,.8,.3,1);
-  }
-  .jump-tile:hover::after{ opacity:0.75; transform:translateX(0); }
-  .jump-tile::before{
-    content:''; position:absolute; inset:auto 0 0 0; height:2px;
-    background:currentColor; opacity:0.25;
-    transform:scaleX(0); transform-origin:left;
-    transition:transform .35s cubic-bezier(.2,.8,.3,1);
-  }
-  .jump-tile:hover::before{ transform:scaleX(1); }
-
-  @media (prefers-reduced-motion: reduce){
-    .inst-trace polyline{ animation:none; stroke-dashoffset:0; }
-    .inst-panel::after{ animation:none; display:none; }
-    .reveal{ opacity:1; transform:none; }
   }
 
   /* ==================================================================
@@ -1834,7 +1686,12 @@
     display:flex; flex-direction:column; justify-content:center;
   }
   .ec-hero-trace{ position:absolute; inset:auto 0 0 0; width:100%; height:66%; color:rgba(95,191,143,0.20); z-index:-1; }
-  .ec-hero-trace polyline{ stroke-dasharray:3000; stroke-dashoffset:3000; animation:traceDraw 8s cubic-bezier(.4,0,.2,1) infinite; }
+  .ec-hero-trace polyline{ stroke-dasharray:1; stroke-dashoffset:1; animation:traceDraw 8s cubic-bezier(.4,0,.2,1) infinite; }
+  .ec-hero-trace.is-paused polyline{ animation-play-state:paused; }
+  @media (prefers-reduced-motion: reduce){
+    .ec-hero-trace polyline{ animation:none; stroke-dashoffset:0; }
+  }
+  .ec-hero :focus-visible, .ec-cta :focus-visible{ outline-color:#8ed8b7; }
   /* The headline runs the full width of the panel; only the supporting line is held to
      a readable measure. The size difference between the two is the hierarchy. */
   /* The reading card floats bottom-right, so the text column has to stop short of it.
@@ -1870,12 +1727,15 @@
     padding:22px 28px; min-width:220px;
   }
   .ec-hero-card-read{ font-family:'Space Grotesk',sans-serif; font-weight:700; font-size:52px; line-height:1; color:#f3faf7; letter-spacing:-0.03em; }
-  .ec-hero-card-read small{ font-size:19px; color:rgba(220,238,231,0.55); margin-left:6px; }
+  .ec-hero-card-read small{ font-size:19px; color:rgba(220,238,231,0.65); margin-left:6px; letter-spacing:0; }
   .ec-hero-card-label{
     font-family:'IBM Plex Mono',monospace; font-size:11px; letter-spacing:0.12em;
-    text-transform:uppercase; color:rgba(220,238,231,0.55); margin-bottom:10px;
+    text-transform:uppercase; color:rgba(220,238,231,0.68); margin-bottom:10px;
   }
   .ec-hero-card-meta{ display:flex; align-items:center; gap:8px; margin-top:12px; font-size:13px; color:rgba(220,238,231,0.7); }
+  .ec-hero-card .status-dot:not(.on){ background:rgba(220,238,231,0.6); }
+  .ec-hero-card .status-dot.on{ background:#5fbf8f; }
+  .ec-hero-history{ display:none; }
 
   /* 2. strip ------------------------------------------------------- */
   .ec-strip{
@@ -1893,23 +1753,25 @@
   .ec-card h3{ font-size:21px; margin:0; letter-spacing:-0.02em; }
   .ec-card p{ font-size:14.5px; line-height:1.5; margin:10px 0 0; }
   .ec-stat{ font-family:'Space Grotesk',sans-serif; font-weight:700; font-size:62px; line-height:1; letter-spacing:-0.04em; margin-top:auto; }
-  .ec-stat span{ font-size:22px; opacity:0.55; margin-left:4px; }
+  .ec-stat-unit{ font-size:22px; opacity:0.65; margin-left:4px; letter-spacing:0; }
+  .ec-card p + .ec-stat{ padding-top:16px; }
   .ec-card-light{ background:var(--panel); border:1px solid var(--line); }
   .ec-card-light p{ color:var(--muted); }
   .ec-card-dark{ background:#0f1f1b; color:#f3faf7; }
-  .ec-card-dark p{ color:rgba(220,238,231,0.68); }
+  .ec-card-dark p, .ec-card-trace p{ color:rgba(220,238,231,0.68); }
   .ec-card-mid{ background:var(--primary); color:var(--primary-ink); justify-content:flex-end; }
-  .ec-card-mid p{ color:rgba(244,246,244,0.82); }
+  .ec-card-mid p{ color:rgba(244,246,244,0.92); }
+  .ec-card-mid .ec-stat-unit{ opacity:0.8; }
   .ec-bars{ width:100%; height:60px; margin-top:22px; fill:rgba(95,191,143,0.5); }
   .ec-card-trace{ background:#13302a; color:#f3faf7; justify-content:flex-end; }
-  .ec-card-trace svg{ position:absolute; inset:0 0 auto 0; width:100%; height:58%; color:rgba(95,191,143,0.4); }
+  .ec-card-trace svg{ position:absolute; inset:0 0 auto 0; width:100%; height:50%; color:rgba(95,191,143,0.4); }
   .ec-card-trace .pill{ align-self:flex-start; }
 
   /* 4. services ---------------------------------------------------- */
   .ec-split{ display:grid; grid-template-columns:0.9fr 1.1fr; gap:64px; align-items:start; }
   .ec-split-left h2{ font-size:46px; line-height:1.08; letter-spacing:-0.035em; margin:0 0 28px; }
   .ec-row{
-    display:grid; grid-template-columns:200px 1fr 28px; align-items:center; gap:18px;
+    display:grid; grid-template-columns:minmax(120px,170px) 1fr 28px; align-items:center; gap:18px;
     /* The slide on hover has to keep total horizontal padding constant. Adding 12px to
        one side alone takes it out of the 1fr track, and losing 12px there was enough to
        wrap the last word of a description onto a second line and jump the row height. */
@@ -1920,7 +1782,7 @@
   .ec-row:last-child{ border-bottom:1px solid var(--line); }
   .ec-row:hover{ padding-left:16px; padding-right:4px; }
   .ec-row b{ font-size:17px; font-weight:600; }
-  .ec-row span{ font-size:14.5px; color:var(--muted); }
+  .ec-row span{ font-size:14.5px; color:var(--muted); text-wrap:balance; }
   .ec-row i{ font-style:normal; color:var(--muted); justify-self:end; }
 
   /* 5. showcase ---------------------------------------------------- */
@@ -1929,7 +1791,7 @@
     border-radius:30px; padding:92px 60px; margin:0 0 var(--ec-gap-panel); text-align:center;
   }
   .ec-show h2{ font-size:52px; line-height:1.06; letter-spacing:-0.035em; margin:0; }
-  .ec-show p{ font-size:17px; color:rgba(244,246,244,0.82); margin:18px auto 0; max-width:52ch; }
+  .ec-show p{ font-size:17px; color:rgba(244,246,244,0.92); margin:18px auto 0; max-width:52ch; }
 
   /* 6. why grid ---------------------------------------------------- */
   .ec-why{ display:grid; grid-template-columns:repeat(3,1fr); gap:18px; }
@@ -1954,13 +1816,27 @@
   .ec-faq{ max-width:780px; margin:0 auto; }
   .ec-faq details{
     background:var(--panel); border:1px solid var(--line); border-radius:18px;
-    padding:20px 24px; margin-bottom:12px;
+    margin-bottom:12px; interpolate-size:allow-keywords;
   }
-  .ec-faq summary{ font-size:16px; font-weight:600; cursor:pointer; list-style:none; }
+  .ec-faq details:last-child{ margin-bottom:0; }
+  .ec-faq summary{
+    display:flex; justify-content:space-between; gap:16px; padding:20px 24px; border-radius:17px;
+    font-size:16px; font-weight:600; cursor:pointer; list-style:none;
+  }
   .ec-faq summary::-webkit-details-marker{ display:none; }
-  .ec-faq summary::after{ content:'+'; float:right; color:var(--muted); font-weight:400; }
+  .ec-faq summary::after{ content:'+'; color:var(--muted); font-weight:400; }
+  /* Opens smoothly where the browser can animate it, and at once where it cannot. */
+  @media (prefers-reduced-motion: no-preference){
+    .ec-faq details::details-content{
+      block-size:0; opacity:0; overflow:clip;
+      transition:block-size var(--dur-land) var(--ease-rise), opacity var(--dur-land) var(--ease),
+                 content-visibility var(--dur-land) allow-discrete;
+    }
+    .ec-faq details[open]::details-content{ block-size:auto; opacity:1; }
+  }
   .ec-faq details[open] summary::after{ content:'–'; }
-  .ec-faq p{ font-size:14.5px; color:var(--muted); line-height:1.6; margin:14px 0 0; }
+  .ec-faq p{ font-size:14.5px; color:var(--muted); line-height:1.6; margin:0; padding:0 24px 20px; }
+  .ec-faq summary:focus-visible{ outline-offset:-3px; }
 
   /* 9. cta + ghost wordmark ---------------------------------------- */
   .ec-cta{
@@ -1980,6 +1856,8 @@
        that changes. */
     font-size:clamp(44px,16vw,210px); line-height:0.8; letter-spacing:-0.05em;
     color:rgba(255,255,255,0.055); user-select:none;
+    /* The tracking after the last letter pushes the word off centre. */
+    position:relative; left:-0.045em;
   }
 
   @media (max-width: 1000px){
@@ -1987,6 +1865,8 @@
        having ended. */
     :root{ --ec-gap:64px; --ec-gap-tight:20px; --ec-gap-panel:44px; }
     .ec-feature-grid, .ec-why, .ec-steps{ grid-template-columns:1fr; }
+    .ec-steps{ gap:36px; }
+    .ec-faq{ max-width:none; }
     .ec-split{ grid-template-columns:1fr; gap:36px; }
     .ec-intro{ padding:30px 0 var(--ec-gap-tight); }
     .ec-show{ padding:56px 28px; }
@@ -2001,8 +1881,18 @@
     .ec-hero-lead{ font-size:20px; max-width:none; }
     .ec-hero-note{ font-size:15.5px; max-width:none; }
     .ec-hero-card{ position:static; margin-top:32px; }
-    .ec-row{ grid-template-columns:1fr 24px; }
-    .ec-row span{ grid-column:1 / -1; }
+    .ec-row{ grid-template-columns:1fr 24px; row-gap:6px; }
+    .ec-row span{ grid-column:1 / -1; grid-row:2; }
+    .ec-row i{ grid-column:2; grid-row:1; }
+  }
+  @media (max-width: 700px){
+    /* The section headings take the size the other pages open on at this width. */
+    .ec-head h2, .ec-split-left h2{ font-size:32px; }
+    .ec-show h2{ font-size:clamp(26px, 8vw, 32px); }
+    .ec-cta h2{ font-size:clamp(32px, 10vw, 42px); }
+    .ec-head h2, .ec-split-left h2, .ec-show h2, .ec-cta h2{ text-wrap:balance; }
+    .ec-hero-connect{ display:none; }
+    .ec-hero-history{ display:inline-flex; }
   }
 
   /* ---- 1. step cards: artwork instead of an empty panel ---- */
@@ -2019,6 +1909,10 @@
     justify-content:center; align-items:flex-start; padding:34px;
   }
   .ec-why .ec-card-mid .ec-stat{ margin-top:0; }
+  @media (max-width: 1000px){
+    /* Stacked, its text lines up with the white cards, which have a 1px border. */
+    .ec-why .ec-card-mid{ padding:28px 29px; }
+  }
   .ec-feature-grid .ec-card{ min-height:264px; }
 
   /* ---- home's heading runs larger than the rest of the site ----
@@ -2146,34 +2040,44 @@
     #page-home .ec-intro h1{ line-height:1.06; letter-spacing:-0.035em; }
   }
 
-  /* ---- 3. rotating band ---- */
-  .ec-show-body{ transition:opacity .22s ease; opacity:1; }
-  .ec-show-body.fading{ opacity:0; }
-  .ec-show-dots{ display:flex; gap:9px; justify-content:center; margin-top:36px; }
+  /* ---- 3. rotating band ----
+     Every slide sits in the same grid cell, so the tallest sets the height and the band
+     never resizes as it turns. The old slide fades out, then the new one fades in. */
+  .ec-show{ cursor:pointer; }
+  .ec-show-slides{ display:grid; }
+  .ec-show-slide{
+    grid-area:1 / 1; min-width:0; display:flex; flex-direction:column; align-items:center;
+    opacity:0; visibility:hidden; transition:opacity .22s ease, visibility 0s .22s;
+  }
+  .ec-show-slide.is-shown{ opacity:1; visibility:visible; transition-delay:.22s; }
+  .ec-show-body{
+    flex:1; min-height:210px;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+  }
+  .ec-show .pill{ background:rgba(0,0,0,0.18); }
+  /* The mark is 8px; the button around it is big enough for a thumb. */
+  .ec-show-dots{ display:flex; justify-content:center; margin:10px 0 -18px; }
   .ec-dot{
-    width:8px; height:8px; border-radius:50%; padding:0; border:none; cursor:pointer;
-    background:rgba(244,246,244,0.35);
+    display:flex; align-items:center; justify-content:center;
+    width:24px; height:44px; padding:0; border:none; background:none; cursor:pointer;
+  }
+  .ec-dot::before{
+    content:''; width:8px; height:8px; border-radius:50%; background:rgba(244,246,244,0.62);
     transition:background .2s ease, transform .2s ease;
   }
-  .ec-dot:hover{ background:rgba(244,246,244,0.6); }
-  .ec-dot.active{ background:#f4f6f4; transform:scale(1.35); }
+  .ec-dot:hover::before{ background:rgba(244,246,244,0.8); }
+  .ec-dot.active::before{ background:#f4f6f4; transform:scale(1.35); }
+  .ec-dot:focus-visible{ outline:none; }
+  .ec-dot:focus-visible::before{ outline:2px solid #f4f6f4; outline-offset:3px; }
+  @media (prefers-reduced-motion: reduce){
+    .ec-show-slide, .ec-show-slide.is-shown, .ec-dot::before{ transition:none; }
+  }
 
   /* ---- 4. no underline on the pill links ---- */
   .btn-pill, .btn-pill:hover, .btn-pill-ghost, .btn-pill-ghost:hover{ text-decoration:none; }
 
   /* ---- 5. strip reads as specs rather than a parts list ---- */
   .ec-strip span{ text-transform:none; letter-spacing:0.02em; font-size:13.5px; }
-
-  /* The band held different amounts of text per slide, so it resized as it rotated.
-     A fixed body height stops the page jumping under the reader. */
-  .ec-show{ cursor:pointer; }
-  .ec-show-body{
-    min-height:210px;
-    display:flex; flex-direction:column; align-items:center; justify-content:center;
-  }
-  .ec-show-body h2{ margin:0; }
-  .ec-show-dots{ margin-top:28px; }
-  .ec-show .pill{ pointer-events:none; }
 
   /* ---------- consent modal ---------- */
   /*

@@ -1,13 +1,6 @@
 /* Styles for js/effects.js. Loaded by the application only, not by the legal pages.
    Every class here is added by the script, so without it nothing below applies. */
 
-/* ---- live trace ---- */
-.fx-trace{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
-.ec-hero > .fx-trace{ z-index:-1; }
-.fx-live > .ec-hero-trace, .ec-card-trace.fx-live > svg{ display:none; }
-/* The card's own text sits after the canvas but is not positioned, so it would paint under. */
-.ec-card-trace > .pill, .ec-card-trace > h3{ position:relative; }
-
 /* ---- light on the cards ----
    Two layers: a soft wash inside, and the same light catching the edge. */
 .fx-card{ --lo:0; --lx:50%; --ly:50%; --light:142,216,183; --wash:0.16; --rim:0.75; position:relative; }

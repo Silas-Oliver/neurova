@@ -5,7 +5,7 @@ window.Neurova = window.Neurova || {};
 // The home page is a React app (src/home) and owns its own markup, so nothing in this
 // file writes to it. This holds the few facts it needs from the glove and the account,
 // and tells it when one changes. `reading` is null until a board has reported a value.
-// `account` only counts sign-ins and sign-outs, as a signal to reload saved sessions.
+// `account` only counts sign-ins, sign-outs and saved sessions, as a signal to reload them.
 window.Neurova.home = (function(){
   let state = { connected: false, reading: null, account: 0 };
   const listeners = new Set();
@@ -557,7 +557,7 @@ window.Neurova.home = (function(){
     // Bluetooth automatically; ?ble forces it on desktop for testing a wireless board.
     if(forceBle || (!serialSupported && bluetoothSupported)){ await connectBluetooth(); return; }
     if(!serialSupported){
-      alert('This browser can\'t connect to the glove. Use Chrome or Edge on desktop for a cabled glove, or Chrome on Android for a wireless one.');
+      alert('This browser can\'t connect to the glove. Use Chrome or Edge on a computer.');
       return;
     }
     try{
@@ -2511,6 +2511,8 @@ window.Neurova.home = (function(){
   window.Neurova.refreshAccountPanel = () => renderAccountPanel();
   window.Neurova.getUser = () => currentUser;
   window.Neurova.calibLoadFailed = () => calibLoadFailed;
+  window.Neurova.savedBaseline = () =>
+    (cachedProfile && typeof cachedProfile.calibrationBaseline === 'number') ? cachedProfile.calibrationBaseline : null;
 
   window.Neurova.saveCalibration = async function(baselineOhms){
     if(!firebaseReady || !currentUser || !db) return false;

@@ -394,78 +394,12 @@
   .section-head h2{font-size:28px;}
   .section-head p{color:var(--muted); margin-top:10px; font-size:15px;}
 
-  /* how it works */
-  .how-grid{display:grid; grid-template-columns:1fr 1fr; gap:48px; align-items:start;}
-  .how-diagram{background:var(--panel); border:1px solid var(--line); border-radius:var(--radius-lg); padding:20px; box-shadow:var(--shadow);}
-  .how-steps{display:flex; flex-direction:column; gap:26px;}
-  .how-step{display:flex; gap:16px;}
-  .how-step .idx{
-    font-family:'IBM Plex Mono', monospace; font-size:12px; color:var(--primary);
-    width:26px; height:26px; border:1px solid var(--line-strong); border-radius:50%;
-    display:flex; align-items:center; justify-content:center; flex:none;
-  }
-  .how-step h3{font-size:16px; margin-bottom:4px;}
-  .how-step p{color:var(--muted); font-size:14px; margin:0; max-width:42ch;}
-
-  /* ---------- roadmap: featured card + small-card grid, auto-cycling ---------- */
-  .roadmap-layout{display:grid; grid-template-columns:1.3fr 1fr; gap:22px; align-items:stretch;}
-  .test-featured{
-    background:var(--panel); border:1px solid var(--line); border-radius:var(--radius-lg);
-    padding:32px; display:flex; flex-direction:column; gap:14px; box-shadow:var(--shadow);
-  }
-  .test-featured .icon-wrap{
-    width:56px; height:56px; border-radius:14px; display:flex; align-items:center; justify-content:center;
-    background:var(--bg); flex:none;
-  }
-  .test-featured .icon-wrap svg{width:32px; height:32px;}
-  .test-featured h3{font-size:22px; margin:2px 0 0;}
-  .test-featured p{color:var(--muted); font-size:14.5px; margin:0; max-width:48ch; line-height:1.55;}
-  /* The featured card is stretched to match the height of the four cards beside it, and
-     its content does not fill that. Letting the body grow and centre distributes the slack
-     above and below rather than leaving a blank third beneath the text. */
-  .test-featured-body{
-    transition:opacity 0.22s ease; opacity:1;
-    display:flex; flex-direction:column; gap:14px;
-    flex:1; justify-content:center;
-  }
-  .test-featured-body.fading{opacity:0;}
-  .roadmap-dots{display:flex; gap:8px; margin-top:auto; padding-top:18px;}
-  .roadmap-dot{
-    width:8px; height:8px; border-radius:50%; background:var(--line-strong); border:none; padding:0;
-    cursor:pointer; transition:background 0.2s ease, transform 0.2s ease; flex:none;
-  }
-  .roadmap-dot:hover{background:var(--line-strong-hover, var(--muted));}
-  .roadmap-dot.active{background:var(--primary); transform:scale(1.35);}
-
-  .test-grid{display:grid; grid-template-columns:1fr 1fr; grid-template-rows:1fr 1fr; gap:14px;}
-  .test-card{
-    background:var(--panel); border:1px solid var(--line); border-radius:var(--radius-lg);
-    padding:18px; display:flex; flex-direction:column; gap:10px; cursor:pointer;
-    transition:border-color 0.15s ease, opacity 0.22s ease;
-    text-align:left; font:inherit; color:inherit; width:100%;
-  }
-  .test-card:hover{border-color:var(--primary);}
-  /* Descriptions vary in length, so without this the trailing space lands differently in
-     each card and the grid reads as ragged even though the boxes are the same height. */
-  .test-card p{flex:1; margin:0;}
-  .test-card.fading{opacity:0;}
-  .test-card .icon-wrap{
-    width:38px; height:38px; border-radius:10px; display:flex; align-items:center; justify-content:center;
-    background:var(--bg); flex:none;
-  }
-  .test-card .icon-wrap svg{width:22px; height:22px;}
-  @media (max-width: 860px){
-    .roadmap-layout{grid-template-columns:1fr;}
-  }
   .status-chip-sm{
     font-family:'IBM Plex Mono', monospace; font-size:10.5px; letter-spacing:0.02em;
     padding:3px 9px; border-radius:20px; display:inline-block; width:fit-content;
   }
   .status-chip-sm.st-live{color:var(--good); background:rgba(63,143,95,0.12);}
   .status-chip-sm.st-next{color:var(--warn); background:rgba(217,138,61,0.14);}
-  .status-chip-sm.st-planned{color:var(--muted); background:rgba(92,109,104,0.10);}
-  .test-card h3{font-size:15px; margin:0;}
-  .test-card p{color:var(--muted); font-size:13.5px; margin:0; line-height:1.45;}
 
   /* ---------- panel (functional app) ---------- */
   .panel-section{background:#eef2ee; border-top:1px solid var(--line); border-bottom:1px solid var(--line);}
@@ -658,7 +592,6 @@
   .mobile-nav-panel a.active{color:var(--primary); font-weight:600;}
 
   @media (max-width: 860px){
-    .how-grid{grid-template-columns:1fr;}
     .menu-options{grid-template-columns:1fr;}
     .specs{grid-template-columns:1fr;}
     .topnav{display:none;}
@@ -708,42 +641,6 @@
   @keyframes logFadeIn{from{opacity:0; transform:translateY(-3px);} to{opacity:1; transform:translateY(0);}}
   .data-note{background:#fff8e6; border:1px solid #e6d28a; border-radius:var(--radius); padding:12px 14px; font-size:13px; color:#6b5a1f; margin-bottom:16px;}
 
-  /* ---------- under the hood: wiring + data pipeline ---------- */
-  .wiring-grid{display:grid; grid-template-columns:repeat(3, 1fr); gap:20px;}
-  .wiring-card{
-    background:var(--panel); border:1px solid var(--line); border-radius:var(--radius-lg);
-    padding:22px; display:flex; flex-direction:column; gap:12px;
-  }
-  .wiring-card h3{font-size:16px; margin:2px 0 0;}
-  .wiring-conn{
-    font-family:'IBM Plex Mono', monospace; font-size:12px; color:var(--ink);
-    background:#fbfcfb; border:1px solid var(--line); border-radius:var(--radius);
-    padding:12px 14px; display:flex; flex-direction:column; gap:7px;
-  }
-  .wiring-conn div{display:flex; justify-content:space-between; gap:10px; align-items:baseline;}
-  .wiring-conn b{color:var(--primary); font-weight:600; flex:none;}
-  .wiring-conn span{color:var(--muted); text-align:right;}
-  .wiring-card > p{color:var(--muted); font-size:13.5px; margin:0; line-height:1.55;}
-  .wiring-card details{margin-top:2px;}
-  .wiring-card details summary{
-    cursor:pointer; font-size:12.5px; color:var(--primary); font-weight:600;
-    user-select:none; list-style:none;
-  }
-  .wiring-card details summary::-webkit-details-marker{display:none;}
-  .wiring-card details summary::before{content:"+ "; }
-  .wiring-card details[open] summary::before{content:"– "; }
-  .wiring-card details[open] summary{margin-bottom:10px;}
-  .wiring-card details p{color:var(--muted); font-size:13px; line-height:1.55; margin:0 0 8px;}
-  .wiring-card details ul{margin:0 0 8px; padding-left:18px; color:var(--muted); font-size:13px; line-height:1.6;}
-  .wiring-note{
-    font-size:13px; color:var(--muted); background:#fbfcfb; border:1px solid var(--line);
-    border-radius:var(--radius); padding:14px 16px; margin-top:6px;
-  }
-  .pipeline-grid{display:grid; grid-template-columns:1fr 1fr; gap:30px 44px; margin-top:8px;}
-  @media (max-width: 860px){
-    .wiring-grid{grid-template-columns:1fr;}
-    .pipeline-grid{grid-template-columns:1fr;}
-  }
 @media (min-width: 701px) {
 
 
@@ -1026,10 +923,6 @@
 
     /* Cards become inset grouped rows: white on grey, generously rounded, no hard borders. */
     .app .scope,
-    .app .test-card,
-    .app .test-featured,
-    .app .wiring-card,
-    .app .how-step,
     .app .meter-panel,
     .app .menu-option,
     .app .spec,
@@ -1144,34 +1037,6 @@
       -webkit-overflow-scrolling:touch;
     }
 
-    /* ---------- iOS mobile: horizontal card rows ----------
-       These sets were designed as multi-column rows and were collapsing to one column on a
-       phone, turning the page into a very long scroll. Rows of swipeable cards keep the
-       horizontal reading the content was written for, and match how iOS presents groups of
-       cards. They bleed to the screen edges so a card is visibly cut off, which is what
-       tells you the row scrolls. */
-    .app .test-grid,
-    .app .wiring-grid,
-    .app .how-steps{
-      display:flex;
-      grid-template-columns:none;      /* these are grids at wider widths */
-      gap:12px;
-      overflow-x:auto;
-      scroll-snap-type:x mandatory;
-      -webkit-overflow-scrolling:touch;
-      margin-inline:-18px;             /* matches .wrap's mobile gutter */
-      padding:2px 18px 8px;
-      scroll-padding-left:18px;
-    }
-    .app .test-grid::-webkit-scrollbar,
-    .app .wiring-grid::-webkit-scrollbar,
-    .app .how-steps::-webkit-scrollbar{ display:none; }
-    .app .test-grid > *,
-    .app .wiring-grid > *,
-    .app .how-steps > *{
-      flex:0 0 80%;
-      scroll-snap-align:start;
-    }
     /* Specs read as a comparison, so they stay a grid -- just two across rather than one. */
     .app .specs{ grid-template-columns:1fr 1fr; }
 }

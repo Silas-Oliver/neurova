@@ -1529,6 +1529,8 @@
     background:var(--primary); color:var(--primary-ink); border:none;
     display:inline-flex; align-items:center; gap:10px;
   }
+  .btn-pill:hover:not(:disabled){ background:#265a51; }
+  .btn-pill:disabled{ background:#1d3f38; color:rgba(244,246,244,0.6); cursor:default; }
   .btn-arrow{ transition:transform .18s ease; }
   .btn-pill:hover .btn-arrow{ transform:translateX(4px); }
   .btn-pill-ghost{
@@ -1704,14 +1706,14 @@
   .ec-hero-card-read small{ font-size:19px; color:rgba(220,238,231,0.65); margin-left:6px; letter-spacing:0; }
   .ec-hero-card-label{
     font-family:'IBM Plex Mono',monospace; font-size:11px; letter-spacing:0.12em;
-    text-transform:uppercase; color:rgba(220,238,231,0.55); margin-bottom:10px;
+    text-transform:uppercase; color:rgba(220,238,231,0.68); margin-bottom:10px;
   }
   .ec-hero-card-meta{ display:flex; align-items:center; gap:8px; margin-top:12px; font-size:13px; color:rgba(220,238,231,0.7); }
-
-  /* 2. strip ------------------------------------------------------- */
   .ec-hero-card .status-dot:not(.on){ background:rgba(220,238,231,0.6); }
   .ec-hero-card .status-dot.on{ background:#5fbf8f; }
   .ec-hero-history{ display:none; }
+
+  /* 2. strip ------------------------------------------------------- */
   .ec-strip{
     display:flex; justify-content:space-between; align-items:center;
     padding:40px 20px 96px; flex-wrap:wrap; gap:22px;
@@ -1732,20 +1734,20 @@
   .ec-card-light{ background:var(--panel); border:1px solid var(--line); }
   .ec-card-light p{ color:var(--muted); }
   .ec-card-dark{ background:#0f1f1b; color:#f3faf7; }
-  .ec-card-dark p{ color:rgba(220,238,231,0.68); }
+  .ec-card-dark p, .ec-card-trace p{ color:rgba(220,238,231,0.68); }
   .ec-card-mid{ background:var(--primary); color:var(--primary-ink); justify-content:flex-end; }
   .ec-card-mid p{ color:rgba(244,246,244,0.92); }
   .ec-card-mid .ec-stat-unit{ opacity:0.8; }
   .ec-bars{ width:100%; height:60px; margin-top:22px; fill:rgba(95,191,143,0.5); }
   .ec-card-trace{ background:#13302a; color:#f3faf7; justify-content:flex-end; }
-  .ec-card-trace svg{ position:absolute; inset:0 0 auto 0; width:100%; height:58%; color:rgba(95,191,143,0.4); }
+  .ec-card-trace svg{ position:absolute; inset:0 0 auto 0; width:100%; height:50%; color:rgba(95,191,143,0.4); }
   .ec-card-trace .pill{ align-self:flex-start; }
 
   /* 4. services ---------------------------------------------------- */
   .ec-split{ display:grid; grid-template-columns:0.9fr 1.1fr; gap:64px; align-items:start; }
   .ec-split-left h2{ font-size:46px; line-height:1.08; letter-spacing:-0.035em; margin:0 0 28px; }
   .ec-row{
-    display:grid; grid-template-columns:200px 1fr 28px; align-items:center; gap:18px;
+    display:grid; grid-template-columns:minmax(120px,170px) 1fr 28px; align-items:center; gap:18px;
     /* The slide on hover has to keep total horizontal padding constant. Adding 12px to
        one side alone takes it out of the 1fr track, and losing 12px there was enough to
        wrap the last word of a description onto a second line and jump the row height. */
@@ -1756,7 +1758,7 @@
   .ec-row:last-child{ border-bottom:1px solid var(--line); }
   .ec-row:hover{ padding-left:16px; padding-right:4px; }
   .ec-row b{ font-size:17px; font-weight:600; }
-  .ec-row span{ font-size:14.5px; color:var(--muted); }
+  .ec-row span{ font-size:14.5px; color:var(--muted); text-wrap:balance; }
   .ec-row i{ font-style:normal; color:var(--muted); justify-self:end; }
 
   /* 5. showcase ---------------------------------------------------- */
@@ -1790,13 +1792,27 @@
   .ec-faq{ max-width:780px; margin:0 auto; }
   .ec-faq details{
     background:var(--panel); border:1px solid var(--line); border-radius:18px;
-    padding:20px 24px; margin-bottom:12px;
+    margin-bottom:12px; interpolate-size:allow-keywords;
   }
-  .ec-faq summary{ font-size:16px; font-weight:600; cursor:pointer; list-style:none; }
+  .ec-faq details:last-child{ margin-bottom:0; }
+  .ec-faq summary{
+    display:flex; justify-content:space-between; gap:16px; padding:20px 24px; border-radius:17px;
+    font-size:16px; font-weight:600; cursor:pointer; list-style:none;
+  }
   .ec-faq summary::-webkit-details-marker{ display:none; }
-  .ec-faq summary::after{ content:'+'; float:right; color:var(--muted); font-weight:400; }
+  .ec-faq summary::after{ content:'+'; color:var(--muted); font-weight:400; }
+  /* Opens smoothly where the browser can animate it, and at once where it cannot. */
+  @media (prefers-reduced-motion: no-preference){
+    .ec-faq details::details-content{
+      block-size:0; opacity:0; overflow:clip;
+      transition:block-size var(--dur-land) var(--ease-rise), opacity var(--dur-land) var(--ease),
+                 content-visibility var(--dur-land) allow-discrete;
+    }
+    .ec-faq details[open]::details-content{ block-size:auto; opacity:1; }
+  }
   .ec-faq details[open] summary::after{ content:'–'; }
-  .ec-faq p{ font-size:14.5px; color:var(--muted); line-height:1.6; margin:14px 0 0; }
+  .ec-faq p{ font-size:14.5px; color:var(--muted); line-height:1.6; margin:0; padding:0 24px 20px; }
+  .ec-faq summary:focus-visible{ outline-offset:-3px; }
 
   /* 9. cta + ghost wordmark ---------------------------------------- */
   .ec-cta{
@@ -1816,6 +1832,8 @@
        that changes. */
     font-size:clamp(44px,16vw,210px); line-height:0.8; letter-spacing:-0.05em;
     color:rgba(255,255,255,0.055); user-select:none;
+    /* The tracking after the last letter pushes the word off centre. */
+    position:relative; left:-0.045em;
   }
 
   @media (max-width: 1000px){
@@ -1823,6 +1841,8 @@
        having ended. */
     :root{ --ec-gap:64px; --ec-gap-tight:20px; --ec-gap-panel:44px; }
     .ec-feature-grid, .ec-why, .ec-steps{ grid-template-columns:1fr; }
+    .ec-steps{ gap:36px; }
+    .ec-faq{ max-width:none; }
     .ec-split{ grid-template-columns:1fr; gap:36px; }
     .ec-intro{ padding:30px 0 var(--ec-gap-tight); }
     .ec-show{ padding:56px 28px; }
@@ -1865,6 +1885,10 @@
     justify-content:center; align-items:flex-start; padding:34px;
   }
   .ec-why .ec-card-mid .ec-stat{ margin-top:0; }
+  @media (max-width: 1000px){
+    /* Stacked, its text lines up with the white cards, which have a 1px border. */
+    .ec-why .ec-card-mid{ padding:28px 29px; }
+  }
   .ec-feature-grid .ec-card{ min-height:264px; }
 
   /* ---- home's heading runs larger than the rest of the site ----

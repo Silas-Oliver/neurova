@@ -41,7 +41,7 @@ const STEPS = [
   {
     title: '03 — Run a test',
     text: 'Contact, EMG or flex, live in the browser.',
-    art: <path d="M12 50h18l8-26 10 44 9-30 8 16h43" />
+    art: <path d="M12 50h18l8-26 10 44 9-30 8 12h43" />
   },
   {
     title: '04 — Track it',
@@ -116,17 +116,19 @@ export default function Home() {
                 fill="none"
                 stroke="currentColor"
                 strokeWidth="2"
+                vectorEffect="non-scaling-stroke"
                 points="0,130 40,130 54,70 68,186 82,130 150,130 164,52 178,196 192,130 260,130 274,86 288,172 302,130 320,130"
               />
             </svg>
             <span className="pill pill-sm pill-on-dark">EMG</span>
             <h3>Muscle Activation</h3>
+            <p>Reads the muscle firing as it works.</p>
           </Card>
           <Card className="ec-card ec-card-dark">
             <h3>Repeatability</h3>
             <p>Tracks your progress, not your fit.</p>
             <Stat value={1} unit="%" />
-            <svg className="ec-bars" viewBox="0 0 180 60" width="180" height="60" aria-hidden="true">
+            <svg className="ec-bars" viewBox="0 0 180 60" width="180" height="60" preserveAspectRatio="xMinYMax meet" aria-hidden="true">
               {[16, 8, 14, 4, 12].map((y, i) => (
                 <rect key={i} x={i * 38} y={y} width="26" height={60 - y} rx="4" />
               ))}
@@ -182,7 +184,7 @@ export default function Home() {
           {STEPS.map(({ title, text, art }) => (
             <div className="ec-step" key={title}>
               <Card className="ec-step-art">
-                <svg width="120" height="90" viewBox="0 0 120 90" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                <svg width="120" height="90" viewBox="0 0 120 90" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   {art}
                 </svg>
               </Card>

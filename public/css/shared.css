@@ -1615,163 +1615,13 @@
     .stat-row{ grid-template-columns:1fr; }
   }
 
-  /* ==================================================================
-     Home, rebuilt as an instrument rather than a landing page.
-     The old one explained the product in paragraphs. This one shows the
-     device's state and gets you into a test, because that is what the
-     page is for. No prose, no marketing sections.
-     ================================================================== */
-
-  .inst{ padding:28px 0 16px; }
-  .inst-panel{
-    position:relative; overflow:hidden; isolation:isolate;
-    background:#0f1f1b; border-radius:28px;
-    padding:38px 44px 34px; min-height:380px;
-    display:flex; flex-direction:column;
-  }
-  .inst-trace{
-    position:absolute; inset:auto 0 -4% 0; width:100%; height:62%;
-    color:rgba(95,191,143,0.20); z-index:-1;
-  }
-  .inst-top{ display:flex; justify-content:space-between; align-items:center; }
-  .inst-state{
-    display:inline-flex; align-items:center; gap:9px;
-    font-size:13px; color:rgba(220,238,231,0.8);
-    background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.14);
-    padding:8px 16px; border-radius:100px;
-  }
-  .inst-stamp{
-    font-family:'IBM Plex Mono', monospace; font-size:11px;
-    letter-spacing:0.14em; color:rgba(220,238,231,0.45);
-  }
-
-  /* The reading is the largest thing on the page, which is the point. */
-  .inst-read{
-    margin:auto 0; display:flex; align-items:baseline; gap:12px;
-  }
-  .inst-num{
-    font-family:'Space Grotesk', sans-serif; font-weight:700;
-    font-size:clamp(96px, 13vw, 168px); line-height:0.84;
-    letter-spacing:-0.05em; color:#f3faf7;
-  }
-  .inst-unit{ font-size:30px; color:rgba(220,238,231,0.5); letter-spacing:-0.01em; }
-
-  .inst-foot{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
-  .inst-chip{
-    display:flex; flex-direction:column; gap:3px;
-    background:rgba(255,255,255,0.07); border:1px solid rgba(255,255,255,0.12);
-    border-radius:16px; padding:12px 18px; min-width:118px;
-  }
-  .inst-chip span{ font-size:10.5px; letter-spacing:0.12em; text-transform:uppercase; color:rgba(220,238,231,0.45); }
-  .inst-chip b{ font-size:17px; color:#f3faf7; font-weight:600; }
-  .inst-connect{ margin-left:auto; }
-
-  /* Sample state: the panel stops pretending to be live. */
-  .inst-panel.is-sample .inst-num,
-  .inst-panel.is-sample .inst-chip b{ color:rgba(220,238,231,0.42); }
-  .inst-panel.is-sample .inst-trace{ color:rgba(95,191,143,0.10); }
-
-  /* ---- jump tiles: five entries, four different treatments ---- */
-  .jump{
-    display:grid; grid-template-columns:repeat(6, 1fr); gap:14px;
-    margin:0 0 28px;
-  }
-  .jump-tile{
-    grid-column:span 2;
-    display:flex; flex-direction:column; gap:4px;
-    background:var(--panel); border:1px solid var(--line);
-    border-radius:22px; padding:26px 26px 30px;
-    text-decoration:none; color:inherit; min-height:168px;
-    transition:transform .18s cubic-bezier(.2,.8,.3,1), border-color .18s ease;
-  }
-  .jump-tile:hover{ transform:translateY(-4px); border-color:var(--primary); }
-  .jump-wide{ grid-column:span 3; }
-  .jump-k{
-    font-family:'IBM Plex Mono', monospace; font-size:11px;
-    letter-spacing:0.14em; color:var(--muted); margin-bottom:auto;
-  }
-  .jump-tile b{ font-size:21px; font-weight:600; letter-spacing:-0.02em; }
-  .jump-s{ font-size:13.5px; color:var(--muted); }
-  .jump-dark{ background:#0f1f1b; border-color:#0f1f1b; color:#f3faf7; }
-  .jump-dark .jump-k, .jump-dark .jump-s{ color:rgba(220,238,231,0.6); }
-  .jump-accent{ background:var(--primary); border-color:var(--primary); color:var(--primary-ink); }
-  .jump-accent .jump-k, .jump-accent .jump-s{ color:rgba(244,246,244,0.75); }
-
-  @media (max-width: 900px){
-    .jump{ grid-template-columns:1fr 1fr; }
-    .jump-tile, .jump-wide{ grid-column:span 1; }
-    .inst-panel{ padding:28px 24px; min-height:0; }
-    .inst-connect{ margin-left:0; width:100%; justify-content:center; }
-  }
-
-  /* ==================================================================
-     Motion. The eleken list's most repeated technique, and the thing the
-     rebuild was missing: scroll reveals, animated charts, instrument-panel
-     interactivity. All of it respects prefers-reduced-motion, which the
-     same list calls out under accessibility.
-     ================================================================== */
-
-  /* The trace draws itself on a loop, so the panel reads as an instrument
-     that is running rather than a picture of one. */
-  .inst-trace polyline{
-    stroke-dasharray:2800;
-    stroke-dashoffset:2800;
-    animation:traceDraw 7s cubic-bezier(.4,0,.2,1) infinite;
-  }
+  /* The hero's trace draws itself on a loop, so the panel reads as an instrument
+     that is running rather than a picture of one. The line counts as one unit long. */
   @keyframes traceDraw{
-    0%   { stroke-dashoffset:2800; }
+    0%   { stroke-dashoffset:1; }
     55%  { stroke-dashoffset:0; }
     85%  { stroke-dashoffset:0; opacity:1; }
     100% { stroke-dashoffset:0; opacity:0; }
-  }
-
-  /* An oscilloscope sweep crossing the panel. */
-  .inst-panel::after{
-    content:''; position:absolute; top:0; bottom:0; width:120px; z-index:-1;
-    background:linear-gradient(90deg, transparent, rgba(95,191,143,0.10), transparent);
-    animation:instSweep 7s linear infinite;
-  }
-  @keyframes instSweep{ from{ transform:translateX(-140px); } to{ transform:translateX(calc(100vw + 140px)); } }
-
-  /* Faint instrument gridlines behind the reading. */
-  .inst-panel::before{
-    content:''; position:absolute; inset:0; z-index:-1; opacity:0.5;
-    background-image:
-      linear-gradient(rgba(95,191,143,0.055) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(95,191,143,0.055) 1px, transparent 1px);
-    background-size:46px 46px;
-  }
-
-  /* The reading counts up on arrival instead of simply appearing. */
-  .inst-num{ font-variant-numeric:tabular-nums; }
-
-  /* Scroll reveal, staggered down the row. */
-  .reveal{ opacity:0; transform:translateY(22px); }
-  .reveal.in{
-    opacity:1; transform:none;
-    transition:opacity .6s cubic-bezier(.2,.8,.3,1), transform .6s cubic-bezier(.2,.8,.3,1);
-  }
-
-  /* Tiles gain an arrow that moves, rather than only lifting. */
-  .jump-tile{ position:relative; overflow:hidden; }
-  .jump-tile::after{
-    content:'→'; position:absolute; right:24px; bottom:26px;
-    font-size:19px; opacity:0; transform:translateX(-8px);
-    transition:opacity .22s ease, transform .22s cubic-bezier(.2,.8,.3,1);
-  }
-  .jump-tile:hover::after{ opacity:0.75; transform:translateX(0); }
-  .jump-tile::before{
-    content:''; position:absolute; inset:auto 0 0 0; height:2px;
-    background:currentColor; opacity:0.25;
-    transform:scaleX(0); transform-origin:left;
-    transition:transform .35s cubic-bezier(.2,.8,.3,1);
-  }
-  .jump-tile:hover::before{ transform:scaleX(1); }
-
-  @media (prefers-reduced-motion: reduce){
-    .inst-trace polyline{ animation:none; stroke-dashoffset:0; }
-    .inst-panel::after{ animation:none; display:none; }
-    .reveal{ opacity:1; transform:none; }
   }
 
   /* ==================================================================
@@ -1810,7 +1660,12 @@
     display:flex; flex-direction:column; justify-content:center;
   }
   .ec-hero-trace{ position:absolute; inset:auto 0 0 0; width:100%; height:66%; color:rgba(95,191,143,0.20); z-index:-1; }
-  .ec-hero-trace polyline{ stroke-dasharray:3000; stroke-dashoffset:3000; animation:traceDraw 8s cubic-bezier(.4,0,.2,1) infinite; }
+  .ec-hero-trace polyline{ stroke-dasharray:1; stroke-dashoffset:1; animation:traceDraw 8s cubic-bezier(.4,0,.2,1) infinite; }
+  .ec-hero-trace.is-paused polyline{ animation-play-state:paused; }
+  @media (prefers-reduced-motion: reduce){
+    .ec-hero-trace polyline{ animation:none; stroke-dashoffset:0; }
+  }
+  .ec-hero :focus-visible, .ec-cta :focus-visible{ outline-color:#8ed8b7; }
   /* The headline runs the full width of the panel; only the supporting line is held to
      a readable measure. The size difference between the two is the hierarchy. */
   /* The reading card floats bottom-right, so the text column has to stop short of it.
@@ -1846,7 +1701,7 @@
     padding:22px 28px; min-width:220px;
   }
   .ec-hero-card-read{ font-family:'Space Grotesk',sans-serif; font-weight:700; font-size:52px; line-height:1; color:#f3faf7; letter-spacing:-0.03em; }
-  .ec-hero-card-read small{ font-size:19px; color:rgba(220,238,231,0.55); margin-left:6px; }
+  .ec-hero-card-read small{ font-size:19px; color:rgba(220,238,231,0.65); margin-left:6px; letter-spacing:0; }
   .ec-hero-card-label{
     font-family:'IBM Plex Mono',monospace; font-size:11px; letter-spacing:0.12em;
     text-transform:uppercase; color:rgba(220,238,231,0.55); margin-bottom:10px;
@@ -1854,6 +1709,9 @@
   .ec-hero-card-meta{ display:flex; align-items:center; gap:8px; margin-top:12px; font-size:13px; color:rgba(220,238,231,0.7); }
 
   /* 2. strip ------------------------------------------------------- */
+  .ec-hero-card .status-dot:not(.on){ background:rgba(220,238,231,0.6); }
+  .ec-hero-card .status-dot.on{ background:#5fbf8f; }
+  .ec-hero-history{ display:none; }
   .ec-strip{
     display:flex; justify-content:space-between; align-items:center;
     padding:40px 20px 96px; flex-wrap:wrap; gap:22px;
@@ -1869,13 +1727,15 @@
   .ec-card h3{ font-size:21px; margin:0; letter-spacing:-0.02em; }
   .ec-card p{ font-size:14.5px; line-height:1.5; margin:10px 0 0; }
   .ec-stat{ font-family:'Space Grotesk',sans-serif; font-weight:700; font-size:62px; line-height:1; letter-spacing:-0.04em; margin-top:auto; }
-  .ec-stat span{ font-size:22px; opacity:0.55; margin-left:4px; }
+  .ec-stat-unit{ font-size:22px; opacity:0.65; margin-left:4px; letter-spacing:0; }
+  .ec-card p + .ec-stat{ padding-top:16px; }
   .ec-card-light{ background:var(--panel); border:1px solid var(--line); }
   .ec-card-light p{ color:var(--muted); }
   .ec-card-dark{ background:#0f1f1b; color:#f3faf7; }
   .ec-card-dark p{ color:rgba(220,238,231,0.68); }
   .ec-card-mid{ background:var(--primary); color:var(--primary-ink); justify-content:flex-end; }
-  .ec-card-mid p{ color:rgba(244,246,244,0.82); }
+  .ec-card-mid p{ color:rgba(244,246,244,0.92); }
+  .ec-card-mid .ec-stat-unit{ opacity:0.8; }
   .ec-bars{ width:100%; height:60px; margin-top:22px; fill:rgba(95,191,143,0.5); }
   .ec-card-trace{ background:#13302a; color:#f3faf7; justify-content:flex-end; }
   .ec-card-trace svg{ position:absolute; inset:0 0 auto 0; width:100%; height:58%; color:rgba(95,191,143,0.4); }
@@ -1977,8 +1837,18 @@
     .ec-hero-lead{ font-size:20px; max-width:none; }
     .ec-hero-note{ font-size:15.5px; max-width:none; }
     .ec-hero-card{ position:static; margin-top:32px; }
-    .ec-row{ grid-template-columns:1fr 24px; }
-    .ec-row span{ grid-column:1 / -1; }
+    .ec-row{ grid-template-columns:1fr 24px; row-gap:6px; }
+    .ec-row span{ grid-column:1 / -1; grid-row:2; }
+    .ec-row i{ grid-column:2; grid-row:1; }
+  }
+  @media (max-width: 700px){
+    /* The section headings take the size the other pages open on at this width. */
+    .ec-head h2, .ec-split-left h2{ font-size:32px; }
+    .ec-show h2{ font-size:clamp(26px, 8vw, 32px); }
+    .ec-cta h2{ font-size:clamp(32px, 10vw, 42px); }
+    .ec-head h2, .ec-split-left h2, .ec-show h2, .ec-cta h2{ text-wrap:balance; }
+    .ec-hero-connect{ display:none; }
+    .ec-hero-history{ display:inline-flex; }
   }
 
   /* ---- 1. step cards: artwork instead of an empty panel ---- */
@@ -2138,17 +2008,6 @@
 
   /* ---- 5. strip reads as specs rather than a parts list ---- */
   .ec-strip span{ text-transform:none; letter-spacing:0.02em; font-size:13.5px; }
-
-  /* The band held different amounts of text per slide, so it resized as it rotated.
-     A fixed body height stops the page jumping under the reader. */
-  .ec-show{ cursor:pointer; }
-  .ec-show-body{
-    min-height:210px;
-    display:flex; flex-direction:column; align-items:center; justify-content:center;
-  }
-  .ec-show-body h2{ margin:0; }
-  .ec-show-dots{ margin-top:28px; }
-  .ec-show .pill{ pointer-events:none; }
 
   /* ---------- consent modal ---------- */
   /*

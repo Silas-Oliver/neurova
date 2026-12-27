@@ -20,6 +20,7 @@
     --primary-ink:#f4f6f4;
     --good:#3f8f5f;
     --warn:#d98a3d;
+    --warn-ink:#a8621c;   /* amber for text: --warn is too pale to read on white */
     --bad:#c24b3e;
     --grid: rgba(47,110,99,0.09);
     --radius: 4px;
@@ -513,12 +514,15 @@
   .screen.active{display:flex;}
 
   .screen-title{font-size:22px; margin-bottom:8px;}
+  .screen-title:focus{outline:none;}   /* takes the focus on a screen change, but is not a control */
   .screen-sub{color:var(--muted); font-size:14px; max-width:48ch; margin-bottom:26px;}
 
-  /* Four real tests in a balanced 2x2; the bench tool sits apart underneath, so the grid
-     has no orphaned fifth cell and the dev tool does not read as a fifth test. */
+  /* The two steps sit side by side; the live views are full-width rows underneath, so
+     neither reads as a third step. */
   .menu-options{display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-top:auto;}
   .menu-option{
+    display:flex; flex-direction:column; justify-content:flex-start;
+    font-family:inherit; color:var(--ink);
     text-align:left; background:var(--panel); border:1px solid var(--line-strong); border-radius:var(--radius);
     padding:16px 18px; cursor:pointer; transition:border-color 0.15s ease, background 0.15s ease;
   }
@@ -532,12 +536,9 @@
     display:block; font-family:'IBM Plex Mono', monospace; font-size:10px;
     letter-spacing:0.08em; color:var(--primary); margin-bottom:7px;
   }
-  .menu-option:disabled{cursor:default; opacity:0.75;}
-  .menu-option.is-planned{background:transparent; border-style:dashed;}
-  .menu-option.is-planned .menu-step{color:var(--muted);}
 
   .menu-option-aside{
-    display:block; width:100%; margin-top:14px; margin-bottom:auto;
+    width:100%; margin-top:14px;
     background:transparent; border-color:var(--line);
   }
   .menu-option-aside h3{font-size:14px;}
@@ -602,8 +603,7 @@
   /* contact-test quality meter */
   .quality-meter{width:264px;}
   .quality-track{display:grid; grid-template-columns:repeat(5,1fr); gap:4px; height:16px; border-radius:8px; overflow:hidden;}
-  .quality-seg{background:rgba(255,255,255,0.10); transition:background 0.3s ease, transform 0.25s ease;}
-  .quality-seg.active{transform:scaleY(1.25);}
+  .quality-seg{background:rgba(255,255,255,0.10); transition:background 0.3s ease;}
   .quality-seg.active[data-level="NO_CONTACT"], .quality-seg.active[data-level="POOR"]{background:var(--bad);}
   .quality-seg.active[data-level="MARGINAL"]{background:var(--warn);}
   .quality-seg.active[data-level="GOOD"], .quality-seg.active[data-level="EXCELLENT"]{background:var(--good);}
@@ -637,7 +637,9 @@
   }
   .mini-feed div{opacity:0.9; margin-bottom:4px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
 
-  .menu-option:disabled, .menu-option[disabled]{opacity:0.45; cursor:not-allowed;}
+  /* Only the name fades. The line under it says how to unlock the card, so it stays readable. */
+  .menu-option:disabled, .menu-option[disabled]{cursor:not-allowed;}
+  .menu-option:disabled h3, .menu-option:disabled .menu-step{opacity:0.5;}
   .menu-option:disabled:hover, .menu-option[disabled]:hover{border-color:var(--line-strong);}
 
 
@@ -2127,6 +2129,7 @@
   /* The options are the page's cards, so they take the card radius and padding rather
      than the 4px of the old form-control look. */
   #page-test-menu .menu-options{ gap:18px; }
+  #page-test-menu .menu-option-aside{ margin-top:18px; }
   #page-test-menu .menu-option{
     border-radius:22px; padding:24px 26px; border:1px solid var(--line);
   }

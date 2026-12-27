@@ -224,8 +224,8 @@
 
       <div class="mobile-hardware-explainer">
         <h3>This part needs a laptop</h3>
-        <p>Live connection to the glove uses a browser feature (Web Serial) that only exists in Chrome or Edge on a desktop or laptop — no phone browser supports it, including Safari and Chrome on iPhone and Android. That's a browser limitation, not something this site can work around with layout or design changes.</p>
-        <p>Everything else here works fine on your phone: Home, Data, Specs, and your Account all just aren't wired to live hardware. When you're ready to actually run a calibration or contact test, open this same site in Chrome or Edge on a computer with your glove plugged in.</p>
+        <p>Connecting to the glove takes Chrome or Edge on a laptop or desktop computer. Phone browsers can't do it.</p>
+        <p>Home, Data, Specs, Contact and your Account all work on your phone. To run a calibration or contact test, open this site on a computer with your glove plugged in.</p>
       </div>
 
       <div class="live-hardware-block">
@@ -235,7 +235,7 @@
 
       <div class="panel-shell">
         <div class="panel-bar">
-          <span class="label" id="panelStateLabel">STATE: HOME</span>
+          <span class="label" id="panelStateLabel">Test menu</span>
           <div style="display:flex; gap:10px; align-items:center;">
             <span class="status-chip">
               <span class="status-dot js-panel-dot"></span>
@@ -249,8 +249,8 @@
 
           <!-- HOME -->
           <div class="screen active" data-screen="HOME">
-            <h3 class="screen-title">Ready</h3>
-            <p class="screen-sub">Connect your glove, then open the menu to run a calibration or a contact test.</p>
+            <h3 class="screen-title" tabindex="-1" id="homeTitle">No glove connected</h3>
+            <p class="screen-sub" id="homeSub" role="status">Connect your glove, then open the menu to run a calibration or a contact test.</p>
             <div class="screen-actions">
               <button class="btn btn-primary" id="enterMenuBtn" disabled>Open menu</button>
             </div>
@@ -258,8 +258,8 @@
 
           <!-- MENU -->
           <div class="screen" data-screen="MENU">
-            <h3 class="screen-title">Menu</h3>
-            <p class="screen-sub">Choose what to run. Esc returns here from either screen.</p>
+            <h3 class="screen-title" tabindex="-1">Menu</h3>
+            <p class="screen-sub">Choose what to run. Esc returns here from any screen.</p>
             <div class="menu-options">
               <button class="menu-option" id="goCalibrateBtn">
                 <span class="menu-step">STEP 1</span>
@@ -271,25 +271,16 @@
                 <h3>Contact test</h3>
                 <p id="testOptionHint">Run a calibration first to unlock this.</p>
               </button>
-              <button class="menu-option is-planned" id="goReactionBtn" disabled>
-                <span class="menu-step">NOT BUILT YET</span>
-                <h3>Reaction-time test</h3>
-                <p id="reactionOptionHint">Run a calibration first to unlock this.</p>
-              </button>
-              <button class="menu-option is-planned" id="goBaselineBtn" disabled>
-                <span class="menu-step">NOT BUILT YET</span>
-                <h3>Baseline recording</h3>
-                <p id="baselineOptionHint">Run a calibration first to unlock this.</p>
-              </button>
             </div>
             <button class="menu-option menu-option-aside" id="goFlexBtn">
-              <span class="menu-step">BENCH TOOL</span>
+              <span class="menu-step">LIVE VIEW</span>
               <h3>Flex sensor</h3>
               <p>Calibrate the finger's range and watch the bend angle live.</p>
             </button>
             <button class="menu-option menu-option-aside" id="goEmgDebugBtn">
+              <span class="menu-step">LIVE VIEW</span>
               <h3>EMG live view</h3>
-              <p>Bench tool &mdash; live plot of the EMG sensor. Not part of the test flow.</p>
+              <p>Watch the EMG signal live as the muscle works.</p>
             </button>
             <div class="screen-actions">
               <button class="btn btn-ghost" id="menuBackBtn">Back</button>
@@ -298,8 +289,8 @@
 
           <!-- CALIBRATE -->
           <div class="screen" data-screen="CALIBRATE">
-            <h3 class="screen-title">Calibrate</h3>
-            <p class="screen-sub">Place the electrode using your best, firmest contact, then run the calibration. This captures <em>your</em> personal baseline — skin conductivity varies from person to person, so the contact test judges you against your own skin, not a fixed number.</p>
+            <h3 class="screen-title" tabindex="-1">Calibrate</h3>
+            <p class="screen-sub">Place the electrodes using your best, firmest contact, then run the calibration. This captures <em>your</em> personal baseline — skin conductivity varies from person to person, so the contact test judges you against your own skin, not a fixed number.</p>
             <div class="placement-steps">
               <div><b>01</b> Clean the skin — wipe away oil or sweat</div>
               <div><b>02</b> Place along the muscle, not a tendon or bone</div>
@@ -318,12 +309,14 @@
                     <div class="meter-value mono" id="calibLiveValue">—</div>
                   </div>
                 </div>
-                <div class="meter-unit mono">Ω baseline</div>
+                <div class="meter-unit mono" id="calibUnit">Ω baseline</div>
               </div>
               <div class="meter-side">
                 <div class="verdict-label">STATUS</div>
-                <div class="verdict-text" id="calibStatusText" style="--accent: var(--muted);">Idle</div>
-                <div class="summary-text" id="calibSummaryText">Run calibration to capture a baseline.</div>
+                <div role="status">
+                  <div class="verdict-text" id="calibStatusText" style="--accent: var(--muted);">Idle</div>
+                  <div class="summary-text" id="calibSummaryText">Run calibration to capture a baseline.</div>
+                </div>
                 <details class="raw-log">
                   <summary>Raw glove log</summary>
                   <div class="mini-feed mono" id="calibLog"></div>
@@ -339,7 +332,7 @@
 
           <!-- CONTACT_TEST -->
           <div class="screen" data-screen="CONTACT_TEST">
-            <h3 class="screen-title">Contact test</h3>
+            <h3 class="screen-title" tabindex="-1">Contact test</h3>
             <p class="screen-sub">Place the electrodes, then run the test to get a verdict on this placement.</p>
             <div class="meter-row">
               <div class="meter-panel">
@@ -359,8 +352,10 @@
               </div>
               <div class="meter-side">
                 <div class="verdict-label">VERDICT</div>
-                <div class="verdict-text" id="verdictText" style="--accent: var(--muted);">Idle</div>
-                <div class="summary-text" id="summaryText">Run the test to sample this placement.</div>
+                <div role="status">
+                  <div class="verdict-text" id="verdictText" style="--accent: var(--muted);">Idle</div>
+                  <div class="summary-text" id="summaryText">Run the test to sample this placement.</div>
+                </div>
                 <div class="stat-pills" id="statPills"></div>
                 <details class="raw-log">
                   <summary>Raw glove log</summary>
@@ -374,31 +369,16 @@
             </div>
           </div>
 
-          <!-- REACTION_TIME (placeholder) -->
-          <div class="screen" data-screen="REACTION_TIME">
-            <h3 class="screen-title">Reaction-time test</h3>
-            <p class="screen-sub">Not built yet. This will run a countdown, then a randomly-timed go cue, and measure two things: how long from the cue until the muscle signal fires, and how long from that signal until the finger actually moves — averaged over several trials.</p>
-            <div class="placement-steps">
-              <div><b>01</b> Countdown, then a random 1–4 second wait</div>
-              <div><b>02</b> Go cue appears</div>
-              <div><b>03</b> Move your finger as soon as you see it</div>
-              <div><b>04</b> Repeat for 15–20 trials, then average</div>
-            </div>
-            <div class="screen-actions">
-              <button class="btn btn-ghost" id="reactionBackBtn">Back</button>
-            </div>
-          </div>
-
-          <!-- EMG_DEBUG (dev tool — not a roadmap test, no verdict or logging) -->
+          <!-- EMG_DEBUG (no verdict, nothing logged) -->
           <div class="screen" data-screen="EMG_DEBUG">
-            <h3 class="screen-title">EMG live view (dev)</h3>
-            <p class="screen-sub">Stay relaxed for a 10-second baseline capture first, then the plot switches to a fixed scale and watches for the moment the signal starts climbing sharply — the onset of a movement, not how high it gets. Faint line is raw; bright line is smoothed; dashed line is your baseline. The smoothed line turns green for as long as the glove judges you to be contracting. Bench tool only — nothing here is logged or scored.</p>
+            <h3 class="screen-title" tabindex="-1">EMG live view</h3>
+            <p class="screen-sub">Stay relaxed for a 10-second baseline capture first, then the plot switches to a fixed scale and watches for the moment the signal starts climbing sharply — the onset of a movement, not how high it gets. Faint line is raw; bright line is smoothed; dashed line is your baseline. The smoothed line turns green for as long as the glove judges you to be contracting. Nothing here is saved or scored.</p>
             <div class="scope emg-scope">
               <div class="scope-head">
                 <span class="scope-label">EMG LIVE</span>
-                <span class="scope-label" id="emgPhaseLabel">BENCH TOOL</span>
+                <span class="scope-label" id="emgPhaseLabel">IDLE</span>
               </div>
-              <canvas id="emgCanvas" width="600" height="150"></canvas>
+              <canvas id="emgCanvas" width="600" height="150" role="img" aria-label="Live plot of the EMG signal"></canvas>
               <div class="scope-foot">
                 <div class="scope-stat">STATE<b id="emgMovementText">Resting</b></div>
                 <div class="scope-stat">RAW<b id="emgLiveValue">&mdash;</b></div>
@@ -415,21 +395,21 @@
 
 
           <div class="screen" data-screen="FLEX">
-            <h3 class="screen-title">Flex sensor</h3>
+            <h3 class="screen-title" tabindex="-1">Flex sensor</h3>
             <p class="screen-sub">The strip's resistance changes as the joint bends, but the raw number depends entirely on how it is sitting on the finger that day — so it means nothing until it is calibrated against your own range. Capture your hand open, then your hand closed, and everything after is reported as a percentage of that range. 0% is flat, 100% is fully closed.</p>
             <div class="scope emg-scope">
               <div class="scope-head">
                 <span class="scope-label">FLEX LIVE</span>
                 <span class="scope-label" id="flexPhaseLabel">UNCALIBRATED</span>
               </div>
-              <canvas id="flexCanvas" width="600" height="150"></canvas>
+              <canvas id="flexCanvas" width="600" height="150" role="img" aria-label="Live plot of the finger's bend"></canvas>
               <div class="scope-foot">
                 <div class="scope-stat">BEND<b id="flexPercentStat">&mdash;</b></div>
                 <div class="scope-stat">RAW<b id="flexRawStat">&mdash;</b></div>
                 <div class="scope-stat">FLAT<b id="flexFlatStat">&mdash;</b></div>
                 <div class="scope-stat">CLOSED<b id="flexBentStat">&mdash;</b></div>
               </div>
-              <p class="scope-caption mono" id="flexStatusText">Calibrate the two ends of your range to begin.</p>
+              <p class="scope-caption mono" id="flexStatusText" role="status">Calibrate the two ends of your range to begin.</p>
             </div>
             <div class="screen-actions">
               <button class="btn btn-primary" id="flexCalFlatBtn">Capture hand open</button>
@@ -439,20 +419,10 @@
             </div>
           </div>
 
-          <!-- BASELINE_RECORDING (placeholder) -->
-          <div class="screen" data-screen="BASELINE_RECORDING">
-            <h3 class="screen-title">Baseline recording</h3>
-            <p class="screen-sub">Not built yet. Once contact is confirmed good, this will capture a short reference recording of the tracked channel's signal — the baseline every later session gets compared against to see whether things are trending toward recovery.</p>
-            <div class="screen-actions">
-              <button class="btn btn-ghost" id="baselineBackBtn">Back</button>
-            </div>
-          </div>
-
         </div>
       </div>
       <p style="color:var(--muted); font-size:12px; margin-top:14px;">
-        Keyboard shortcuts work the same as the sketch while this panel is focused: <span class="mono">Esc</span> to go back, <span class="mono">Space</span> to run.
-        Baud rate is set to 9600 below the panel — change it to match your sketch if needed.
+        On this page, <span class="mono">Esc</span> goes back and <span class="mono">Space</span> starts a calibration or contact test.
       </p>
       <div style="margin-top:8px; display:flex; align-items:center; gap:10px;">
         <label for="baudSelect" style="font-size:12px; color:var(--muted);">Baud rate</label>

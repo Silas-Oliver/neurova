@@ -21,7 +21,6 @@
     --good:#3f8f5f;
     --warn:#d98a3d;
     --bad:#c24b3e;
-    --grid: rgba(47,110,99,0.09);
     --radius: 4px;
     --radius-lg: 10px;
 
@@ -127,16 +126,6 @@
 
   .wrap{max-width:1340px; margin:0 auto; padding:0 28px;}
 
-  /* ---------- hero ---------- */
-  .hero{padding:64px 0 40px;}
-  /* The text column was narrow enough that a 44px headline wrapped to five lines, which
-     reads as cramped rather than emphatic. Widening the column and relaxing the measure
-     from 15ch lets it break in three. */
-  .hero-grid{display:grid; grid-template-columns:1.25fr 0.9fr; gap:48px; align-items:center;}
-  .eyebrow{font-size:13px; color:var(--muted); margin-bottom:14px;}
-  .hero h1{font-size:42px; line-height:1.1; max-width:21ch;}
-  .hero p.lede{margin-top:18px; max-width:44ch; color:var(--muted); font-size:16px;}
-  .hero-actions{display:flex; gap:12px; margin-top:28px;}
   .btn{
     font-family:'IBM Plex Sans', sans-serif; font-size:14px; font-weight:600;
     padding:11px 20px; border-radius:var(--radius); border:1px solid transparent;
@@ -169,25 +158,6 @@
   }
   .scope-head{display:flex; justify-content:space-between; align-items:baseline; position:relative;}
   .scope-label{font-family:'IBM Plex Mono', monospace; font-size:11px; color:#7fa89c; letter-spacing:0.04em;}
-  .scope-value{font-family:'IBM Plex Mono', monospace; font-size:46px; color:#eaf6f1; margin-top:14px; position:relative;}
-  /* Until a board is attached these are invented numbers, and they were presented exactly
-     as a live reading would be. Muting them and labelling the panel SAMPLE keeps the
-     visual without implying the device is reporting something. */
-  .scope.is-sample .scope-value,
-  .scope.is-sample .scope-stat b{ color:#7fa89c; }
-  .scope.is-sample .scope-wave{ opacity:0.45; }
-  .scope.is-sample .scope-sweep{ display:none; }
-  .scope-value span{font-size:16px; color:#7fa89c; margin-left:6px;}
-  .scope-wave{width:100%; height:80px; margin-top:14px; position:relative;}
-  .scope-sweep{
-    position:absolute; top:0; bottom:0; width:2px; background:rgba(217,138,61,0.9);
-    animation:sweep 3.6s linear infinite;
-  }
-  @keyframes sweep{
-    0%{left:0%; opacity:0.9;}
-    98%{opacity:0.9;}
-    100%{left:100%; opacity:0;}
-  }
   .scope-foot{display:flex; gap:18px; margin-top:16px; position:relative;}
   .scope-stat{font-family:'IBM Plex Mono', monospace; font-size:11px; color:#7fa89c;}
   .scope-stat b{display:block; color:#eaf6f1; font-size:15px; font-weight:500; margin-top:3px;}
@@ -688,7 +658,6 @@
   .mobile-nav-panel a.active{color:var(--primary); font-weight:600;}
 
   @media (max-width: 860px){
-    .hero-grid{grid-template-columns:1fr;}
     .how-grid{grid-template-columns:1fr;}
     .menu-options{grid-template-columns:1fr;}
     .specs{grid-template-columns:1fr;}
@@ -696,7 +665,6 @@
     .hamburger{display:flex;}
     .mobile-nav-panel{display:block;}
     .mobile-nav-panel.open{max-height:280px;}
-    .hero h1{font-size:34px;}
     .topbar{padding:12px 18px;}
     .brand{font-size:14px; gap:7px;}
     .status-chip{padding:5px 8px; font-size:10.5px; gap:5px; max-width:120px;}
@@ -705,7 +673,6 @@
     .status-chip span:not(.status-dot){white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
     .wrap{padding:0 18px;}
     .panel-body{padding:26px 20px;}
-    .scope-value{font-size:34px;}
   }
   .page{display:none;}
   .page.page-active{display:block;}
@@ -1052,10 +1019,6 @@
       font-family:-apple-system, BlinkMacSystemFont, 'SF Pro Display', system-ui, sans-serif;
       letter-spacing:-0.022em; font-weight:700;
     }
-    /* Large title: iOS leads a screen with the name set big and flush left. */
-    .app .hero h1{ font-size:34px; line-height:1.12; }
-    .app .lede{ font-size:16px; color:var(--ios-secondary); }
-    .app .eyebrow{ font-size:12px; letter-spacing:0.04em; }
 
     /* Grouped-list section headers: small, uppercase, inset, quiet. */
     .app .section-head h2{ font-size:20px; }
@@ -1091,16 +1054,12 @@
       transition:transform .12s ease, opacity .12s ease;
     }
     .app .btn:active{ transform:scale(0.97); opacity:0.85; }
-    .app .hero-actions .btn{ width:100%; }
     .app .btn-ghost{
       background:rgba(47,110,99,0.10);
       border:none;
       color:var(--primary);
       text-decoration:none;
     }
-    /* The hero's second action is genuinely a link onward, not a peer of the button above
-       it, so that one stays plain. */
-    .app .hero-actions .btn-ghost{ background:transparent; }
     /* Two secondary actions side by side, as they are on desktop, rather than stacked. */
     .app .auth-actions{ display:flex; flex-wrap:wrap; gap:10px; }
     .app .auth-actions .btn{ flex:1 1 auto; }
@@ -1172,8 +1131,6 @@
     .app.auth-fullscreen .ios-tabbar{ display:none !important; }
     .app.auth-fullscreen{ padding-bottom:env(safe-area-inset-bottom); }
 
-    /* Primary actions stack full-width on a phone rather than sitting side by side. */
-    .app .hero-actions{ flex-direction:column; align-items:stretch; }
     .app .btn-ghost{ text-decoration:none; }
     /* iOS zooms the page when a focused input is under 16px, which throws the layout off
        and cannot be undone by the user. 17px is the system body size and avoids it. */
@@ -1231,10 +1188,6 @@
 @media (max-width: 700px) {
 
     .app .ios-dash{ display:block; padding:4px 0 8px; }
-    .app #page-home .hero,
-    .app #page-home .status-band,
-    .app #page-home #how,
-    .app #page-home #under-the-hood{ display:none; }
 
     .app .dash-title{ font-size:30px; margin:8px 0 14px; }
 
@@ -1253,7 +1206,6 @@
       background:var(--muted); flex:0 0 auto;
     }
     .app .dash-dot.ok{ background:var(--good); }
-    .app .dash-dot.bad{ background:var(--bad); }
     .app .dash-status-text{ font-size:17px; font-weight:600; }
     .app .dash-status-sub{
       font-size:13px; color:var(--ios-secondary); margin-top:3px; padding-left:18px;
@@ -1425,34 +1377,6 @@
        quiet so the content carries the page.
        ================================================================== */
 
-    /* Lets a section escape the centred .wrap and run edge to edge, without
-       restructuring the markup around it. */
-    .app .full-bleed{
-      margin-left:calc(50% - 50vw);
-      width:100vw;
-      padding-inline:calc(50vw - 50% + 28px);
-    }
-
-    /* ---- type scale ----
-       The old hero was 42px, which is a large paragraph rather than a display
-       size. At 72px the headline becomes the thing you see first. */
-    .app .hero h1{
-      font-size:72px;
-      line-height:1.0;
-      letter-spacing:-0.035em;
-      max-width:17ch;
-    }
-    .app .hero .lede{
-      font-size:19px;
-      line-height:1.6;
-      max-width:54ch;
-      color:var(--muted);
-    }
-    .app .eyebrow{
-      font-size:11px;
-      letter-spacing:0.16em;
-      text-transform:uppercase;
-    }
     .app .section-head h2{
       font-size:44px;
       line-height:1.05;
@@ -1461,38 +1385,6 @@
     }
     .app .section-head p{ font-size:17px; line-height:1.65; max-width:56ch; }
 
-    /* ---- hero: one column, lots of air ---- */
-    .app .hero{ padding:96px 0 72px; }
-    .app .hero-grid{ grid-template-columns:1fr; gap:0; }
-    .app .hero-actions{ margin-top:36px; gap:14px; }
-
-    /* ---- the status panel as a full-width dark band ----
-       In the examples the product shot is the full width of the page rather
-       than a panel beside the text. The readout is this product's equivalent
-       of a product shot, so it gets the same treatment. */
-    .app .status-band{
-      background:#0f1f1b;
-      padding:64px 0;
-      margin-bottom:96px;
-    }
-    .app .status-band-inner{ max-width:1340px; margin:0 auto; }
-    .app .status-band .scope{
-      border:none;
-      background:transparent;
-      padding:0;
-      box-shadow:none;
-    }
-    .app .status-band .scope-value{ font-size:84px; line-height:1; }
-    .app .status-band .scope-value span{ font-size:20px; }
-    .app .status-band .scope-wave{ height:120px; }
-    .app .status-band .scope-foot{ margin-top:28px; }
-
-    /* ---- section rhythm ----
-       The gaps between sections were inconsistent, which reads as accidental.
-       One value everywhere, and a generous one. */
-    .app #roadmap,
-    .app #how,
-    .app #under-the-hood{ padding:0 0 96px; }
     .app .section-head{ margin-bottom:40px; }
 
     /* ---- quieter chrome ---- */
@@ -1518,9 +1410,6 @@
     margin-bottom:20px;
   }
   .pill-sm{ font-size:10.5px; padding:5px 11px; margin-bottom:16px; }
-  /* Inside a flex column an inline-block still stretches to the cross axis, which turns
-     the pill into a full-width bar. */
-  .stat-card .pill, .hero-inner .pill{ align-self:flex-start; width:max-content; }
   .pill-on-dark{ background:rgba(255,255,255,0.14); color:#dceee7; }
   .muted-line{ color:var(--muted); }
 
@@ -1531,89 +1420,6 @@
   }
   .btn-arrow{ transition:transform .18s ease; }
   .btn-pill:hover .btn-arrow{ transform:translateX(4px); }
-  .btn-pill-ghost{
-    border-radius:100px; padding:15px 26px; font-size:15px; font-weight:600;
-    background:rgba(255,255,255,0.10); color:#eaf6f1; border:1px solid rgba(255,255,255,0.22);
-  }
-  .btn-pill-ghost:hover{ background:rgba(255,255,255,0.18); }
-
-  /* ---- hero: one dark panel doing the work the photograph does there ---- */
-  .hero{ padding:28px 0 0; }
-  .hero-panel{
-    position:relative; overflow:hidden;
-    background:#0f1f1b; border-radius:28px;
-    padding:104px 64px 120px;
-    isolation:isolate;
-  }
-  .hero-trace{
-    position:absolute; inset:auto 0 0 0; width:100%; height:58%;
-    color:rgba(95,191,143,0.22); z-index:-1;
-  }
-  .hero-inner{ max-width:720px; display:flex; flex-direction:column; align-items:flex-start; }
-  .hero h1{
-    font-size:76px; line-height:1.0; letter-spacing:-0.04em;
-    color:#f3faf7; margin:0; max-width:none;
-  }
-  .hero h1 .muted-line{ color:rgba(220,238,231,0.55); }
-  .hero .lede{
-    font-size:19px; line-height:1.5; color:rgba(220,238,231,0.72);
-    margin:22px 0 0; max-width:34ch;
-  }
-  .hero-actions{ margin-top:34px; display:flex; gap:12px; }
-
-  /* The floating stat card the template overlays on its hero image. */
-  .hero-float{
-    position:absolute; right:48px; bottom:48px;
-    background:rgba(255,255,255,0.10);
-    backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
-    border:1px solid rgba(255,255,255,0.18);
-    border-radius:20px; padding:22px 26px; max-width:290px;
-  }
-  .hero-float-num{
-    font-family:'Space Grotesk', sans-serif; font-weight:700;
-    font-size:46px; line-height:1; color:#f3faf7; letter-spacing:-0.03em;
-  }
-  .hero-float-num span{ font-size:18px; margin-left:6px; color:rgba(220,238,231,0.6); }
-  .hero-float-label{ font-size:13px; line-height:1.45; color:rgba(220,238,231,0.72); margin-top:10px; }
-
-  /* ---- stat row: three cards that are deliberately not the same ---- */
-  .stat-row{ display:grid; grid-template-columns:1fr 1fr 1fr; gap:16px; margin:16px 0 96px; }
-  .stat-card{ border-radius:22px; padding:30px; display:flex; flex-direction:column; }
-  .stat-card p{ font-size:14.5px; line-height:1.5; margin:10px 0 0; }
-  .stat-num{
-    font-family:'Space Grotesk', sans-serif; font-weight:700;
-    font-size:60px; line-height:1; letter-spacing:-0.04em; margin-top:auto;
-  }
-  .stat-num span{ font-size:22px; margin-left:4px; opacity:0.6; }
-  .stat-light{ background:var(--panel); border:1px solid var(--line); min-height:260px; }
-  .stat-light p{ color:var(--muted); }
-  .stat-dark{ background:#0f1f1b; color:#f3faf7; min-height:260px; }
-  .stat-dark p{ color:rgba(220,238,231,0.7); }
-  .stat-bars{ width:100%; height:56px; margin-top:20px; fill:rgba(95,191,143,0.55); }
-  .stat-accent{ background:var(--primary); color:var(--primary-ink); min-height:260px; }
-  .stat-accent p{ color:rgba(244,246,244,0.8); }
-
-  /* ---- the giant ghosted wordmark the template closes on ---- */
-  .wordmark-foot{
-    position:relative; overflow:hidden;
-    background:#0f1f1b; border-radius:28px;
-    margin:0 0 28px; padding:64px 48px 0;
-  }
-  .wordmark-foot .ghost{
-    display:block; width:100%; margin-top:40px;
-    font-family:'Space Grotesk', sans-serif; font-weight:700;
-    font-size:clamp(80px, 15vw, 190px); line-height:0.82;
-    letter-spacing:-0.05em; text-align:center;
-    color:rgba(255,255,255,0.055);
-    user-select:none;
-  }
-
-  @media (max-width: 1000px){
-    .hero-panel{ padding:72px 32px 96px; }
-    .hero h1{ font-size:48px; }
-    .hero-float{ position:static; margin-top:32px; max-width:none; }
-    .stat-row{ grid-template-columns:1fr; }
-  }
 
   /* ==================================================================
      Home, rebuilt as an instrument rather than a landing page.
@@ -1818,14 +1624,6 @@
      width between the mobile breakpoint and full size, where the panel is narrow enough
      for the note to have run underneath the card. */
   .ec-hero-body{ max-width:none; padding-right:300px; }
-  /* Scales with the viewport instead of stepping at one breakpoint, so the headline is
-     the largest thing on the page at every width rather than only at the designed one. */
-  .ec-hero h1{
-    font-size:clamp(40px, 7vw, 96px);
-    line-height:0.98; letter-spacing:-0.045em; font-weight:700;
-    color:#f3faf7; margin:0;
-  }
-  .ec-hero h1 .muted-line{ color:rgba(220,238,231,0.42); }
   /* The name carries the panel, so it is set at display size rather than as a caption
      above the text. Reach takes the accent so the product reads as distinct from the
      company without needing a second line to say so. */
@@ -1852,16 +1650,6 @@
     text-transform:uppercase; color:rgba(220,238,231,0.55); margin-bottom:10px;
   }
   .ec-hero-card-meta{ display:flex; align-items:center; gap:8px; margin-top:12px; font-size:13px; color:rgba(220,238,231,0.7); }
-
-  /* 2. strip ------------------------------------------------------- */
-  .ec-strip{
-    display:flex; justify-content:space-between; align-items:center;
-    padding:40px 20px 96px; flex-wrap:wrap; gap:22px;
-  }
-  .ec-strip span{
-    font-family:'IBM Plex Mono',monospace; font-size:13px;
-    letter-spacing:0.12em; text-transform:uppercase; color:var(--line-strong);
-  }
 
   /* 3. features ---------------------------------------------------- */
   .ec-feature-grid{ display:grid; grid-template-columns:1fr 1fr 1fr; gap:18px; }
@@ -2134,10 +1922,7 @@
   .ec-dot.active{ background:#f4f6f4; transform:scale(1.35); }
 
   /* ---- 4. no underline on the pill links ---- */
-  .btn-pill, .btn-pill:hover, .btn-pill-ghost, .btn-pill-ghost:hover{ text-decoration:none; }
-
-  /* ---- 5. strip reads as specs rather than a parts list ---- */
-  .ec-strip span{ text-transform:none; letter-spacing:0.02em; font-size:13.5px; }
+  .btn-pill, .btn-pill:hover{ text-decoration:none; }
 
   /* The band held different amounts of text per slide, so it resized as it rotated.
      A fixed body height stops the page jumping under the reader. */

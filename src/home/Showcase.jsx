@@ -1,17 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
-import { useReducedMotion } from './neurova.js';
+import { useReducedMotion, useWatched } from './neurova.js';
 
 // The tests, in the order the test menu runs them.
 const SLIDES = [
   {
-    pill: 'Contact check',
-    title: ['Every Test Starts', 'With Contact Quality'],
-    sub: 'Loose contact and a stalled nerve look identical. One of them is fixable in seconds.'
-  },
-  {
     pill: 'Calibration',
     title: ['Your Baseline,', 'Not A Fixed Number'],
     sub: 'Skin varies between people and across a day. Every reading is judged against your own.'
+  },
+  {
+    pill: 'Contact check',
+    title: ['Every Test Starts', 'With Contact Quality'],
+    sub: 'Loose contact and a stalled nerve look identical. One of them is fixable in seconds.'
   },
   {
     pill: 'EMG',
@@ -25,77 +25,79 @@ const SLIDES = [
   },
   {
     pill: 'Sessions',
-    title: ['One Reading Means', 'Little. Twenty Mean A Trend.'],
+    title: ['One Reading Means Little.', 'Twenty Mean A Trend.'],
     sub: 'Every run logged and plotted, so change over weeks is visible rather than remembered.'
   }
 ];
 const HOLD_MS = 10000;
-const FADE_MS = 220;
 
-/** One claim at a time, on a timer. Clicking anywhere moves it on; the dots are a shortcut. */
+/**
+ * One claim at a time, on a timer. Clicking anywhere moves it on; the dots pick one, and are
+ * what the keyboard uses. Every slide is always laid out in the same grid cell, so the band is
+ * as tall as the tallest one and never changes height as it turns.
+ */
 export default function Showcase() {
+  const band = useRef(null);
   const [shown, setShown] = useState(0);
-  const [next, setNext] = useState(null);
-  const [paused, setPaused] = useState(false);
+  const [pointedAt, setPointedAt] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const watched = useWatched(band);
   const reduced = useReducedMotion();
-  const fade = useRef(0);
+  const held = pointedAt || focused;
+  const turning = watched && !held && !reduced;
+  const advance = () => setShown(i => (i + 1) % SLIDES.length);
 
-  const go = i => {
-    if (i === (next ?? shown)) return;
-    clearTimeout(fade.current);
-    if (reduced) {
-      setShown(i);
-      return;
-    }
-    // Fade out, swap, fade back, so the text never changes under the reader's eye.
-    setNext(i);
-    fade.current = setTimeout(() => {
-      setShown(i);
-      setNext(null);
-    }, FADE_MS);
-  };
-  const advance = () => go(((next ?? shown) + 1) % SLIDES.length);
-
-  useEffect(() => () => clearTimeout(fade.current), []);
-  // Restarts whenever the slide changes, and holds still while someone is reading it.
+  // Leaving for another page takes the band away without a word from the mouse or the keyboard.
   useEffect(() => {
-    if (reduced || paused || next !== null) return undefined;
+    if (!watched) return;
+    if (!band.current.matches(':hover')) setPointedAt(false);
+    if (!band.current.querySelector(':focus-visible')) setFocused(false);
+  }, [watched]);
+
+  // Starts over whenever the slide changes, and holds still while someone is reading it.
+  useEffect(() => {
+    if (!turning) return undefined;
     const timer = setTimeout(advance, HOLD_MS);
     return () => clearTimeout(timer);
-  }, [shown, next, paused, reduced]);
+  }, [shown, turning]);
 
-  const { pill, title, sub } = SLIDES[shown];
   return (
     <section
       className="ec-show"
-      role="button"
-      tabIndex={0}
+      aria-label="Tests"
+      ref={band}
       onClick={advance}
-      onKeyDown={e => {
-        if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return;
-        e.preventDefault();
-        advance();
-      }}
-      onMouseEnter={() => setPaused(true)}
-      onMouseLeave={() => setPaused(false)}
+      // A finger never leaves the way a mouse does, and leaves the dot it tapped focused, so
+      // neither of those holds the band.
+      onPointerEnter={e => setPointedAt(e.pointerType !== 'touch')}
+      onPointerLeave={() => setPointedAt(false)}
+      onFocus={e => setFocused(e.target.matches(':focus-visible'))}
+      onBlur={() => setFocused(false)}
     >
-      <span className="pill pill-on-dark">{pill}</span>
-      <div className={next === null ? 'ec-show-body' : 'ec-show-body fading'}>
-        <h2>
-          {title[0]}
-          <br />
-          {title[1]}
-        </h2>
-        <p>{sub}</p>
+      <div className="ec-show-slides" aria-live={held ? 'polite' : 'off'}>
+        {SLIDES.map(({ pill, title, sub }, i) => (
+          <div key={pill} className={i === shown ? 'ec-show-slide is-shown' : 'ec-show-slide'}>
+            <span className="pill pill-on-dark">{pill}</span>
+            <div className="ec-show-body">
+              <h2>
+                {title[0]}
+                <br />
+                {title[1]}
+              </h2>
+              <p>{sub}</p>
+            </div>
+          </div>
+        ))}
       </div>
       <div className="ec-show-dots" onClick={e => e.stopPropagation()}>
-        {SLIDES.map((slide, i) => (
+        {SLIDES.map(({ pill }, i) => (
           <button
-            key={slide.pill}
+            key={pill}
             type="button"
             className={i === shown ? 'ec-dot active' : 'ec-dot'}
-            aria-label={slide.pill}
-            onClick={() => go(i)}
+            aria-label={pill}
+            aria-current={i === shown ? 'true' : undefined}
+            onClick={() => setShown(i)}
           />
         ))}
       </div>

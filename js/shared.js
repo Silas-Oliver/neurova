@@ -2241,13 +2241,85 @@ window.Neurova = window.Neurova || {};
     const d = pts.map((p, i) => (i === 0 ? 'M' : 'L') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
     let dots = '';
     for(let i = 0; i <= shownFull; i++){
-      dots += `<circle cx="${pts[i][0]}" cy="${pts[i][1]}" r="3.4" fill="var(--primary)"><title>${chartPoints[i].detail}</title></circle>`;
+      dots += `<circle cx="${pts[i][0]}" cy="${pts[i][1]}" r="3.4" fill="var(--primary)"/>`;
     }
 
     svg.innerHTML = grid +
       `<path d="${d}" fill="none" stroke="var(--primary)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>` +
       dots;
   }
+
+  // ---- reading one session off the chart ----
+  //
+  // After ActivityRibbon in React Bits. Point anywhere along the chart, or focus it and
+  // use the arrow keys, and the nearest session is marked with its date and value. This
+  // replaces a <title> on each 3.4px dot, which a phone could not reach at all.
+  let scrubIndex = null;
+  function clearScrub(){
+    scrubIndex = null;
+    const old = document.getElementById('chartScrub');
+    if(old) old.remove();
+  }
+  function drawScrub(i){
+    const svg = document.getElementById('dataChartSvg');
+    if(!svg || !chartPoints.length) return;
+    i = Math.max(0, Math.min(chartPoints.length - 1, i));
+    if(i === scrubIndex && document.getElementById('chartScrub')) return;
+    clearScrub();
+    scrubIndex = i;
+    const p = chartPoints[i], x = xFor(i), y = yFor(p.value);
+    const value = activeMetric().fmt(p.value);
+    const boxW = Math.max(84, 22 + Math.max(value.length * 9.6, p.label.length * 6.8)), boxH = 46;
+    const right = svg.viewBox.baseVal.width - 4;
+    const bx = Math.max(CHART.padLeft, Math.min(right - boxW, x - boxW / 2));
+    // Above the point unless there is no room, then below.
+    const by = y - boxH - 14 >= 0 ? y - boxH - 14 : y + 14;
+    const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    g.id = 'chartScrub';
+    g.setAttribute('pointer-events', 'none');
+    g.innerHTML =
+      `<line x1="${x}" y1="${CHART.padTop}" x2="${x}" y2="${CHART.height - CHART.padBottom}" stroke="var(--primary)" stroke-width="1" opacity="0.45"/>` +
+      `<circle cx="${x}" cy="${y}" r="6" fill="var(--primary)" stroke="#fff" stroke-width="2.5"/>` +
+      `<rect x="${bx}" y="${by}" width="${boxW}" height="${boxH}" rx="10" fill="#0f1f1b"/>` +
+      `<text x="${bx + 11}" y="${by + 18}" font-family="IBM Plex Mono" font-size="11" fill="#a9c4ba"></text>` +
+      `<text x="${bx + 11}" y="${by + 36}" font-family="Space Grotesk" font-weight="600" font-size="16" fill="#f3faf7"></text>`;
+    const t = g.querySelectorAll('text');
+    t[0].textContent = p.label;
+    t[1].textContent = value;
+    svg.appendChild(g);
+    svg.setAttribute('aria-valuemax', String(chartPoints.length));
+    svg.setAttribute('aria-valuenow', String(i + 1));
+    svg.setAttribute('aria-valuetext', p.label + ', ' + p.detail);
+  }
+  (function(){
+    const svg = document.getElementById('dataChartSvg');
+    if(!svg) return;
+    svg.setAttribute('tabindex', '0');
+    svg.setAttribute('role', 'slider');
+    svg.setAttribute('aria-label', 'Session');
+    svg.setAttribute('aria-valuemin', '1');
+    const at = e => {
+      const r = svg.getBoundingClientRect();
+      if(!r.width) return;
+      const x = (e.clientX - r.left) * svg.viewBox.baseVal.width / r.width;
+      drawScrub(Math.round((x - CHART.padLeft) / chartGap));
+    };
+    svg.addEventListener('pointermove', at);
+    svg.addEventListener('pointerdown', at);
+    // A finger lifting also fires leave. Keep the reading up so it can be read.
+    svg.addEventListener('pointerleave', e => { if(e.pointerType !== 'touch') clearScrub(); });
+    svg.addEventListener('focus', () => { if(svg.matches(':focus-visible')) drawScrub(chartPoints.length - 1); });
+    svg.addEventListener('blur', clearScrub);
+    svg.addEventListener('keydown', e => {
+      const lastI = chartPoints.length - 1, now = scrubIndex === null ? lastI : scrubIndex;
+      const to = { ArrowLeft: now - 1, ArrowDown: now - 1, ArrowRight: now + 1, ArrowUp: now + 1, Home: 0, End: lastI }[e.key];
+      if(to === undefined || lastI < 0) return;
+      e.preventDefault();
+      drawScrub(to);
+      const scroller = document.getElementById('chartScroll');
+      if(scroller) scroller.scrollLeft = xFor(scrubIndex) - scroller.clientWidth / 2;
+    });
+  })();
 
   let animFrame = null;
   let animFallback = null;

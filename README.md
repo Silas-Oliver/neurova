@@ -181,7 +181,7 @@ rather than merely detaching it.
 ```
 *.html        The application, the standalone legal pages and redirects from old addresses
 css/          Styling, layout and the motion system
-js/           Transport seam, accounts, charting, routing
+js/           Transport seam, accounts, charting, routing, and the interactive effects
 img/          Artwork used inside the application
 icons/        Home screen icons
 firmware/     Arduino sketches, one folder each, and the script that flashes the board

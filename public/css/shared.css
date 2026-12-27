@@ -436,7 +436,6 @@
     display:block; font-family:'IBM Plex Mono', monospace; font-size:10px;
     letter-spacing:0.08em; color:var(--primary); margin-bottom:7px;
   }
-  .menu-option:disabled{cursor:default; opacity:0.75;}
   .menu-option.is-planned{background:transparent; border-style:dashed;}
   .menu-option.is-planned .menu-step{color:var(--muted);}
 
@@ -1537,8 +1536,7 @@
 
   /* 6. why grid ---------------------------------------------------- */
   .ec-why{ display:grid; grid-template-columns:repeat(3,1fr); gap:18px; }
-  .ec-why .ec-card{ min-height:200px; }
-  .ec-why .ec-card-mid{ grid-row:span 2; min-height:0; }
+  .ec-why .ec-card-mid{ grid-row:span 2; }
 
   /* 7. steps ------------------------------------------------------- */
   .ec-steps{ display:grid; grid-template-columns:repeat(4,1fr); gap:18px; }
@@ -1548,10 +1546,6 @@
     height:190px; border-radius:20px;
     background:linear-gradient(150deg, #13302a, #0f1f1b 70%);
     position:relative; overflow:hidden;
-  }
-  .ec-step-art::after{
-    content:''; position:absolute; inset:auto 0 32% 0; height:1px;
-    background:rgba(95,191,143,0.35);
   }
 
   /* 8. faq --------------------------------------------------------- */
@@ -1612,7 +1606,6 @@
   /* ---- 1. step cards: artwork instead of an empty panel ---- */
   .ec-step-art{ display:flex; align-items:center; justify-content:center; }
   .ec-step-art svg{ width:118px; height:auto; color:rgba(142,216,183,0.78); }
-  .ec-step-art::after{ display:none; }
 
   /* ---- 2. why cards: sized to their content ----
      200px minimums left a third of each card empty. The grid still aligns because
@@ -1833,7 +1826,6 @@
      reads as an error. The ring is painted with box-shadow so adding it cannot shift
      the row by a pixel the way a thicker border would. */
   .consent-row.is-missing{border-color:var(--warn);}
-  .consent-row.is-missing::after{content:none;}
   @keyframes consentNudge{
     from{box-shadow:0 0 0 0 rgba(217,138,61,0);}
     to{box-shadow:0 0 0 3px rgba(217,138,61,0.22);}
@@ -2087,6 +2079,4 @@
   @media (max-width: 560px){
     /* Two columns at 164px leaves the value four words wide on a phone. Stack instead. */
     .measure-row{ grid-template-columns:1fr; gap:3px; padding:12px 16px; }
-  }
-
   }

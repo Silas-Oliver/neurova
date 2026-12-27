@@ -118,32 +118,21 @@
   }
 </script>
 <noscript>
-  <!-- Without scripting there is no Firebase, so there is no sign-in and nothing to
-       check against -- every page would simply be readable. The markup is hidden and
-       replaced with an explanation, which is also honest: none of the app works
-       without JavaScript anyway. -->
+  <!-- The home page and the footer read fine without scripts. Changing page, signing in and
+       the glove do not work, so their controls go, and a bar says why. -->
   <style>
-    .site-header, main.wrap, .ios-tabbar, footer{display:none !important;}
+    .skip-link, .topnav, .topbar-right, .ios-tabbar, .ios-dash, #page-home .btn,
+    .site-version, .footer-sep:has(+ .site-version){display:none !important;}
     .noscript-note{
-      max-width:460px; margin:18vh auto; padding:0 24px;
-      font-family:'IBM Plex Sans', system-ui, sans-serif; color:#1c2b27; line-height:1.6;
+      margin:0; padding:12px 28px; text-align:center; font-size:14px;
+      background:var(--primary); color:var(--primary-ink);
     }
-    .noscript-note h1{font-family:'Space Grotesk', sans-serif; font-size:22px; margin:0 0 12px;}
-    .noscript-note p{color:#5c6d68; font-size:15px; margin:0 0 12px;}
-    .noscript-note a{color:#2f6e63;}
   </style>
 </noscript>
 </head>
 <body class="app">
 <noscript>
-  <div class="noscript-note">
-    <h1>JavaScript is required</h1>
-    <p>Neurova signs you in, talks to the glove and draws your results entirely in the
-       browser, so none of it runs without JavaScript. Enable it for this site and
-       reload.</p>
-    <p>The <a href="privacy.html">Privacy Policy</a> and
-       <a href="terms.html">Terms of Service</a> are plain pages and read fine without it.</p>
-  </div>
+  <p class="noscript-note">JavaScript is required to sign in, use the glove and see your results.</p>
 </noscript>
 
 <a class="skip-link" href="#content">Skip to content</a>

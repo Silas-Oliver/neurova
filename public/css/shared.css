@@ -9,6 +9,8 @@
        reader sees under it is that padding plus this gap. Matching the section rhythm
        here stacked them and left the next heading adrift. */
     --ec-gap-panel:72px;
+    /* From the edge of the window to the content: header, pages and footer alike. */
+    --gutter:28px;
 
     --bg:#f4f6f4;
     --panel:#ffffff;
@@ -91,12 +93,8 @@
   }
   .topbar{
     display:flex; align-items:center; justify-content:space-between;
-    padding:14px 28px;
-    /* The desktop header is brand + six nav links + the status chip, which together
-       cannot shrink below about 590px. The router sends anything under 860px to the
-       mobile page, but "Switch to desktop version" lets a phone land here anyway, and
-       the header then ran off the side and dragged the page with it. Wrapping costs
-       nothing above 590px, where it never has to. */
+    /* The same column as .wrap, so the logo and the chip stand over the page's edges. */
+    width:100%; max-width:1340px; margin:0 auto; padding-block:14px;
     flex-wrap:wrap; row-gap:10px;
   }
   .topnav{flex-wrap:wrap; row-gap:8px;}
@@ -124,7 +122,16 @@
   .status-dot{width:7px; height:7px; border-radius:50%; background:var(--muted); flex:none;}
   .status-dot.on{background:var(--good); box-shadow:0 0 0 3px rgba(63,143,95,0.18);}
 
-  .wrap{max-width:1340px; margin:0 auto; padding:0 28px;}
+  .wrap{max-width:1340px; margin:0 auto;}
+  /* On a phone held sideways the notch can be wider than the gutter. */
+  .wrap, .topbar{
+    padding-left:max(var(--gutter), env(safe-area-inset-left));
+    padding-right:max(var(--gutter), env(safe-area-inset-right));
+  }
+  /* A page sits inside main.wrap, which already has the gutter, and its own .wrap carries
+     the space above it. */
+  .page > section > .wrap{max-width:none; padding-left:0; padding-right:0;}
+  .page:not(#page-home) > section{padding-top:0;}
 
   .btn{
     font-family:'IBM Plex Sans', sans-serif; font-size:14px; font-weight:600;
@@ -236,7 +243,7 @@
     min-height:100vh;
     min-height:100svh;
     max-width:1260px; margin:0 auto;
-    padding:30px 40px;
+    padding:30px max(40px, env(safe-area-inset-right)) 30px max(40px, env(safe-area-inset-left));
     color:var(--ink);
   }
   .auth-brand{
@@ -330,7 +337,7 @@
       display:flex; flex-direction:column; gap:0;
       max-width:none; margin:0;
       height:100dvh; min-height:100dvh;
-      padding:52px 20px 14px;
+      padding:52px max(20px, env(safe-area-inset-right)) 14px max(20px, env(safe-area-inset-left));
       text-align:center;
     }
     .auth-brand{
@@ -571,19 +578,18 @@
   .mobile-nav-panel a.active{color:var(--primary); font-weight:600;}
 
   @media (max-width: 860px){
+    :root{--gutter:18px;}
     .menu-options{grid-template-columns:1fr;}
     .specs{grid-template-columns:1fr;}
     .topnav{display:none;}
     .hamburger{display:flex;}
     .mobile-nav-panel{display:block;}
     .mobile-nav-panel.open{max-height:280px;}
-    .topbar{padding:12px 18px;}
+    .topbar{padding-block:12px;}
+    .topnav{gap:16px;}
     .brand{font-size:14px; gap:7px;}
-    .status-chip{padding:5px 8px; font-size:10.5px; gap:5px; max-width:120px;}
-    /* Below 860px the nav is hidden and the chip is capped, so nothing needs reserving. */
-    #topStatusText{ min-width:0; }
+    .status-chip{padding:5px 8px; font-size:10.5px; gap:5px;}
     .status-chip span:not(.status-dot){white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
-    .wrap{padding:0 18px;}
     .panel-body{padding:26px 20px;}
   }
   .page{display:none;}
@@ -667,7 +673,7 @@
      form uses that width with the one thing the page already had to say. */
   .contact-layout{
     display:grid; grid-template-columns:minmax(0,1fr) minmax(0,520px);
-    gap:64px; align-items:center;
+    gap:64px; align-items:start;
   }
   .contact-intro h2{
     font-size:clamp(44px, 6.5vw, 92px);
@@ -698,7 +704,7 @@
   /* Stacks heading over form on a phone, and drops the heading out of display size --
      at 92px it would push the form itself below the fold. */
   @media (max-width:900px){
-    .contact-layout{grid-template-columns:1fr; gap:26px; align-items:start;}
+    .contact-layout{grid-template-columns:1fr; gap:26px;}
     .contact-intro h2{font-size:clamp(32px, 8vw, 42px); line-height:1.05;}
     .contact-intro p{font-size:15.5px; max-width:none;}
   }
@@ -895,7 +901,6 @@
 
     /* Grouped-list section headers: small, uppercase, inset, quiet. */
     .app .section-head h2{ font-size:20px; }
-    .app .section-head{ padding-inline:2px; }
 
     /* Cards become inset grouped rows: white on grey, generously rounded, no hard borders. */
     .app .scope,
@@ -954,7 +959,8 @@
     .app .ios-tabbar{
       display:flex;
       position:fixed; z-index:60;
-      left:50%; transform:translateX(-50%);
+      left:0; right:0; margin-inline:auto;
+      width:fit-content; max-width:calc(100vw - 16px);
       bottom:calc(10px + env(safe-area-inset-bottom));
       padding:7px 9px;
       gap:3px;
@@ -968,7 +974,7 @@
     .app .ios-tab{
       position:relative;
       display:flex; align-items:center; justify-content:center;
-      width:52px; height:44px;
+      width:52px; min-width:0; height:44px;   /* six of them narrow to fit a 320px phone */
       border-radius:15px;
       text-decoration:none;
       color:var(--muted);
@@ -1132,12 +1138,6 @@
       min-height:32px; padding:5px 12px; font-size:13px; align-self:flex-start;
     }
     .app .chart-source{ font-size:11px; line-height:1.4; }
-    /* The sections wrapping those sub-pages carry desktop top padding too, on top of the
-       wrap's. Excluding home is what keeps this general: home's sections space the dashboard
-       away from what follows it, while every sub-page is a single section whose heading
-       should start where the others do. Naming the sub-pages instead is what left test-menu
-       and account at 56px while data and specs were fixed. */
-    .app .page:not(#page-home) > section{ padding-top:0; }
 }
 
 
@@ -1690,10 +1690,6 @@
        control was sitting flush against that line. */
     padding:0 0 var(--ec-gap);
   }
-  /* The band needed its own .wrap when it was full-bleed. Nested inside main.wrap it
-     just pays the 28px gutter twice, which made the panel 56px narrower than every
-     other block on the site. */
-  #page-test-menu .panel-section > .wrap{ max-width:none; padding:0; }
   #page-test-menu .ec-intro{ padding:52px 0 var(--ec-gap-tight); }
 
   /* The eyebrow does the wayfinding here, so the headline does not have to. At the
@@ -2014,6 +2010,7 @@
     font-family:'IBM Plex Mono', ui-monospace, monospace;
     font-size:11.5px; color:var(--line-strong); letter-spacing:0.02em;
     user-select:all;   /* one click selects the whole string to paste into a message */
+    white-space:nowrap;
   }
 @media (max-width: 700px) {
 

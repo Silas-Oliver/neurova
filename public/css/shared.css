@@ -1962,14 +1962,35 @@
      On paper there is no scrolling: the whole log, and the whole chart, which is redrawn
      for it (see beforeprint) with both halves shrinking together to fit the sheet. */
   @media print{
-    .app .ios-tabbar{display:none;}
-    .ec-show, .ec-card, .ec-step, .ec-row, .ec-faq details, .ec-cta, .ec-split-left, .ec-head{break-inside:avoid;}
+    /* Some PDF viewers draw a soft shadow as a solid grey block. */
+    *, *::before, *::after{box-shadow:none !important;}
+    /* Nothing to press on paper, and the last line was often alone on a sheet of its own. */
+    .app .ios-tabbar, .app .footer-line, .app [data-upsell-soft]{display:none;}
+    /* The space meant for a screen pushed the end of a page, or nothing at all, onto one more sheet. */
+    .app:not(.auth-fullscreen) .page > section > .wrap{padding-top:28px !important; padding-bottom:0 !important;}
+    body.app{min-height:0;}
+    .page > section > .wrap > :last-child{margin-bottom:0;}
+    .app .page:not(#page-home) > section:last-child{padding-bottom:0;}
+    /* The lines between specs are the list's own background showing through its gaps, which
+       fills the foot of the sheet when the list runs on to the next one. */
+    .app .specs{grid-template-columns:1fr; background:var(--panel); gap:0;}
+    .specs > div{break-inside:avoid;}
+    .specs > div + div{border-top:1px solid var(--line);}
+    .ec-hero, .ec-show, .ec-card, .ec-step, .ec-row, .ec-faq details, .ec-cta, .ec-split-left, .ec-head{break-inside:avoid;}
     .ec-split-left, .ec-head{break-after:avoid;}
-    #dataLog{max-height:none; overflow:visible;}
+    #dataLog{max-height:none; overflow:visible; break-inside:avoid;}
+    #dataLogBlock > p{break-after:avoid;}
     #dataLog .log-row{break-inside:avoid;}
-    .chart-frame{break-inside:avoid;}
+    .data-chart-wrap, .spec-table tr{break-inside:avoid;}
     .chart-scroll{overflow:visible; flex:var(--print-width, 1) 1 0;}
     #dataChartAxis{flex:var(--print-width, 1) 1 0; min-width:0; height:auto;}
     #dataChartSvg{width:100%; height:auto;}
     .chart-line.is-drawing{animation:none;}
+  }
+  /* A one-column grid is broken across sheets as a whole, which can leave its heading alone on
+     one; ordinary blocks are not. */
+  @media print and (max-width:1000px){
+    .ec-feature-grid, .ec-why, .ec-steps{display:block;}
+    .ec-feature-grid > * + *, .ec-why > * + *{margin-top:18px;}
+    .ec-steps > * + *{margin-top:36px;}
   }

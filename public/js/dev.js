@@ -23,6 +23,7 @@
   /* ---- styles ------------------------------------------------------------------- */
   const style = document.createElement('style');
   style.textContent = `
+  html.auth-pending .devbar{ visibility:visible; }
   .devbar{ position:fixed; left:14px; bottom:14px; z-index:9000;
     font-family:'IBM Plex Mono', ui-monospace, monospace; font-size:11px; }
   .devbar-toggle{ display:flex; align-items:center; gap:7px; background:#1c2b27; color:#cfe4da;
@@ -309,7 +310,7 @@
   // Not registering a callback here on purpose. window.Neurova.onAccountChange is a
   // notifier the app calls when the account changes -- it takes no arguments and keeps no
   // list of subscribers -- so passing it a function registered nothing and silently threw
-  // the callback away. The 2s tick below covers the same ground without pretending.
+  // the callback away. The 2s tick above covers the same ground without pretending.
 
   /* page list, taken from the DOM rather than a hardcoded list */
   const pageSel = f('page');

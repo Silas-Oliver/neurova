@@ -305,6 +305,8 @@
     font:inherit; font-size:13px; color:var(--primary); text-decoration:underline;
   }
   .auth-linkish:hover{opacity:0.75;}
+  .auth-guest-terms{margin:4px 0 0; font-size:12px; line-height:1.5; color:var(--muted); text-align:center;}
+  .auth-guest-terms a{color:var(--primary);}
 
   .onboard-dots{display:flex; gap:6px; justify-content:center; margin-bottom:26px;}
   .onboard-dot{

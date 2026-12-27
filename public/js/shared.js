@@ -2780,10 +2780,11 @@ window.Neurova.home = (function(){
 
   let initialAuthResolved = false;
 
-  // Runs on every page change, so a summary that could not be read is asked for again, and
+  // Runs on every page change, so figures that could not be read are asked for again, and
   // the sign-in form does not keep an old message for the next visit.
   window.Neurova.refreshAccountPanel = () => {
     if(accountSummary === 'failed') accountSummary = null;
+    if(calibLoadFailed){ calibLoadFailed = false; loadSavedCalibrationForCurrentUser(); }
     if(!document.body.classList.contains('on-account')){
       guestUpgrading = false;
       authError = '';
@@ -3185,7 +3186,7 @@ window.Neurova.home = (function(){
       backdrop.innerHTML = `
         <div class="consent-modal">
           <h3 id="consentTitle">Before you create an account</h3>
-          <p class="consent-sub">Two things to agree to. Both open in a new tab, and neither is long.</p>
+          <p class="consent-sub">Two things to agree to. Both open in a new tab.</p>
 
           <label class="consent-row" for="consentTerms">
             <input type="checkbox" id="consentTerms">
@@ -3224,6 +3225,7 @@ window.Neurova.home = (function(){
       function close(result){
         consentOpen = false;
         document.removeEventListener('keydown', onKey, true);
+        window.removeEventListener('neurova:page', onPage);
         backdrop.remove();
         // Put focus back where it was, or the page is left with focus on <body> and a
         // keyboard user has to tab in from the top again.
@@ -3288,6 +3290,9 @@ window.Neurova.home = (function(){
         else if(!e.shiftKey && document.activeElement === last){ e.preventDefault(); first.focus(); }
       }
       document.addEventListener('keydown', onKey, true);
+      // Back or Forward leaves the form this belongs to, which is the same as Cancel.
+      function onPage(e){ if(e.detail.page !== 'account') close(false); }
+      window.addEventListener('neurova:page', onPage);
     });
   }
 
@@ -3395,6 +3400,7 @@ window.Neurova.home = (function(){
     authBusy = false;
     if(undone) authNotice = 'No account was created.';
     renderAccountPanel();
+    focusAccountPanel();
   }
 
   // Puts the form on screen into its busy state without redrawing it, so nothing typed
@@ -3432,9 +3438,24 @@ window.Neurova.home = (function(){
     authDraft = { name: '', email: '' };
     rememberHasAccount();
     renderAccountPanel();
+    focusAccountPanel();
     renderDataAuthBanner();
     renderGuestUpsells();
     if(window.Neurova.onAccountChange) window.Neurova.onAccountChange();
+  }
+
+  // Signing in or out, or leaving guest mode, takes away the button that was pressed. The
+  // focus goes to what the panel has to say, or to its heading, so a keyboard or a screen
+  // reader carries on from there instead of from the top of the document.
+  function focusAccountPanel(){
+    if(!document.body.classList.contains('on-account')) return;
+    const now = document.activeElement;
+    if(now !== document.body && !accountPanel.contains(now)) return;
+    const el = ['#accountPanel .auth-note[role]', '#page-account h1', '#accountPanel h2']
+      .map(which => document.querySelector(which)).find(e => e && e.offsetParent);
+    if(!el) return;
+    el.tabIndex = -1;
+    el.focus({ preventScroll: true });
   }
 
   // Opens the account page on the sign-up form. For a guest that is the upgrade.
@@ -3446,6 +3467,7 @@ window.Neurova.home = (function(){
     if(document.body.classList.contains('on-account')) renderAccountPanel();
     else window.Neurova.goToPage('account');
   }
+  window.Neurova.openSignUp = openSignUp;
 
   // Shown when the sign-in scripts did not load, or would not start: offline, or blocked
   // by a network or an extension.
@@ -3531,7 +3553,8 @@ window.Neurova.home = (function(){
   function showExportState(){
     const btn = document.getElementById('exportDataBtn');
     if(!btn) return;
-    btn.disabled = exportBusy;
+    // aria-disabled rather than disabled, which would drop the keyboard focus.
+    btn.setAttribute('aria-disabled', String(exportBusy));
     btn.textContent = exportBusy ? 'Preparing export…' : 'Export my data';
   }
   function showAccountError(text){
@@ -3543,6 +3566,7 @@ window.Neurova.home = (function(){
   // Either everything is in the file or there is no file: one with the history missing
   // would look like a complete copy.
   async function exportMyData(){
+    if(exportBusy) return;
     const uid = currentUser.uid;
     exportBusy = true;
     showAccountError('');
@@ -3672,6 +3696,7 @@ window.Neurova.home = (function(){
     authMode = defaultAuthMode();
     authNotice = 'Your account and everything saved in it have been deleted.';
     renderAccountPanel();
+    focusAccountPanel();
   }
 
   // After a deletion that stopped part way, what the page remembers may no longer exist.
@@ -3770,6 +3795,7 @@ window.Neurova.home = (function(){
     }
     if(mode) authMode = mode;
     renderAccountPanel();
+    focusAccountPanel();
   }
 
   // Deliberately not renderSignedIn with the name swapped out: that panel offers "member
@@ -4378,6 +4404,7 @@ window.Neurova.home = (function(){
         ${(PASSWORDLESS_SIGNIN_ENABLED && isMobileLayout()) ? `
         <button type="button" class="auth-linkish" id="useLinkBtn">Use an email link instead</button>` : ''}
         <button type="button" class="auth-linkish" id="guestSignInBtn">Continue as a guest</button>
+        ${isGuest() ? '' : `<p class="auth-guest-terms">Continuing as a guest means you agree to the <a href="terms.html" target="_blank" rel="noopener">Terms</a> and <a href="privacy.html" target="_blank" rel="noopener">Privacy Policy</a>.</p>`}
       </div>`);
     updateAuthForm();
 
@@ -4607,14 +4634,15 @@ window.Neurova.home = (function(){
       else authMode = defaultAuthMode();
       authError = '';
       authBusy = false;
+      const hadFocus = accountPanel.contains(document.activeElement);
       renderAccountPanel();
+      if(initialAuthResolved && (hadFocus || newUid !== previousUid)) focusAccountPanel();
       renderDataAuthBanner();
       renderGuestUpsells();
+      // See resetCalibration's comment: going from nobody to someone keeps what the glove
+      // holds.
+      if(newUid !== previousUid && window.Neurova.resetCalibration) window.Neurova.resetCalibration(previousUid === null);
       if(window.Neurova.onAccountChange) window.Neurova.onAccountChange();
-      // See resetCalibration's comment: only going from nobody to someone keeps a
-      // just-measured baseline.
-      const firstToAppear = (previousUid === null) && (newUid !== null);
-      if(window.Neurova.resetCalibration) window.Neurova.resetCalibration(firstToAppear);
       // Signing in or out changes whose history the Data page should be showing.
       if(window.Neurova.refreshDataPage) window.Neurova.refreshDataPage();
       if(user) loadSavedCalibrationForCurrentUser();

@@ -3418,7 +3418,7 @@ window.Neurova.home = (function(){
     accountPanel.innerHTML = `
       <div class="auth-card account-card">
         <div class="auth-signed-in-row">
-          <div class="auth-avatar">${initials(name)}</div>
+          <div class="auth-avatar">${esc(initials(name))}</div>
           <div class="account-identity">
             <div class="account-name">${esc(name)}</div>
             <div class="account-email">${showEmailSecondary ? esc(currentUser.email) : 'Signed in'}</div>
@@ -3916,11 +3916,7 @@ window.Neurova.home = (function(){
     const lead = guest ? "You're a guest." : "You're not signed in.";
     slots.forEach(slot => {
       if(!show){ slot.innerHTML = ''; return; }
-      // The two states are not the same and must not claim to be: a guest's results are
-      // saved to an anonymous account, a signed-out visitor's are not saved at all.
-      // data-upsell-out carries the signed-out wording where that distinction matters.
-      const msg = (!guest && slot.getAttribute('data-upsell-out'))
-        || slot.getAttribute('data-upsell') || '';
+      const msg = slot.getAttribute('data-upsell') || '';
       const soft = slot.hasAttribute('data-upsell-soft') ? ' is-soft' : '';
       slot.innerHTML = `<div class="upsell${soft}"><span><strong>${lead}</strong> ${msg}</span><a role="button" tabindex="0">Create an account</a></div>`;
       const link = slot.querySelector('a');
@@ -3947,16 +3943,9 @@ window.Neurova.home = (function(){
         e.preventDefault();
         if(window.Neurova.goToPage) window.Neurova.goToPage('account');
       });
-    } else if(currentUser){
-      dataAuthBanner.innerHTML = `<div class="data-auth-banner"><span>Signed in as <b style="color:var(--ink);">${displayNameOf(currentUser)}</b> — real sessions will sync here once session logging is built.</span></div>`;
     } else {
-      dataAuthBanner.innerHTML = `<div class="data-auth-banner"><span>You're not signed in — this sample data is local to this browser only.</span><a href="#account" data-nav="account">Log in</a></div>`;
-      const link = dataAuthBanner.querySelector('a[data-nav]');
-      if(link) link.addEventListener('click', (e) => {
-        e.preventDefault();
-        const navLink = document.querySelector('.topnav a[data-nav="account"], .mobile-nav-panel a[data-nav="account"]');
-        if(navLink) navLink.click();
-      });
+      dataAuthBanner.innerHTML = currentUser
+        ? `<div class="data-auth-banner"><span>Signed in as <b style="color:var(--ink);">${esc(displayNameOf(currentUser))}</b></span></div>` : '';
     }
   }
 

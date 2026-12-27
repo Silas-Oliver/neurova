@@ -82,6 +82,15 @@
   .mono{font-family:'IBM Plex Mono', monospace;}
   a{color:inherit;}
   :focus-visible{outline:2px solid var(--primary); outline-offset:2px;}
+  /* Changing page moves focus to the new page's heading, so a screen reader reads it and
+     Tab carries on from there. It is not a control, so it gets no ring. */
+  .page:focus, .page [tabindex="-1"]:focus{outline:none;}
+  .skip-link{
+    position:absolute; top:8px; left:8px; z-index:70; transform:translateY(-200%);
+    padding:10px 16px; border-radius:var(--radius);
+    background:var(--primary); color:var(--primary-ink); font-size:14px; font-weight:600; text-decoration:none;
+  }
+  .skip-link:focus{transform:none;}
 
   /* ---------- shell ---------- */
   .site-header{
@@ -214,11 +223,10 @@
     font-size:11px; line-height:1.5; color:#7fa89c;
   }
 
-  /* Paired with the inline script in <head>. Deliberately visibility rather than an
-     opacity fade: a transition can be left mid-flight if the page is not compositing when
-     it is triggered, and the failure mode there is an invisible site. Visibility is
-     binary and cannot get stuck. The gate lasts a few milliseconds, so there is nothing
-     to soften anyway, and the background still paints underneath either way. */
+  /* Paired with the inline script in <head>, which holds the page back only while the wrong
+     one would show. Deliberately visibility rather than an opacity fade: a transition can
+     be left mid-flight if the page is not compositing when it is triggered, and the
+     failure mode there is an invisible site. Visibility is binary and cannot get stuck. */
   html.auth-pending body{visibility:hidden;}
 
   /* ---------- full-screen sign-in ---------- */
@@ -674,6 +682,10 @@
   .hamburger.open span:nth-child(1){transform:translateY(7px) rotate(45deg);}
   .hamburger.open span:nth-child(2){opacity:0;}
   .hamburger.open span:nth-child(3){transform:translateY(-7px) rotate(-45deg);}
+  /* Sign-in usually answers at once, so this only appears when it has not. */
+  #page-wait{padding:72px 0; text-align:center; color:var(--muted);}
+  #page-wait p{margin:0; animation:pageInFlat var(--dur-page) .4s both;}
+  .page#page-wait.is-entering{animation:none;}
 
   .mobile-nav-panel{
     display:none; max-height:0; overflow:hidden;

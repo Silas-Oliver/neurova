@@ -24,7 +24,16 @@ window.Neurova.home = (function(){
 
 (function(){
   // ---------------- page routing ----------------
-  const PAGES = ['home', 'test-menu', 'data', 'specs', 'contact', 'account'];
+  const HOME_TITLE = document.title;
+  const TITLES = {
+    'home': HOME_TITLE,
+    'test-menu': 'Neurova | Test Menu',
+    'data': 'Neurova | Data',
+    'specs': 'Neurova | Specs / About',
+    'contact': 'Neurova | Contact',
+    'account': 'Neurova | Account'
+  };
+  const PAGES = Object.keys(TITLES);
   let dataChartReady = false;
   // Declared up here, not beside initDataChart far below. showPage() runs during
   // module init and calls initDataChart() when the page loads straight onto #data,
@@ -32,35 +41,11 @@ window.Neurova.home = (function(){
   // zone ReferenceError that left the chart uninitialised on that one entry path.
   let dataLoadToken = 0;
 
-  // ---------------- arrival routing ----------------
-  //
-  // No page is restricted. A visitor who arrives signed out is shown the sign-in screen
-  // once, on arrival, with wherever they were heading remembered so that signing in --
-  // or continuing as a guest -- drops them there rather than on Home. After that they
-  // are free to go anywhere, signed in or not; the prompts in the pages do the work of
-  // explaining what an account adds.
-  //
-  // This is a soft wall rather than a gate, deliberately. A hard per-navigation check
-  // made Contact unreachable for exactly the person most likely to need it: someone who
-  // cannot sign in and wants to say so.
-
-  // The destination someone was aiming for when the sign-in screen interrupted them,
-  // held across the sign-in -- including across a Google popup, which is why this is
-  // sessionStorage and not a variable.
-  const DEST_KEY = 'neurovaAuthDest';
-  function rememberDestination(name){
-    if(!name || name === 'account' || !PAGES.includes(name)) return;
-    try{ sessionStorage.setItem(DEST_KEY, name); }catch(e){ /* storage unavailable */ }
-  }
-  function takeDestination(){
-    let d = null;
-    try{ d = sessionStorage.getItem(DEST_KEY); sessionStorage.removeItem(DEST_KEY); }catch(e){}
-    return (d && PAGES.includes(d)) ? d : null;
-  }
-  // Published because the auth module needs it too, and it lives in this one.
-  window.Neurova.isPublicPage = (name) => OPEN_PAGES.includes(name);
-  window.Neurova.rememberDestination = rememberDestination;
-  window.Neurova.takeDestination = takeDestination;
+  // Test menu and Data need someone signed in, or a guest, because they touch hardware and
+  // stored records. Nothing on the other pages reads anyone's data, and a search engine has
+  // to be able to reach them. A signed-out visitor who asks for a locked page gets the
+  // sign-in screen in its place, and goes on to that page once they are in.
+  const OPEN_PAGES = ['home', 'specs', 'contact', 'account'];
 
   // ---------------- build identifier ----------------
   //
@@ -116,7 +101,7 @@ window.Neurova.home = (function(){
   // which is also what the CSS does if this never runs.
   function setGrowOrigin(panel, trigger){
     if(!panel) return;
-    if(!trigger || prefersReducedMotion){
+    if(!trigger || !trigger.isConnected || prefersReducedMotion){
       panel.style.removeProperty('--ox');
       panel.style.removeProperty('--oy');
       return;
@@ -134,40 +119,116 @@ window.Neurova.home = (function(){
   }
   window.Neurova.setGrowOrigin = setGrowOrigin;
 
-  // Identity is required for every page except the one that grants it. A guest counts
-  // -- the gate is not about having paid or registered, it is that nothing renders for
-  // a visitor the app has never been introduced to.
+  // ---------------- moving between pages ----------------
   //
-  // 'account' is the sole exception, because it is where the gate sends people and a
-  // gate redirecting to a gated page is a loop.
-  // Public: nothing on these pages reads anyone's data, and a search engine has to be
-  // able to reach them. Test menu and Data stay behind an identity because they are the
-  // ones that touch hardware and stored records.
-  const OPEN_PAGES = ['home', 'specs', 'contact', 'account'];
-  function gateArmed(){ return window.Neurova.authSettled === true; }
+  // Every page is an entry in the browser's history, so Back and Forward walk through the
+  // site. An entry's state holds an id, which its scroll position is filed under. When the
+  // sign-in screen stands in for a locked page the state also holds that page, as `dest`,
+  // so signing in can finish the trip. It belongs to the entry rather than to the tab:
+  // someone who goes elsewhere instead is not sent back there by signing in later.
+  let page = null;      // the page the address names
+  let shown = null;     // the page on screen: the same one, or 'wait'
+  let entryId = null;
+
   function hasIdentity(){ return !!(window.Neurova.getUser && window.Neurova.getUser()); }
+  function pageInAddress(){
+    const name = location.hash.slice(1).toLowerCase();
+    return PAGES.includes(name) ? name : 'home';
+  }
 
-  function showPage(name){
+  const PLACES_KEY = 'neurovaPlaces';
+  let places = {};
+  try{ places = JSON.parse(sessionStorage.getItem(PLACES_KEY)) || {}; }catch(e){ /* storage unavailable */ }
+
+  let stopReaching = null;   // set while a page is still too short to scroll to its place
+  function rememberPlace(){
+    if(entryId && shown !== 'wait' && !stopReaching) places[entryId] = window.scrollY;
+  }
+
+  // Instant, because html scrolls smoothly and a new page has to open where it belongs
+  // rather than travel there.
+  function goToPlace(y){
+    if(stopReaching) stopReaching();
+    const reach = () => {
+      window.scrollTo({ top: y, left: 0, behavior: 'instant' });
+      return window.scrollY >= y - 1;
+    };
+    if(reach()) return;
+    // Data fills in after it is shown. Keep trying as the page grows, until it reaches the
+    // place, the visitor scrolls for themselves, or it has plainly settled shorter.
+    const byHand = ['wheel', 'touchstart', 'pointerdown', 'keydown'];
+    const growth = new ResizeObserver(() => { if(reach()) stop(); });
+    const timer = setTimeout(stop, 4000);
+    function stop(){
+      growth.disconnect();
+      clearTimeout(timer);
+      byHand.forEach(type => window.removeEventListener(type, stop));
+      stopReaching = null;
+    }
+    byHand.forEach(type => window.addEventListener(type, stop, { passive: true }));
+    growth.observe(document.body);
+    stopReaching = stop;
+  }
+
+  // Following a link inside a page hides the link, which would drop focus to the top of
+  // the document and leave a screen reader with nothing to say.
+  function focusHeading(){
+    const el = document.querySelector('.page-active');
+    const target = Array.from(el.querySelectorAll('h1, h2, .dash-title')).find(h => h.offsetParent) || el;
+    target.tabIndex = -1;
+    target.focus({ preventScroll: true });
+  }
+
+  // how: 'push'     the visitor chose this page
+  //      'pop'      Back, Forward or a typed address: the browser has already moved
+  //      'replace'  the page takes over the current entry
+  //      'stay'     the address has not changed: the first page, or sign-in answering
+  function showPage(name, how){
     if(!PAGES.includes(name)) name = 'home';
+    const state = history.state || {};
+    let dest = (how === 'pop' || how === 'stay') ? state.dest : undefined;
 
-    // Every route goes through here -- a nav click, the mobile dock, the back button,
-    // a hash typed into the bar, and the redirect that lands on desktop.html or
-    // mobile.html -- so this is the one place the check has to be.
-    if(gateArmed() && !hasIdentity() && !OPEN_PAGES.includes(name)){
-      rememberDestination(name);
+    // Every route goes through here, so this is the one place the check has to be. Until
+    // sign-in has answered, "signed out" and "not asked yet" look the same, so a page that
+    // depends on the answer waits for it. The open pages never do.
+    const settled = window.Neurova.authSettled === true;
+    if(settled && !hasIdentity() && !OPEN_PAGES.includes(name)){
+      dest = name;
       name = 'account';
     }
+    const view = !settled && (name === 'account' || !OPEN_PAGES.includes(name)) ? 'wait' : name;
+
+    const leaving = document.querySelector('.page-active');
+    const moveFocus = shown !== null
+      && (how !== 'stay' || (view !== shown && leaving.contains(document.activeElement)));
+
+    // Choosing the page already open goes back to its top, and is not another step for Back.
+    if(how === 'push' && name === page){
+      if(!dest){ window.scrollTo(0, 0); return; }
+      how = 'stay';
+    }
+
+    if(how === 'push' || how === 'pop') rememberPlace();
+    if(how === 'push') entryId = null;
+    if(how === 'pop' || shown === null) entryId = state.id;
+    if(how === 'replace') delete places[entryId];
+    if(!entryId) entryId = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+
+    // The address is only written when it does not already name the page, so / stays /.
+    const named = location.hash.slice(1) || 'home';
+    history[how === 'push' ? 'pushState' : 'replaceState']({ id: entryId, dest }, '', named === name ? undefined : '#' + name);
+    page = name;
+    document.title = TITLES[name];
 
     document.querySelectorAll('.page').forEach(p => {
-      const active = p.dataset.page === name;
+      const active = p.dataset.page === view;
+      const wasActive = p.classList.contains('page-active');
       p.classList.toggle('page-active', active);
       if(!active){ p.classList.remove('is-entering'); return; }
       // The entrance is a class the page wears briefly, never its resting state, so a
       // stalled animation can dim the page for one timeout at worst and never strand
       // it at opacity zero. Reduced motion skips the whole dance.
-      if(prefersReducedMotion) return;
-      p.classList.remove('is-entering');
-      void p.offsetWidth;          // flush, so re-navigating to the same page replays
+      if(prefersReducedMotion || wasActive) return;
       p.classList.add('is-entering');
       clearTimeout(p._enterTimer);
       // Comfortably longer than --dur-page, so this only ever fires as the backstop
@@ -176,35 +237,84 @@ window.Neurova.home = (function(){
     });
     // The sign-in page takes over the viewport, but only while it is the page on screen —
     // being signed out must not strip the chrome from the rest of the site.
-    document.body.classList.toggle('on-account', name === 'account');
+    document.body.classList.toggle('on-account', view === 'account');
     // The sign-in takeover is keyed on this class, so the panel has to be re-rendered
     // after it changes. Without this, arriving at the account page by navigation left
     // the full-screen treatment off, and arriving by redirect applied it from a stale
     // reading taken before the class was set.
     if(window.Neurova.refreshAccountPanel) window.Neurova.refreshAccountPanel();
     document.querySelectorAll('[data-nav]').forEach(a => a.classList.toggle('active', a.dataset.nav === name));
-    window.scrollTo(0, 0);
-    history.replaceState(null, '', '#' + name);
+    document.querySelectorAll('nav [data-nav]').forEach(a => {
+      if(a.dataset.nav === name) a.setAttribute('aria-current', 'page');
+      else a.removeAttribute('aria-current');
+    });
+    document.documentElement.classList.remove('auth-pending');
+
+    const changed = view !== shown;
+    shown = view;
+    if(changed || how !== 'stay') goToPlace(places[entryId] || 0);
+    if(moveFocus) focusHeading();
+
     // Reload every visit, not just the first. Sessions are written by running a test on
     // the Test menu, so the common path is to log something and then come straight here —
     // loading once per page load meant that new session was missing until a manual
     // refresh. The read is small and superseded loads discard themselves.
-    if(name === 'data'){
+    if(view === 'data'){
       dataChartReady = true;
       initDataChart();
     }
+    // For work that should only run while its page is on screen. page is null while
+    // waiting for sign-in, when none of them is.
+    window.dispatchEvent(new CustomEvent('neurova:page', { detail: { page: view === 'wait' ? null : view } }));
   }
 
-  function navigate(name){
-    showPage(name);
-    closeMobileNav();
-  }
-  window.Neurova.navigate = navigate;
-  document.querySelectorAll('[data-nav]').forEach(el => {
-    el.addEventListener('click', e => {
-      e.preventDefault();
-      navigate(el.dataset.nav);
-    });
+  const goToPage = name => showPage(name, 'push');
+  window.Neurova.goToPage = goToPage;
+  window.Neurova.navigate = goToPage;
+
+  // The account module calls this every time it learns who the visitor is, and once when
+  // accounts cannot be reached at all, which counts as signed out. `landOn` is for an
+  // emailed sign-in link, which has to end on the account page.
+  window.Neurova.settleIdentity = function(landOn){
+    window.Neurova.authSettled = true;
+    if(shown === null) return;   // the first page has yet to be chosen, and will see this
+    const dest = history.state && history.state.dest;
+    if(landOn && landOn !== page) showPage(landOn, 'replace');
+    else if(hasIdentity() && page === 'account' && dest) showPage(dest, 'replace');
+    else if(shown === 'wait' || (!hasIdentity() && !OPEN_PAGES.includes(page))) showPage(page, 'stay');
+  };
+
+  // One listener for every link that names a page, including the ones written in later.
+  // The keys that open a link in a new tab or window keep doing that.
+  document.addEventListener('click', e => {
+    if(e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    if(e.target.closest('.skip-link')){ e.preventDefault(); focusHeading(); return; }
+    const link = e.target.closest('[data-nav]');
+    if(!link) return;
+    e.preventDefault();
+    goToPage(link.dataset.nav);
+  });
+
+  // Back and Forward fire popstate; so does a hash typed into the address bar, which makes
+  // an entry with no state of its own.
+  window.addEventListener('popstate', () => showPage(pageInAddress(), 'pop'));
+
+  // Leaving the test menu leaves a live view the way its Back button does, which stops the
+  // glove from sending to a chart nobody can see.
+  window.addEventListener('neurova:page', e => {
+    if(e.detail.page === 'test-menu' || (appState !== 'EMG_DEBUG' && appState !== 'FLEX')) return;
+    document.querySelector('.screen.active [id$="BackBtn"]').click();
+  });
+
+  // The browser's own scroll restoration runs before the right page is up, so it is off
+  // while the site is running and handed back on the way out: on a reload it can then put
+  // the home page in place before any script has loaded.
+  history.scrollRestoration = 'manual';
+  window.addEventListener('pageshow', e => { if(e.persisted) history.scrollRestoration = 'manual'; });
+  window.addEventListener('pagehide', () => {
+    rememberPlace();
+    try{ sessionStorage.setItem(PLACES_KEY, JSON.stringify(places)); }catch(e){ /* storage unavailable */ }
+    history.scrollRestoration = 'auto';
   });
 
   // Deferred by one microtask rather than called inline. showPage() reaches forward into
@@ -213,158 +323,7 @@ window.Neurova.home = (function(){
   // declarations had executed and threw "Cannot access before initialization", leaving
   // the chart uninitialised on that one entry path. A microtask runs after the module
   // body finishes and before paint, so nothing is visibly delayed.
-  queueMicrotask(() => showPage((location.hash || '#home').slice(1)));
-  window.Neurova.goToPage = showPage;
-
-  // Until now nothing listened for this, so editing the hash by hand changed the address
-  // bar and nothing else -- the page only caught up on a reload. That is both a bug in
-  // its own right (the back button did nothing) and a hole in the gate, since the check
-  // above can only run on a navigation it is told about. showPage uses replaceState
-  // rather than pushState, so this fires for manual edits and for the browser's own
-  // back and forward, and never for our own navigations.
-  window.addEventListener('hashchange', () => {
-    showPage((location.hash || '#home').slice(1));
-  });
-
-  // ---------------- mobile hamburger nav ----------------
-  const hamburgerBtn = document.getElementById('hamburgerBtn');
-  const mobileNavPanel = document.getElementById('mobileNavPanel');
-
-  function openMobileNav(){
-    hamburgerBtn.classList.add('open');
-    hamburgerBtn.setAttribute('aria-expanded', 'true');
-    mobileNavPanel.classList.add('open');
-  }
-  function closeMobileNav(){
-    if(!hamburgerBtn || !mobileNavPanel) return;
-    hamburgerBtn.classList.remove('open');
-    hamburgerBtn.setAttribute('aria-expanded', 'false');
-    mobileNavPanel.classList.remove('open');
-  }
-  if(hamburgerBtn && mobileNavPanel){
-    hamburgerBtn.addEventListener('click', () => {
-      if(mobileNavPanel.classList.contains('open')) closeMobileNav();
-      else openMobileNav();
-    });
-  }
-
-  // ---------------- roadmap: featured card + grid, auto-cycling ----------------
-  const ROADMAP_TESTS = [
-    {
-      status: 'live', label: 'Live', title: 'Electrode contact check',
-      short: "Verifies electrode-to-skin contact is good before trusting anything else.",
-      long: "Calibrate against your own best-contact baseline, then verify the electrode's resistance is in range before every session starts. Nothing else on this list can be trusted without it.",
-      icon: `<circle cx="8" cy="20" r="3.4" stroke="var(--good)" stroke-width="1.8"/><circle cx="24" cy="20" r="3.4" stroke="var(--good)" stroke-width="1.8"/><path d="M11.5 20H20.5" stroke="var(--good)" stroke-width="1.8"/><path d="M12 10l3 3 6-7" stroke="var(--good)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>`
-    },
-    {
-      status: 'next', label: 'Next', title: 'Reaction-time test',
-      short: "A countdown, then a randomly-timed cue — timing the nerve signal, then the finger.",
-      long: "A countdown, then a randomly-timed cue — measuring how long the muscle's electrical signal takes to fire (premotor time), and then how long the finger takes to actually start moving (electromechanical delay).",
-      icon: `<circle cx="16" cy="18" r="9" stroke="var(--warn)" stroke-width="1.8"/><path d="M16 18V12" stroke="var(--warn)" stroke-width="1.8" stroke-linecap="round"/><path d="M16 18l4 3" stroke="var(--warn)" stroke-width="1.8" stroke-linecap="round"/><path d="M13 6H19" stroke="var(--warn)" stroke-width="1.8" stroke-linecap="round"/>`
-    },
-    {
-      status: 'next', label: 'Next', title: 'Baseline recording',
-      short: "Captures a short reference recording once contact reads good or better.",
-      long: "Once contact is confirmed good, captures a short reference recording of the tracked signal — the baseline every later session gets compared against to see whether things are trending toward recovery.",
-      icon: `<rect x="4" y="6" width="24" height="20" rx="3" stroke="var(--warn)" stroke-width="1.6"/><path d="M7 18 L11 18 L13 11 L16 23 L19 14 L21 18 L25 18" stroke="var(--warn)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>`
-    },
-    {
-      status: 'planned', label: 'Planned', title: 'Session logging',
-      short: "Bundles a test run's numbers with the contact quality it was measured under.",
-      long: "Each worn session is stored with its contact quality, timestamp, and signal summary, so a session measured under bad contact is never mistaken for — or compared directly against — one measured under good contact.",
-      icon: `<rect x="6" y="8" width="20" height="4.5" rx="1.5" stroke="var(--muted)" stroke-width="1.6"/><rect x="6" y="14.5" width="20" height="4.5" rx="1.5" stroke="var(--muted)" stroke-width="1.6"/><rect x="6" y="21" width="20" height="4.5" rx="1.5" stroke="var(--muted)" stroke-width="1.6"/>`
-    },
-    {
-      status: 'planned', label: 'Planned', title: 'Recovery tracking over time',
-      short: "Plots the same metric session by session to show trend, plateau, or a need for follow-up.",
-      long: "Sessions laid out across weeks to show whether signal strength and reaction timing are trending toward recovery, plateauing, or worth flagging to a clinician for a closer look.",
-      icon: `<path d="M5 23 L12 15 L17 19 L27 7" stroke="var(--muted)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M21 7H27V13" stroke="var(--muted)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>`
-    }
-  ];
-
-  const roadmapLayout = document.getElementById('roadmapLayout');
-  const testFeatured = document.getElementById('testFeatured');
-  const testGrid = document.getElementById('testGrid');
-  let roadmapIndex = 0;
-  let roadmapTimer = null;
-  const roadmapReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-  function roadmapIconSvg(icon){
-    return `<svg width="32" height="32" viewBox="0 0 32 32" fill="none">${icon}</svg>`;
-  }
-
-  function renderFeatured(){
-    const t = ROADMAP_TESTS[roadmapIndex];
-    const dots = ROADMAP_TESTS.map((_, i) =>
-      `<button class="roadmap-dot${i === roadmapIndex ? ' active' : ''}" data-idx="${i}" aria-label="Show ${ROADMAP_TESTS[i].title}"></button>`
-    ).join('');
-    testFeatured.innerHTML = `
-      <div class="test-featured-body" id="testFeaturedBody">
-        <div class="icon-wrap">${roadmapIconSvg(t.icon)}</div>
-        <span class="status-chip-sm st-${t.status}">${t.label}</span>
-        <h3>${t.title}</h3>
-        <p>${t.long}</p>
-      </div>
-      <div class="roadmap-dots">${dots}</div>`;
-    testFeatured.querySelectorAll('.roadmap-dot').forEach(dot => {
-      dot.addEventListener('click', () => selectRoadmap(parseInt(dot.dataset.idx, 10)));
-    });
-  }
-
-  function renderGrid(){
-    const others = ROADMAP_TESTS.map((t, i) => ({ t, i })).filter(x => x.i !== roadmapIndex);
-    testGrid.innerHTML = others.map(({ t, i }) => `
-      <button class="test-card" data-idx="${i}" type="button">
-        <div class="icon-wrap">${roadmapIconSvg(t.icon)}</div>
-        <span class="status-chip-sm st-${t.status}">${t.label}</span>
-        <h3>${t.title}</h3>
-        <p>${t.short}</p>
-      </button>`).join('');
-    testGrid.querySelectorAll('.test-card').forEach(card => {
-      card.addEventListener('click', () => selectRoadmap(parseInt(card.dataset.idx, 10)));
-    });
-  }
-
-  function renderRoadmap(){
-    renderFeatured();
-    renderGrid();
-  }
-
-  function selectRoadmap(idx){
-    if(idx === roadmapIndex) return;
-    const body = document.getElementById('testFeaturedBody');
-    const cards = testGrid.querySelectorAll('.test-card');
-    if(roadmapReducedMotion || !body){
-      roadmapIndex = idx;
-      renderRoadmap();
-    } else {
-      body.classList.add('fading');
-      cards.forEach(c => c.classList.add('fading'));
-      setTimeout(() => {
-        roadmapIndex = idx;
-        renderRoadmap();
-      }, 180);
-    }
-    restartRoadmapTimer();
-  }
-
-  function advanceRoadmap(){
-    selectRoadmap((roadmapIndex + 1) % ROADMAP_TESTS.length);
-  }
-
-  function restartRoadmapTimer(){
-    if(roadmapTimer) clearInterval(roadmapTimer);
-    if(roadmapReducedMotion) return;
-    roadmapTimer = setInterval(advanceRoadmap, 8000);
-  }
-
-  if(testFeatured && testGrid){
-    renderRoadmap();
-    restartRoadmapTimer();
-    roadmapLayout.addEventListener('mouseenter', () => { if(roadmapTimer) clearInterval(roadmapTimer); });
-    roadmapLayout.addEventListener('mouseleave', () => restartRoadmapTimer());
-  }
-
+  queueMicrotask(() => showPage(pageInAddress(), 'stay'));
 
   // ---------------- serial support check ----------------
   const serialSupported = 'serial' in navigator;
@@ -489,7 +448,7 @@ window.Neurova.home = (function(){
         if(hex === DEV_HASH) devSet(DEV_KEY, true);
       }catch(e){ /* no subtle crypto, no unlock */ }
       // Strip the token whether or not it matched, so a wrong guess leaves no trace either.
-      try{ history.replaceState(null, '', location.pathname + location.hash); }catch(e){}
+      try{ history.replaceState(history.state, '', location.pathname + location.hash); }catch(e){}
     }
     if(!devGet(DEV_KEY)) return;
     installDevCapture();
@@ -2458,55 +2417,7 @@ window.Neurova.home = (function(){
     try{ return localStorage.getItem(HAS_ACCOUNT_KEY) === '1'; }catch(e){ return false; }
   }
 
-  // Releases the pre-paint gate from <head>. Called once routing is settled, whichever
-  // way it resolved — including when Firebase is not configured at all, since the site
-  // must never depend on an auth answer that is not coming.
-  function revealSite(){
-    document.documentElement.classList.remove('auth-pending');
-  }
-
   let initialAuthResolved = false;
-  let sentToSignIn = false;   // true when this visit was routed to the account page
-
-  // Runs once, on the first auth state Firebase reports after it has checked for a
-  // persisted session. Signed in -- as a full account or as a guest -- the visitor is
-  // left wherever they were heading. Signed out, they are sent to sign in, to sign-up if
-  // this browser has never seen an account and to log-in if it has.
-  //
-  // This used to carry two escape hatches, and each one defeated the gate by itself: a
-  // once-per-browser-session flag, so the second visit to any page sailed through, and an
-  // exemption for any URL carrying a hash, on the reasoning that a shared link is a
-  // deliberate destination. The second was the larger hole -- it meant typing #data was
-  // not merely tolerated but was the documented way past the sign-in screen. A deliberate
-  // destination is now honoured by remembering it and going there after sign-in, which
-  // gets the visitor to the same page without leaving the door open to do it.
-  function routeOnFirstResolve(user){
-    if(user){ if(!user.isAnonymous) rememberHasAccount(); revealSite(); return; }
-
-    // No once-per-session reprieve any more. It used to return early if the sign-in
-    // screen had already been shown this session, which is precisely what made
-    // "Switch to desktop version" a way in: that link is an ordinary href to the other
-    // HTML file, so it reloaded the site with the flag already set and sailed straight
-    // past. Typing either filename did the same. The flag is gone; the gate in
-    // showPage now holds on every load and every navigation.
-
-    // Hold on to where they were trying to go before we overwrite it with the sign-in
-    // screen, so signing in can finish the journey instead of dumping them on Home.
-    const landing = (location.hash || '#home').slice(1);
-    // A public landing is left alone. Bouncing it was what answered every crawler, and
-    // every first-time visitor, with the sign-in form instead of the site.
-    if(landing === '' || (window.Neurova.isPublicPage && window.Neurova.isPublicPage(landing))){
-      revealSite(); return;
-    }
-    if(window.Neurova.rememberDestination) window.Neurova.rememberDestination(landing);
-
-    authMode = hasAccountBefore() ? 'login' : 'signup';
-    sentToSignIn = true;
-    // goToPage sets on-account and re-renders the panel itself, in that order.
-    if(window.Neurova.goToPage) window.Neurova.goToPage('account');
-    else renderAccountPanel();
-    revealSite();   // last, so the sign-in page is what appears rather than the home page
-  }
 
   window.Neurova.refreshAccountPanel = () => renderAccountPanel();
   window.Neurova.getUser = () => currentUser;
@@ -2778,7 +2689,6 @@ window.Neurova.home = (function(){
     if(!email){
       authFlow = 'confirmEmail';
       renderAccountPanel();
-      if(window.Neurova.goToPage) window.Neurova.goToPage('account');
       return true;
     }
     await finishLinkSignIn(email);
@@ -2791,7 +2701,7 @@ window.Neurova.home = (function(){
       try{ localStorage.removeItem(EMAIL_FOR_LINK_KEY); }catch(e){}
       // Strip the one-time code out of the address bar so a reload or a shared URL cannot
       // replay it.
-      history.replaceState(null, '', location.pathname + '#account');
+      history.replaceState(history.state, '', location.pathname + '#account');
       authFlow = 'credentials';
       authError = '';
     }catch(err){
@@ -3727,7 +3637,7 @@ window.Neurova.home = (function(){
       document.getElementById('guestSignInBtn').addEventListener('click', signInAsGuest);
       // The link screen cannot tell a new account from a returning one -- the same email
       // does both jobs. A browser that has never held an account is treated as a sign-up,
-      // which is the same signal routeOnFirstResolve uses to pick its opening mode.
+      // which is the same signal that picks the opening form for a signed-out visitor.
       // Passing the handler directly would hand the click Event in as isSigningUp, and an
       // Event is truthy, so every log-in would raise the dialog too.
       const linkIsSignup = !hasAccountBefore();
@@ -3912,7 +3822,10 @@ window.Neurova.home = (function(){
     const slots = document.querySelectorAll('[data-upsell]');
     if(!slots.length) return;
     const guest = isGuest();
-    const show = firebaseReady && (guest || !currentUser);
+    // Before sign-in answers, a browser that has never held an account is taken to be signed
+    // out, so the prompt is there from the start instead of pushing the page down later.
+    const signedOut = !currentUser && (window.Neurova.authSettled || !hasAccountBefore());
+    const show = firebaseReady && (guest || signedOut);
     const lead = guest ? "You're a guest." : "You're not signed in.";
     slots.forEach(slot => {
       if(!show){ slot.innerHTML = ''; return; }
@@ -3961,6 +3874,7 @@ window.Neurova.home = (function(){
   }
 
   if(firebaseReady && auth){
+    renderGuestUpsells();
     auth.onAuthStateChanged(user => {
       const previousUid = currentUser ? currentUser.uid : null;
       currentUser = user;
@@ -3980,40 +3894,24 @@ window.Neurova.home = (function(){
       if(window.Neurova.refreshDataPage) window.Neurova.refreshDataPage();
       if(user) loadSavedCalibrationForCurrentUser();
 
-      // Until Firebase answers, "no user" and "not asked yet" are the same thing, so
-      // the gate stays open and the document stays hidden behind .auth-pending. From
-      // here a missing user really does mean signed out.
-      window.Neurova.authSettled = true;
+      if(user && !user.isAnonymous) rememberHasAccount();
 
+      // From here a missing user really does mean signed out, so the pages that were
+      // waiting to know can be decided. An emailed sign-in link is finished first, because
+      // until it is, the answer is about to change.
       if(!initialAuthResolved){
         initialAuthResolved = true;
-        // Arriving on a sign-in link takes priority: it is already a destination, and
-        // routing the visitor to the sign-in page would throw the code away.
-        completeEmailLinkSignIn().then(handled => {
-          if(handled){ revealSite(); return; }
-          routeOnFirstResolve(user);
-        }).catch(() => routeOnFirstResolve(user));
-      } else if(user){
-        if(!user.isAnonymous) rememberHasAccount();
-        // They only landed on this page because they were signed out. Now that they are
-        // not, finish the journey the gate interrupted -- back to the page they actually
-        // asked for, or Home if they came in through the front door.
-        if(sentToSignIn){
-          sentToSignIn = false;
-          const dest = window.Neurova.takeDestination ? window.Neurova.takeDestination() : null;
-          if(window.Neurova.goToPage) window.Neurova.goToPage(dest || 'home');
-        }
+        completeEmailLinkSignIn().catch(() => false)
+          .then(handled => window.Neurova.settleIdentity(handled ? 'account' : null));
       } else {
-        // Signed out part-way through. Re-run the current route so the gate closes
-        // behind them instead of leaving the last signed-in page on screen.
-        if(window.Neurova.goToPage) window.Neurova.goToPage((location.hash || '#home').slice(1));
+        window.Neurova.settleIdentity();
       }
     });
   } else {
     renderAccountPanel();
     renderDataAuthBanner();
     renderGuestUpsells();
-    revealSite();
+    window.Neurova.settleIdentity();
   }
 
   // ---------------- contact form ----------------

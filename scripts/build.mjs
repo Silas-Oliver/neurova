@@ -7,7 +7,7 @@
 //   the sitemap gets each page's date.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { cp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
 import { build, minifySync } from 'vite';
@@ -80,6 +80,10 @@ let worker = await read('sw.js');
 worker = swap(worker, "const RELEASE = '';", `const RELEASE = '${release}';`, 'sw.js');
 worker = swap(worker, 'const FILES = [];', `const FILES = ${JSON.stringify([...kept])};`, 'sw.js');
 await write('sw.js', minify('sw.js', worker));
+
+// The developer panel reads the glove's commands from the firmware itself.
+const firmware = 'firmware/ContactTest-Final/ContactTest-Final.ino';
+await cp(firmware, resolve('dist', firmware));
 
 // The sitemap. A page is as new as the last commit to what is in it.
 const SOURCES = { '/': ['index.html', 'src'], '/privacy.html': ['public/privacy.html'], '/terms.html': ['public/terms.html'] };

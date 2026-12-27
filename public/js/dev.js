@@ -148,7 +148,7 @@
           <button class="devbar-btn" data-act="inject">INJECT</button>
         </div>
         <div class="devbar-verdicts">
-          <button class="devbar-btn" data-verdict="NONE">None</button>
+          <button class="devbar-btn" data-verdict="NO_CONTACT">None</button>
           <button class="devbar-btn" data-verdict="POOR">Poor</button>
           <button class="devbar-btn" data-verdict="MARGINAL">Marginal</button>
           <button class="devbar-btn" data-verdict="GOOD">Good</button>
@@ -167,7 +167,7 @@
       <div class="devbar-pane" data-pane="data">
         <h4>Baseline</h4>
         <div class="devbar-field">
-          <input data-f="base" placeholder="812000" spellcheck="false">
+          <input data-f="base" placeholder="109000" spellcheck="false">
           <button class="devbar-btn" data-act="base">SET</button>
         </div>
         <div class="devbar-hint">Sends SETBASELINE, skipping a calibration run.</div>
@@ -224,7 +224,6 @@
         </div>
         <h4>States</h4>
         <div class="devbar-row"><span>Hold auth gate</span><button class="devbar-btn" data-act="hold">OFF</button></div>
-        <div class="devbar-row"><span>Preview as guest</span><button class="devbar-btn" data-act="guest">OFF</button></div>
         <div class="devbar-row"><span>Layout overlay</span><button class="devbar-btn" data-act="grid">OFF</button></div>
         <div class="devbar-hint">Guest preview re-renders the account and data views only, so it is a partial picture.</div>
         <h4>Open at a size</h4>
@@ -281,14 +280,16 @@
      temporal dead zone when refresh() first runs, throwing before the click handler
      is ever attached. */
   let holding = false, holdTimer = null;
-  let guesting = false, realGetUser = null;
   let gridOn = false;
 
   /* ---- readouts ------------------------------------------------------------------ */
-  function refresh(){
+  function authState(){
     const user = N.getUser && N.getUser();
+    return user ? (user.isAnonymous ? 'guest' : 'signed in') : (N.authSettled ? 'signed out' : 'pending');
+  }
+  function refresh(){
     f('build').textContent = N.build || 'unversioned';
-    f('auth').textContent = user ? 'signed in' : (N.authSettled ? 'guest' : 'pending');
+    f('auth').textContent = authState();
     f('transport').textContent = D.isConnected() ? (D.linkKind() || 'connected') : 'not connected';
     // Last six of the uid, not the address. Enough to tell two accounts apart -- which is
     // the failure mode when per-account data looks present on one device and not another
@@ -301,7 +302,7 @@
     const sim = D.get(D.keys.sim), ble = D.get(D.keys.ble);
     act('sim').textContent = sim ? 'ON' : 'OFF'; act('sim').classList.toggle('on', !!sim);
     act('ble').textContent = ble ? 'ON' : 'OFF'; act('ble').classList.toggle('on', !!ble);
-    $('.devbar-dot').classList.toggle('warn', !!(sim || ble || guesting || holding || gridOn));
+    $('.devbar-dot').classList.toggle('warn', !!(sim || ble || holding || gridOn));
   }
   refresh();
   setInterval(refresh, 2000);
@@ -315,6 +316,7 @@
   const pageSel = f('page');
   Array.from(document.querySelectorAll('[id^="page-"]')).forEach(p => {
     const id = p.id.replace(/^page-/, '');
+    if(id === 'wait') return;   // shown by the sign-in check, not a page to go to
     const o = document.createElement('option'); o.value = id; o.textContent = id;
     pageSel.appendChild(o);
   });
@@ -322,12 +324,11 @@
   /* ---- shared context -----------------------------------------------------------
      What the diagnostics copy on Status reports. */
   function context(){
-    const user = N.getUser && N.getUser();
     return {
       page: (location.hash || '#home').replace('#', '') || 'home',
       build: N.build || 'unversioned',
       viewport: window.innerWidth + 'x' + window.innerHeight,
-      auth: user ? 'signed in' : (N.authSettled ? 'guest' : 'pending'),
+      auth: authState(),
       transport: D.isConnected() ? (D.linkKind() || 'connected') : 'not connected',
       flags: [D.get(D.keys.sim) && 'sim', D.get(D.keys.ble) && 'ble'].filter(Boolean).join(' ') || 'none',
       at: new Date().toISOString()
@@ -335,14 +336,15 @@
   }
 
   /* ---- command palette -----------------------------------------------------------
-     Parsed out of the firmware source at runtime rather than copied into a list here,
+     Parsed out of the firmware source at runtime (scripts/build.mjs puts a copy of it in
+     the site) rather than copied into a list here,
      so the palette cannot drift away from what the board actually accepts. */
   let fwCommands = null;
   async function palette(){
     const box = f('palette');
     if(fwCommands) return paint();
     try{
-      const res = await fetch('firmware/ContactTest-Final/ContactTest-Final.ino');
+      const res = await fetch('/firmware/ContactTest-Final/ContactTest-Final.ino');
       if(!res.ok) throw new Error('HTTP ' + res.status);
       const src = await res.text();
       const exact = [], seen = {};
@@ -369,15 +371,33 @@
 
   /* ---- scenarios -----------------------------------------------------------------
      Lines the board would send, injected on the real timings. Everything downstream is
-     driven by handleIncomingLine, so these exercise the genuine UI path. */
+     driven by handleIncomingLine, so these exercise the genuine UI path. The page reads a
+     result only while a run is going, so one has to be started first. */
+  // Good samples out of ten, and an average, for each verdict. Lower resistance is firmer.
+  const VERDICTS = {
+    NO_CONTACT: { good: 0,  avg: 'N/A' },
+    POOR:       { good: 3,  avg: '310000' },
+    MARGINAL:   { good: 6,  avg: '190000' },
+    GOOD:       { good: 8,  avg: '142000' },
+    EXCELLENT:  { good: 10, avg: '112000' }
+  };
+  const counts = (name) => {
+    const good = VERDICTS[name].good, rest = 10 - good;
+    return name === 'NO_CONTACT' ? [good, 0, rest] : [good, rest, 0];
+  };
+  function needsRun(kind){
+    if(D.running() === kind) return false;
+    say('board', 'Start a ' + kind + ' first.', true);
+    return true;
+  }
   const SCENES = {
     calib: [[0,'CONFIG:100000:5.00'],[200,'Hold still \u2014 sampling contact.'],
             [700,'sample 1 of 3'],[1400,'sample 2 of 3'],[2100,'sample 3 of 3'],
-            [2800,'CALIBRATION_RESULT:done:812000']],
-    fail:  [[0,'Running contact test.'],[600,'TEST_RESULT:NONE:0,2,8:N/A']],
-    noisy: [[0,'Running contact test.'],[500,'sample 1 of 10'],[900,'sample 2 of 10'],
-            [1300,'TEST_RESULT:MARGINAL:5,5,0:94000']],
-    drop:  [[0,'Running contact test.'],[500,'sample 1 of 10'],[900,'__DROP__']]
+            [2800,'CALIBRATION_RESULT:done:109000']],
+    fail:  [[0,'Running contact test.'],[600,'TEST_RESULT:NO_CONTACT:0,2,8:N/A']],
+    noisy: [[0,'Running contact test.'],[500,'Sample 1/10'],[900,'Sample 2/10'],
+            [1300,'TEST_RESULT:MARGINAL:5,5,0:190000']],
+    drop:  [[0,'Running contact test.'],[500,'Sample 1/10'],[900,'__DROP__']]
   };
   async function playScene(name){
     const steps = SCENES[name]; if(!steps) return;
@@ -385,7 +405,7 @@
     for(const [delay, line] of steps){
       const wait = delay - (Date.now() - t0);
       if(wait > 0) await new Promise(r => setTimeout(r, wait));
-      if(line === '__DROP__'){ if(D.isConnected()) await D.disconnect(); else D.inject('DISCONNECTED'); }
+      if(line === '__DROP__'){ await D.disconnect(); }
       else D.inject(line);
     }
   }
@@ -515,10 +535,9 @@
     const v = e.target.closest('[data-verdict]');
     if(v){
       const name = v.getAttribute('data-verdict');
-      const good = { NONE:0, POOR:3, MARGINAL:6, GOOD:8, EXCELLENT:10 }[name];
-      const avg = { NONE:'N/A', POOR:'9000', MARGINAL:'24000', GOOD:'142000', EXCELLENT:'310000' }[name];
-      D.inject(`TEST_RESULT:${name}:${good},${10 - good},0:${avg}`);
-      say('board', 'Injected ' + name.toLowerCase() + '.');
+      if(needsRun('contact test')) return;
+      D.inject(`TEST_RESULT:${name}:${counts(name)}:${VERDICTS[name].avg}`);
+      say('board', 'Injected ' + v.textContent.toLowerCase() + '.');
       return;
     }
     const cmd = e.target.closest('[data-cmd]');
@@ -535,6 +554,7 @@
     const scene = e.target.closest('[data-scene]');
     if(scene){
       const name = scene.getAttribute('data-scene');
+      if(needsRun(name === 'calib' ? 'calibration' : 'contact test')) return;
       say('board', 'Playing ' + scene.textContent + '\u2026');
       playScene(name); return;
     }
@@ -631,24 +651,24 @@
         const weeks = Math.max(1, Math.min(104, parseInt(f('seed-w').value, 10) || 12));
         const shape = f('seed-shape').value;
         b.disabled = true; b.textContent = '...';
-        const baseline = 812000, span = weeks * 7 * 864e5, start = Date.now() - span;
+        const baseline = 109000, span = weeks * 7 * 864e5, start = Date.now() - span;
         let ok = 0;
         for(let i = 0; i < n; i++){
           const t = i / Math.max(1, n - 1);
-          // Ratio of reading to baseline. Good contact sits above 1.5x; improving walks up
+          // Ratio of reading to baseline. Good contact sits below 1.5x; improving comes down
           // from marginal, flat hovers, noisy keeps the mean but widens the spread.
-          const drift = shape === 'improving' ? 1.1 + t * 0.9 : 1.55;
+          const drift = shape === 'improving' ? 1.9 - t * 0.85 : 1.35;
           const spread = shape === 'noisy' ? 0.42 : 0.1;
-          const ratio = Math.max(0.6, drift + (Math.random() - 0.5) * 2 * spread);
+          const ratio = Math.max(0.9, drift + (Math.random() - 0.5) * 2 * spread);
           const avg = baseline * ratio;
-          const verdict = ratio >= 1.9 ? 'EXCELLENT' : ratio >= 1.5 ? 'GOOD'
-                        : ratio >= 1.15 ? 'MARGINAL' : ratio >= 0.9 ? 'POOR' : 'NONE';
-          const good = { NONE:0, POOR:3, MARGINAL:6, GOOD:8, EXCELLENT:10 }[verdict];
+          const verdict = ratio <= 1.15 ? 'EXCELLENT' : ratio <= 1.5 ? 'GOOD'
+                        : ratio <= 1.9 ? 'MARGINAL' : 'POOR';
+          const [good, poor, none] = counts(verdict);
           const at = start + span * t + (Math.random() - 0.5) * 36e5;
           const row = {
             type: 'contact', verdict: verdict,
             avgResistanceOhms: Math.round(avg), baselineOhms: baseline,
-            good: good, poor: 10 - good, none: 0
+            goodCount: good, poorCount: poor, noneCount: none
           };
           row[SEED_TAG] = true;
           if(await N.seedSession(row, at)) ok++;
@@ -747,17 +767,6 @@
           document.documentElement.classList.remove('auth-pending');
           say('view', 'Released.');
         }
-        refresh();
-      }
-
-      else if(a === 'guest'){
-        guesting = !guesting;
-        b.textContent = guesting ? 'ON' : 'OFF'; b.classList.toggle('on', guesting);
-        if(guesting){ realGetUser = N.getUser; N.getUser = () => null; }
-        else if(realGetUser){ N.getUser = realGetUser; realGetUser = null; }
-        if(N.refreshAccountPanel) N.refreshAccountPanel();
-        if(N.refreshDataPage) N.refreshDataPage();
-        say('view', guesting ? 'Showing the guest view.' : 'Restored.');
         refresh();
       }
 

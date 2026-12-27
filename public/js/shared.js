@@ -2126,7 +2126,11 @@ window.Neurova.home = (function(){
       session.fixedResistorOhms = boardConfig.fixedResistorOhms;
       session.adcReferenceV = boardConfig.adcReferenceV;
     }
-    window.Neurova.logSession(session).then(saved => { if(saved) reloadHistory(); else onFailed(); }, onFailed);
+    window.Neurova.logSession(session).then(saved => {
+      if(!saved){ onFailed(); return; }
+      reloadHistory();
+      if(document.getElementById('page-data').classList.contains('page-active')) window.Neurova.refreshDataPage();
+    }, onFailed);
   }
 
   function limitSilence(){
@@ -2792,6 +2796,7 @@ window.Neurova.home = (function(){
       isConnected: () => !!link,
       linkKind: () => link && link.kind,
       disconnect: () => disconnectSerial(),
+      running: () => calibrating ? 'calibration' : testing ? 'contact test' : null,
       getBoardConfig: () => boardConfig && Object.assign({}, boardConfig),
       setBoardConfig: (fixed, ref) => {
         boardConfig = { fixedResistorOhms: Number(fixed), adcReferenceV: Number(ref) };
@@ -4887,7 +4892,8 @@ window.Neurova.home = (function(){
       const message = msgEl.value.trim();
 
       if(!name) return fail('Add your name, so it is clear who this is from.', nameEl);
-      if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fail('That email address does not look right, and a reply would not reach you.', emailEl);
+      // The browser's own check catches the slips, such as two dots; the pattern asks for a full domain.
+      if(!emailEl.checkValidity() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fail('That email address does not look right, and a reply would not reach you.', emailEl);
       if(!message) return fail('Write a message first.', msgEl);
       if(message.length > MAX_MESSAGE) return fail(`Keep it under ${MAX_MESSAGE.toLocaleString()} characters. This one is ${message.length.toLocaleString()}.`, msgEl);
       if(message.length < 10) return fail('Add a bit more than that — a sentence or two is plenty.', msgEl);

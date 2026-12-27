@@ -102,7 +102,7 @@
   }
   .topnav{flex-wrap:wrap; row-gap:8px;}
   .topbar-right{display:flex; align-items:center; gap:14px; flex:none;}
-  .brand{display:flex; align-items:center; gap:10px; font-weight:600; font-size:16px;}
+  .brand{display:flex; align-items:center; gap:10px; font-weight:600; font-size:16px; text-decoration:none;}
   .brand-mark{width:20px; height:20px; flex:none;}
   .topnav{display:flex; align-items:center; gap:22px; font-size:14px; color:var(--muted);}
   .topnav a{text-decoration:none;}
@@ -421,7 +421,7 @@
   /* ---------- section shared ---------- */
   section{padding:56px 0;}
   .section-head{max-width:56ch; margin-bottom:36px;}
-  .section-head h2{font-size:28px;}
+  .section-head :is(h1, h2){font-size:28px;}
   .section-head p{color:var(--muted); margin-top:10px; font-size:15px;}
 
   /* how it works */
@@ -829,7 +829,7 @@
     display:grid; grid-template-columns:minmax(0,1fr) minmax(0,520px);
     gap:64px; align-items:center;
   }
-  .contact-intro h2{
+  .contact-intro h1{
     font-size:clamp(44px, 6.5vw, 92px);
     line-height:0.95; letter-spacing:-0.04em; margin:0;
   }
@@ -859,7 +859,7 @@
      at 92px it would push the form itself below the fold. */
   @media (max-width:900px){
     .contact-layout{grid-template-columns:1fr; gap:26px; align-items:start;}
-    .contact-intro h2{font-size:clamp(32px, 8vw, 42px); line-height:1.05;}
+    .contact-intro h1{font-size:clamp(32px, 8vw, 42px); line-height:1.05;}
     .contact-intro p{font-size:15.5px; max-width:none;}
   }
   .auth-error{
@@ -1057,7 +1057,7 @@
     .app .eyebrow{ font-size:12px; letter-spacing:0.04em; }
 
     /* Grouped-list section headers: small, uppercase, inset, quiet. */
-    .app .section-head h2{ font-size:20px; }
+    .app .section-head :is(h1, h2){ font-size:20px; }
     .app .section-head{ padding-inline:2px; }
 
     /* Cards become inset grouped rows: white on grey, generously rounded, no hard borders. */
@@ -1452,7 +1452,7 @@
       letter-spacing:0.16em;
       text-transform:uppercase;
     }
-    .app .section-head h2{
+    .app .section-head :is(h1, h2){
       font-size:44px;
       line-height:1.05;
       letter-spacing:-0.03em;
@@ -1792,12 +1792,12 @@
   /* The heading sits on the page, above the panel, rather than inside it. A heading
      inside a filled box reads as that box's label; outside, it is the page's. */
   .ec-intro{ padding:52px 0 var(--ec-gap-tight); }
-  .ec-intro h1, .ec-intro h2{
+  .ec-intro h1{
     font-size:clamp(40px, 7.5vw, 118px);
     line-height:0.98; letter-spacing:-0.045em; font-weight:700;
     margin:0; color:var(--ink);
   }
-  .ec-intro h1 .muted-line, .ec-intro h2 .muted-line{ color:var(--muted); }
+  .ec-intro h1 .muted-line{ color:var(--muted); }
 
   .ec-hero{
     position:relative; overflow:hidden; isolation:isolate;
@@ -1970,7 +1970,7 @@
     .ec-hero{ padding:40px 28px 56px; min-height:0; }
     /* The headline wraps at phone widths whatever the size, and 0.98 leading on a
        wrapped line reads as cramped rather than tight. */
-    .ec-intro h1, .ec-intro h2{ line-height:1.06; }
+    .ec-intro h1{ line-height:1.06; }
     .ec-hero-body{ padding-right:0; }
     .ec-hero-brand{ font-size:30px; margin-bottom:14px; }
     .ec-hero-lead{ font-size:20px; max-width:none; }
@@ -2054,8 +2054,7 @@
 
   /* The second line reads as the point on every page, so it carries the brand colour
      rather than the grey it had, which only said "less important than the line above". */
-  #page-test-menu .ec-intro h1 .muted-line,
-  #page-test-menu .ec-intro h2 .muted-line{ color:var(--primary); }
+  #page-test-menu .ec-intro h1 .muted-line{ color:var(--primary); }
 
   /* ---- test menu: the home page's treatment, carried through ----
      The page was a grey full-bleed band holding a 28px heading and a white card with
@@ -2083,7 +2082,7 @@
     display:block; font-family:'IBM Plex Mono', monospace; font-size:11px;
     font-weight:600; letter-spacing:0.18em; color:var(--primary); margin-bottom:14px;
   }
-  #page-test-menu .ec-intro h2{
+  #page-test-menu .ec-intro h1{
     font-size:clamp(32px, 4.4vw, 64px);
     /* -0.045em is set for display sizes; at 56px it reads cramped. */
     letter-spacing:-0.035em; line-height:1.03;

@@ -158,28 +158,30 @@
   </div>
 </noscript>
 
-<div class="site-header">
+<a class="skip-link" href="#content">Skip to content</a>
+
+<header class="site-header">
   <div class="topbar">
-    <div class="brand" style="cursor:pointer;" data-nav="home">
-      <svg class="brand-mark" viewBox="0 0 24 24" width="26" height="26" fill="none">
+    <a class="brand" href="#home" data-nav="home">
+      <svg class="brand-mark" viewBox="0 0 24 24" width="26" height="26" fill="none" aria-hidden="true">
         <circle cx="6" cy="12" r="3" stroke="#2f6e63" stroke-width="1.6"/>
         <circle cx="18" cy="12" r="3" stroke="#2f6e63" stroke-width="1.6"/>
         <path d="M9 12H15" stroke="#2f6e63" stroke-width="1.6"/>
       </svg>
       Neurova
-    </div>
-    <div class="topnav">
+    </a>
+    <nav class="topnav" aria-label="Main">
       <a href="#home" data-nav="home">Home</a>
       <a href="#test-menu" data-nav="test-menu">Test menu</a>
       <a href="#data" data-nav="data">Data</a>
       <a href="#specs" data-nav="specs">Specs / About</a>
       <a href="#contact" data-nav="contact">Contact</a>
       <a href="#account" data-nav="account">Account</a>
-    </div>
+    </nav>
     <div class="topbar-right">
       <div class="status-chip">
         <span class="status-dot" id="topStatusDot"></span>
-        <span id="topStatusText">No device connected</span>
+        <span id="topStatusText">No glove connected</span>
       </div>
       <button class="hamburger" id="hamburgerBtn" aria-label="Open menu" aria-expanded="false" aria-controls="mobileNavPanel">
         <span></span><span></span><span></span>
@@ -198,7 +200,7 @@
   </div>
 </div>
 
-<main class="wrap">
+<main class="wrap" id="content">
 
 <!-- The home page is a React app, in src/home. The build draws it into this element, so
      the text is in the page before any script runs; React then takes it over. -->
@@ -211,7 +213,7 @@
     <div class="wrap">
       <div class="ec-intro">
         <span class="page-eyebrow">TEST MENU</span>
-        <h2>Your Hand Recovers.<br><span class="muted-line">The Glove Proves It.</span></h2>
+        <h1>Your Hand Recovers.<br><span class="muted-line">The Glove Proves It.</span></h1>
         <p class="ec-intro-lead">Everything here reads live off the hand you're wearing it on.</p>
       </div>
 
@@ -473,7 +475,7 @@
   <section>
     <div class="wrap" style="padding-top:56px; padding-bottom:56px;">
       <div class="section-head">
-        <h2>Recovery data</h2>
+        <h1>Recovery data</h1>
         <p>Every calibration and contact test you run while signed in is saved to your account with the date and the circuit it was measured through. This is that history.</p>
       </div>
       <div id="dataAuthBanner"></div>
@@ -499,7 +501,7 @@
   <section>
     <div class="wrap" style="padding-top:56px; padding-bottom:56px;">
       <div class="section-head">
-        <h2>Specs / About</h2>
+        <h1>Specs / About</h1>
         <p>A wearable peripheral nerve recovery tracking glove. Electrode contact is measured on every session, calibrated per person, and tracked over time.</p>
       </div>
 
@@ -574,7 +576,7 @@
     <div class="wrap" style="padding-top:64px; padding-bottom:40px;">
       <div class="contact-layout">
         <div class="contact-intro">
-          <h2>Contact</h2>
+          <h1>Contact</h1>
           <p>Questions about the glove, the measurements, or the project itself. Every message is read and answered directly.</p>
         </div>
 
@@ -607,7 +609,7 @@
   <section>
     <div class="wrap" style="padding-top:56px; padding-bottom:56px; max-width:520px; margin:0 auto;">
       <div class="section-head">
-        <h2>Account</h2>
+        <h1>Account</h1>
         <p>Your calibration baseline and session history, kept with this account on every device you sign in on.</p>
       </div>
       <div id="accountPanel"></div>

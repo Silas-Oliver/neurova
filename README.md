@@ -1,6 +1,6 @@
 <p align="center">
   <a href="https://neurovatech.me">
-    <img src=".github/banner.svg" alt="Neurova Reach — electrode contact measurement for surface EMG" width="100%">
+    <img src="design/brand/banner.svg" alt="Neurova Reach — electrode contact measurement for surface EMG" width="100%">
   </a>
 </p>
 
@@ -179,10 +179,15 @@ rather than merely detaching it.
 ## Repository
 
 ```
-firmware/     Arduino sketch, wiring reference, staged build and diagnostic notes
-shared.js     Transport seam, accounts, charting, routing
-shared.css    Styling, layout and the motion system
-*.html        Application layouts and the standalone legal pages
+*.html        The application, the standalone legal pages and redirects from old addresses
+css/          Styling, layout and the motion system
+js/           Transport seam, accounts, charting, routing
+img/          Artwork used inside the application
+icons/        Home screen icons
+firmware/     Arduino sketches, one folder each, and the script that flashes the board
+  docs/       Wiring reference, staged build and diagnostic notes
+design/       Sources for the banner and link preview card, and the glove render scripts
+docs/         Project planning notes
 ```
 
 ## Explore

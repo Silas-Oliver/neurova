@@ -15,12 +15,15 @@ FONTS = {
     "IBMPlexMono-Medium.ttf":
         "https://github.com/IBM/plex/raw/master/packages/plex-mono/fonts/complete/ttf/IBMPlexMono-Medium.ttf",
 }
+# Everything is read from and written to this folder, wherever the script is run from.
+OUT = os.path.dirname(os.path.abspath(__file__))
+os.chdir(OUT)
+
 for name, url in FONTS.items():
     if not os.path.exists(name):
         print("fetching", name)
         urllib.request.urlretrieve(url, name)
 
-OUT = "/Users/oliverfamily/Documents/GitHub/Neurova/.github"
 _cache = {}
 
 def load(path, wght=None):

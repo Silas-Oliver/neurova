@@ -10,7 +10,7 @@
 # The IDE's Serial Monitor holds the port open, so close that tab before running this.
 set -e
 CLI="/Applications/Arduino IDE.app/Contents/Resources/app/lib/backend/resources/arduino-cli"
-SKETCH="$HOME/Documents/Arduino/ContactTest-Final"   # symlinks to firmware/ in this repo
+SKETCH="$(cd "$(dirname "$0")" && pwd)/ContactTest-Final"
 FQBN="arduino:avr:uno"
 PORT="${1:-$(ls /dev/cu.usbmodem* 2>/dev/null | head -1)}"
 

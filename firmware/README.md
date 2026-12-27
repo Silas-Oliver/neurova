@@ -1,17 +1,17 @@
 # Firmware
 
-`ContactTest-Final.ino` is the Arduino Uno sketch for the electrode contact check and EMG
-streaming. It is the file the Arduino IDE actually opens and compiles: the sketchbook entry
+`ContactTest-Final/` holds the Arduino Uno sketch for the electrode contact check and EMG
+streaming. Its `.ino` is the file the Arduino IDE actually opens and compiles: the sketchbook entry
 at `~/Documents/Arduino/ContactTest-Final/ContactTest-Final.ino` is a symlink pointing here,
 so edits made in the IDE land in this repository with no copying step to forget.
 
 If that symlink is ever lost (a fresh machine, a sketchbook move), recreate it with:
 
-    ln -s "$PWD/firmware/ContactTest-Final.ino" \
+    ln -s "$PWD/firmware/ContactTest-Final/ContactTest-Final.ino" \
       ~/Documents/Arduino/ContactTest-Final/ContactTest-Final.ino
 
-Arduino requires the `.ino` basename to match its containing folder, so the sketchbook
-folder must stay named `ContactTest-Final`.
+Arduino requires the `.ino` basename to match its containing folder, so both that folder and
+the sketchbook one must stay named `ContactTest-Final`.
 
 The `FIRMWARE_VERSION` string near the top is printed on boot and answers `VERSION`. Bump it
 with every flash worth telling apart — confirming the board is running the build you think
@@ -25,3 +25,9 @@ they are flashed. `flash.sh` puts the main one back.
 - `EmgBringUp/` prints every analog pin live, to find the signal and set the gain.
 - `EmgCompare/` runs a 35-second rest-and-clench test and scores one electrode setup, so gel
   and dry can be compared by number. It also runs from a battery with no computer.
+
+## Notes
+
+- `docs/WIRING.md` is the wiring reference and the results of each electrode test.
+- `docs/REBUILD-ORDER.md` is the build, one stage at a time.
+- `docs/DIAGNOSTIC-PLAN.md` is how to track down a bad reading.

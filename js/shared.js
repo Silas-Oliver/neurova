@@ -581,7 +581,7 @@ window.Neurova = window.Neurova || {};
       const self = document.querySelector('script[src*="shared.js"]');
       const m = self && /[?&]v=([^&"']+)/.exec(self.getAttribute('src') || '');
       const el = document.createElement('script');
-      el.src = 'dev.js' + (m ? '?v=' + m[1] : '');
+      el.src = 'js/dev.js' + (m ? '?v=' + m[1] : '');
       document.body.appendChild(el);
     };
     if(document.readyState === 'loading'){
@@ -3531,7 +3531,7 @@ window.Neurova = window.Neurova || {};
           </div>
           ${inner}
         </div>
-        ${o.minimal ? '' : `<div class="auth-split-art"><img src="login-art.jpg" alt="" decoding="async" loading="lazy"></div>`}
+        ${o.minimal ? '' : `<div class="auth-split-art"><img src="img/login-art.jpg" alt="" decoding="async" loading="lazy"></div>`}
       </div>`;
   }
 

@@ -342,7 +342,7 @@
     const box = f('palette');
     if(fwCommands) return paint();
     try{
-      const res = await fetch('firmware/ContactTest-Final.ino');
+      const res = await fetch('firmware/ContactTest-Final/ContactTest-Final.ino');
       if(!res.ok) throw new Error('HTTP ' + res.status);
       const src = await res.text();
       const exact = [], seen = {};

@@ -1,23 +1,83 @@
-// Builds the site into dist/, then draws the home page into index.html so its text is there
-// for search engines and for the first paint.
-import { readFile, rm, writeFile } from 'node:fs/promises';
+// Builds the site into dist/, then finishes what Vite leaves alone:
+//   the home page is drawn into index.html, so its text is there for search engines and for
+//   the first paint;
+//   the files copied from public/ lose their comments, which nobody visiting needs;
+//   every ?v= gets a stamp of the site's contents, so no change can ship under an old address;
+//   the service worker gets the list of files that make up this release;
+//   the sitemap gets each page's date.
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
-import { build } from 'vite';
+import { build, minifySync } from 'vite';
 
 const SLOT = '<!--home-->';
-const scratch = resolve('node_modules/.prerender');
+const PAGES = ['index.html', 'privacy.html', 'terms.html', '404.html'];
+const scratch = resolve('dist/.prerender');
+
+const read = file => readFile(resolve('dist', file), 'utf8');
+const write = (file, text) => writeFile(resolve('dist', file), text);
+const files = async (folder, type) => (await readdir(resolve('dist', folder))).filter(f => f.endsWith(type)).sort().map(f => `${folder}/${f}`);
+const swap = (text, from, to, where) => {
+  if (text.split(from).length !== 2) throw new Error(`Expected ${from} once in ${where}`);
+  return text.replace(from, () => to);
+};
 
 await build();
+
+// The home page.
 await build({
   logLevel: 'warn',
   build: { ssr: 'src/prerender.jsx', outDir: scratch, emptyOutDir: true, copyPublicDir: false }
 });
-
 const { render } = await import(pathToFileURL(resolve(scratch, 'prerender.js')));
-const page = resolve('dist/index.html');
-const html = await readFile(page, 'utf8');
-if (html.split(SLOT).length !== 2) throw new Error(`Expected ${SLOT} once in dist/index.html`);
-await writeFile(page, html.replace(SLOT, () => render()));
 await rm(scratch, { recursive: true, force: true });
-console.log('Home page drawn into dist/index.html');
+await write('index.html', swap(await read('index.html'), SLOT, render(), 'index.html'));
+
+// Scripts and styles. Comments that start with ! are licence notices and stay. The styles
+// lose nothing but comments and indentation: a real minifier may drop the first of two
+// values for one property, and those are fallbacks for older browsers.
+for (const file of await files('js', '.js')) {
+  const text = await read(file);
+  const { code, errors } = minifySync(file, text, { sourcemap: false });
+  if (errors.length) throw new Error(`${file}: ${errors[0].message}`);
+  await write(file, [...text.match(/\/\*![\s\S]*?\*\//g) ?? [], code].join('\n'));
+}
+for (const file of await files('css', '.css')) {
+  const text = await read(file);
+  await write(file, text.replace(/\/\*(?!!)[\s\S]*?\*\//g, '').replace(/^\s+/gm, ''));
+}
+
+// The release. The number typed in the pages stays in front, for people to read.
+const assets = await files('assets', '');
+const parts = [...PAGES, ...await files('js', '.js'), ...await files('css', '.css'), ...assets, 'sw.js'];
+const hash = createHash('sha256');
+for (const file of parts) hash.update(file).update(await readFile(resolve('dist', file)));
+const typed = /shared\.js\?v=([\w-]+)/.exec(await read('index.html'))[1];
+const release = `${typed}.${hash.digest('hex').slice(0, 4)}`;
+
+const kept = new Set(['/', '/privacy.html', '/terms.html', '/img/login-art.jpg', ...assets.map(f => `/${f}`)]);
+for (const file of PAGES) {
+  const html = (await read(file)).replaceAll(typed, release);
+  if (!html.includes(release)) throw new Error(`${file} carries another version than index.html`);
+  for (const [, path] of html.matchAll(/(?:src|href)="\/?((?:js|css)\/[^"]+)"/g)) kept.add(`/${path}`);
+  await write(file, html);
+}
+let worker = await read('sw.js');
+worker = swap(worker, "const RELEASE = '';", `const RELEASE = '${release}';`, 'sw.js');
+worker = swap(worker, 'const FILES = [];', `const FILES = ${JSON.stringify([...kept])};`, 'sw.js');
+await write('sw.js', worker);
+
+// The sitemap. A page is as new as the last commit to what is in it.
+const SOURCES = { '/': ['index.html', 'src'], '/privacy.html': ['public/privacy.html'], '/terms.html': ['public/terms.html'] };
+let sitemap = await read('sitemap.xml');
+for (const [path, from] of Object.entries(SOURCES)) {
+  const date = execFileSync('git', ['log', '-1', '--format=%cs', '--', ...from], { encoding: 'utf8' }).trim();
+  const entry = new RegExp(`(<loc>https://neurovatech\\.me${path}</loc>\\s*<lastmod>)[^<]*`);
+  if (!date || !entry.test(sitemap)) throw new Error(`No date for ${path} in sitemap.xml`);
+  sitemap = sitemap.replace(entry, `$1${date}`);
+}
+await write('sitemap.xml', sitemap);
+
+console.log(`Release ${release}, ${kept.size} files kept for offline use`);

@@ -84,6 +84,15 @@
   .mono{font-family:'IBM Plex Mono', monospace;}
   a{color:inherit;}
   :focus-visible{outline:2px solid var(--primary); outline-offset:2px;}
+  /* Changing page moves focus to the new page's heading, so a screen reader reads it and
+     Tab carries on from there. It is not a control, so it gets no ring. */
+  .page:focus, .page [tabindex="-1"]:focus{outline:none;}
+  .skip-link{
+    position:absolute; top:8px; left:8px; z-index:70; transform:translateY(-200%);
+    padding:10px 16px; border-radius:var(--radius);
+    background:var(--primary); color:var(--primary-ink); font-size:14px; font-weight:600; text-decoration:none;
+  }
+  .skip-link:focus{transform:none;}
 
   /* ---------- shell ---------- */
   .site-header{
@@ -100,7 +109,7 @@
   }
   .topnav{flex-wrap:wrap; row-gap:8px;}
   .topbar-right{display:flex; align-items:center; gap:14px; flex:none;}
-  .brand{display:flex; align-items:center; gap:10px; font-weight:600; font-size:16px;}
+  .brand{display:flex; align-items:center; gap:10px; font-weight:600; font-size:16px; text-decoration:none;}
   .brand-mark{width:20px; height:20px; flex:none;}
   .topnav{display:flex; align-items:center; gap:22px; font-size:14px; color:var(--muted);}
   .topnav a{text-decoration:none;}
@@ -192,11 +201,10 @@
     font-size:11px; line-height:1.5; color:#7fa89c;
   }
 
-  /* Paired with the inline script in <head>. Deliberately visibility rather than an
-     opacity fade: a transition can be left mid-flight if the page is not compositing when
-     it is triggered, and the failure mode there is an invisible site. Visibility is
-     binary and cannot get stuck. The gate lasts a few milliseconds, so there is nothing
-     to soften anyway, and the background still paints underneath either way. */
+  /* Paired with the inline script in <head>, which holds the page back only while the wrong
+     one would show. Deliberately visibility rather than an opacity fade: a transition can
+     be left mid-flight if the page is not compositing when it is triggered, and the
+     failure mode there is an invisible site. Visibility is binary and cannot get stuck. */
   html.auth-pending body{visibility:hidden;}
 
   /* ---------- full-screen sign-in ---------- */
@@ -207,13 +215,12 @@
      The header leaves a 1px border that was pushing the mobile sign-in past the screen. */
   body.auth-fullscreen.on-account .topbar,
   body.auth-fullscreen.on-account .site-header,
-  body.auth-fullscreen.on-account .mobile-nav-panel,
   body.auth-fullscreen.on-account footer{display:none !important;}
 
   body.auth-fullscreen.on-account{background:var(--bg);}
   body.auth-fullscreen.on-account #page-account section{padding:0;}
   /* Every .wrap in the chain, not just the one inside the page: the site's outer
-     container caps content at 1120px and centres it, which would box the sign-in page
+     container caps content at 1340px and centres it, which would box the sign-in page
      instead of letting it fill the viewport. Only the account page is visible in this
      mode, so widening them all is safe. */
   body.auth-fullscreen.on-account .wrap{
@@ -394,7 +401,7 @@
   /* ---------- section shared ---------- */
   section{padding:56px 0;}
   .section-head{max-width:56ch; margin-bottom:36px;}
-  .section-head h2{font-size:28px;}
+  .section-head :is(h1, h2){font-size:28px;}
   .section-head p{color:var(--muted); margin-top:10px; font-size:15px;}
 
   /* ---------- panel (functional app) ---------- */
@@ -543,41 +550,11 @@
   footer a:hover{color:var(--ink);}
   .footer-sep{margin:0 8px; color:var(--line-strong);}
 
-  /* ---------- hamburger + mobile nav panel ---------- */
-  .hamburger{
-    display:none; flex-direction:column; justify-content:center; align-items:stretch; gap:5px;
-    width:30px; height:26px; background:none; border:none; cursor:pointer; padding:0; flex:none;
-  }
-  .hamburger span{
-    display:block; width:100%; height:2px; background:var(--ink); border-radius:2px;
-    transition:transform 0.25s ease, opacity 0.2s ease;
-  }
-  .hamburger.open span:nth-child(1){transform:translateY(7px) rotate(45deg);}
-  .hamburger.open span:nth-child(2){opacity:0;}
-  .hamburger.open span:nth-child(3){transform:translateY(-7px) rotate(-45deg);}
-
-  .mobile-nav-panel{
-    display:none; max-height:0; overflow:hidden;
-    transition:max-height 0.28s ease;
-  }
-  .mobile-nav-panel nav{display:flex; flex-direction:column; padding:4px 28px 14px;}
-  .mobile-nav-panel a{
-    padding:13px 0; font-size:15px; color:var(--ink); text-decoration:none;
-    border-bottom:1px solid var(--line);
-  }
-  .mobile-nav-panel a:last-child{border-bottom:none;}
-  .mobile-nav-panel a.active{color:var(--primary); font-weight:600;}
-
   @media (max-width: 860px){
     :root{--gutter:18px;}
     .menu-options{grid-template-columns:1fr;}
     .specs{grid-template-columns:1fr;}
-    .topnav{display:none;}
-    .hamburger{display:flex;}
-    .mobile-nav-panel{display:block;}
-    .mobile-nav-panel.open{max-height:280px;}
     .topbar{padding-block:12px;}
-    .topnav{gap:16px;}
     .brand{font-size:14px; gap:7px;}
     .status-chip{padding:5px 8px; font-size:10.5px; gap:5px;}
     .status-chip span:not(.status-dot){white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
@@ -585,6 +562,10 @@
   }
   .page{display:none;}
   .page.page-active{display:block;}
+  /* Sign-in usually answers at once, so this only appears when it has not. */
+  #page-wait{padding:72px 0; text-align:center; color:var(--muted);}
+  #page-wait p{margin:0; animation:pageInFlat var(--dur-page) .4s both;}
+  .page#page-wait.is-entering{animation:none;}
   /* The other half of the sticky footer started on body. main is the column that holds
      the pages and the footer; the visible page takes the leftover height, so the footer
      sits at the bottom of a short page and flows normally on a long one. Hidden pages
@@ -634,25 +615,6 @@
   @keyframes logFadeIn{from{opacity:0; transform:translateY(-3px);} to{opacity:1; transform:translateY(0);}}
   .data-note{background:#fff8e6; border:1px solid #e6d28a; border-radius:var(--radius); padding:12px 14px; font-size:13px; color:#6b5a1f; margin-bottom:16px;}
 
-@media (min-width: 701px) {
-
-
-    /* ---------- forced version overrides (desktop.html / mobile.html) ---------- */
-    .app .topnav{display:flex !important;}
-    .app .hamburger{display:none !important;}
-    .app .mobile-nav-panel{display:none !important;}
-}
-
-@media (max-width: 700px) {
-
-    .app .topnav{display:none !important;}
-    .app .hamburger{display:flex !important;}
-    .app .mobile-nav-panel{display:block !important;}
-    .app .mobile-nav-panel.open{max-height:280px;}
-}
-
-
-
   /* ---------- account / auth ---------- */
   .auth-card{
     background:var(--panel); border:1px solid var(--line); border-radius:var(--radius-lg);
@@ -690,7 +652,7 @@
     display:grid; grid-template-columns:minmax(0,1fr) minmax(0,520px);
     gap:64px; align-items:start;
   }
-  .contact-intro h2{
+  .contact-intro h1{
     font-size:clamp(44px, 6.5vw, 92px);
     line-height:0.95; letter-spacing:-0.04em; margin:0;
   }
@@ -722,7 +684,7 @@
      at 92px it would push the form itself below the fold. */
   @media (max-width:900px){
     .contact-layout{grid-template-columns:1fr; gap:26px;}
-    .contact-intro h2{font-size:clamp(32px, 8vw, 42px); line-height:1.05;}
+    .contact-intro h1{font-size:clamp(32px, 8vw, 42px); line-height:1.05;}
     .contact-intro p{font-size:15.5px; max-width:none;}
   }
   .auth-error{
@@ -902,7 +864,7 @@
     /* ---------- iOS-flavoured mobile ----------
        Scoped entirely to .app, so desktop is untouched. The aim is for the phone
        version to read as an iOS app rather than as a narrow website: the system typeface,
-       grouped-list backgrounds, a bottom tab bar instead of a hamburger, and controls sized
+       grouped-list backgrounds, a bottom tab bar instead of the header links, and controls sized
        for thumbs. Neurova's green stays as the tint colour -- iOS structure, not Apple's
        palette, since the brand should still be recognisably itself. */
     .app{
@@ -925,7 +887,7 @@
     }
 
     /* Grouped-list section headers: small, uppercase, inset, quiet. */
-    .app .section-head h2{ font-size:20px; }
+    .app .section-head :is(h1, h2){ font-size:20px; }
 
     /* Cards become inset grouped rows: white on grey, generously rounded, no hard borders. */
     .app .data-chart-wrap,
@@ -957,10 +919,8 @@
     .app .auth-actions{ display:flex; flex-wrap:wrap; gap:10px; }
     .app .auth-actions .btn{ flex:1 1 auto; }
 
-    /* The tab bar replaces the hamburger, so the menu affordances go away entirely. */
-    .app .hamburger,
-    .app .mobile-nav-panel,
-    .app .topnav{ display:none !important; }
+    /* The tab bar replaces the header links. */
+    .app .topnav{ display:none; }
     .app .site-header{
       background:rgba(242,242,247,0.82);
       backdrop-filter:saturate(180%) blur(20px);
@@ -1242,7 +1202,7 @@
        quiet so the content carries the page.
        ================================================================== */
 
-    .app .section-head h2{
+    .app .section-head :is(h1, h2){
       font-size:44px;
       line-height:1.05;
       letter-spacing:-0.03em;
@@ -1316,12 +1276,12 @@
   /* The heading sits on the page, above the panel, rather than inside it. A heading
      inside a filled box reads as that box's label; outside, it is the page's. */
   .ec-intro{ padding:52px 0 var(--ec-gap-tight); }
-  .ec-intro h1, .ec-intro h2{
+  .ec-intro h1{
     font-size:clamp(40px, 7.5vw, 118px);
     line-height:0.98; letter-spacing:-0.045em; font-weight:700;
     margin:0; color:var(--ink);
   }
-  .ec-intro h1 .muted-line, .ec-intro h2 .muted-line{ color:var(--muted); }
+  .ec-intro h1 .muted-line{ color:var(--muted); }
 
   .ec-hero{
     position:relative; overflow:hidden; isolation:isolate;
@@ -1499,7 +1459,7 @@
     .ec-hero{ padding:40px 28px 56px; min-height:0; }
     /* The headline wraps at phone widths whatever the size, and 0.98 leading on a
        wrapped line reads as cramped rather than tight. */
-    .ec-intro h1, .ec-intro h2{ line-height:1.06; }
+    .ec-intro h1{ line-height:1.06; }
     .ec-hero-body{ padding-right:0; }
     .ec-hero-brand{ font-size:30px; margin-bottom:14px; }
     .ec-hero-lead{ font-size:20px; max-width:none; }
@@ -1596,8 +1556,7 @@
 
   /* The second line reads as the point on every page, so it carries the brand colour
      rather than the grey it had, which only said "less important than the line above". */
-  #page-test-menu .ec-intro h1 .muted-line,
-  #page-test-menu .ec-intro h2 .muted-line{ color:var(--primary); }
+  #page-test-menu .ec-intro h1 .muted-line{ color:var(--primary); }
 
   /* ---- test menu: the home page's treatment, carried through ----
      The page was a grey full-bleed band holding a 28px heading and a white card with
@@ -1621,7 +1580,7 @@
     display:block; font-family:'IBM Plex Mono', monospace; font-size:11px;
     font-weight:600; letter-spacing:0.18em; color:var(--primary); margin-bottom:14px;
   }
-  #page-test-menu .ec-intro h2{
+  #page-test-menu .ec-intro h1{
     font-size:clamp(32px, 4.4vw, 64px);
     /* -0.045em is set for display sizes; at 56px it reads cramped. */
     letter-spacing:-0.035em; line-height:1.03;
@@ -1821,9 +1780,8 @@
   /* ---------- a page arriving ---------- */
   /* Entrance only. A true crossfade needs the outgoing page to stay in the document
      while the incoming one appears, which means positioning one of them absolutely
-     and risking a layout shift or a scroll jump on every navigation. At 140ms the
-     departing page is gone before the eye resolves it, so the cost is not worth the
-     risk -- the page is display:none the instant it is swapped, as before. */
+     and risking a layout shift or a scroll jump on every navigation, which is
+     not worth it -- the departing page is display:none the instant it is swapped. */
   @keyframes pageIn{
     from{opacity:0; transform:translateY(var(--lift));}
     to{opacity:1; transform:none;}
@@ -1850,7 +1808,7 @@
 
   /* The account page fades without the lift, and must keep doing so. .auth-brand is
      position:fixed and lives inside this page; a transform on an ancestor makes that
-     ancestor the containing block for fixed descendants, so for the 140ms the lift
+     ancestor the containing block for fixed descendants, so for as long as the lift
      was running the sign-in logo would detach from the viewport and visibly jump. */
   #page-account.page-active.is-entering{animation:pageInFlat var(--dur-page) var(--ease-rise);}
 
@@ -1860,7 +1818,7 @@
      before anything else happens. */
   /* The Data page's metric tabs are .btn with a variant class, so they are already
      in this list; there is no separate tab component to target. */
-  .btn, .btn-google, .auth-linkish, .hamburger, .ios-tab{
+  .btn, .btn-google, .auth-linkish, .ios-tab{
     transition:background var(--dur-quick) var(--ease), color var(--dur-quick) var(--ease),
                border-color var(--dur-quick) var(--ease), opacity var(--dur-quick) var(--ease),
                transform var(--dur-press) var(--ease);
@@ -1869,13 +1827,12 @@
     transform:scale(0.955);
   }
   .ios-tab:active{transform:scale(0.86);}
-  .hamburger:active{transform:scale(0.88);}
   /* A disabled control must not pretend to respond. */
   .btn:disabled:active, .btn-google:disabled:active, .auth-linkish:disabled:active{
     transform:none;
   }
 
-  .topnav a, .mobile-nav-panel a, footer a, .upsell a{
+  .topnav a, footer a, .upsell a{
     transition:color var(--dur-quick) var(--ease), opacity var(--dur-quick) var(--ease);
   }
 
@@ -1887,8 +1844,8 @@
   }
 
   /* Messages that appear in response to something the person did: a validation error,
-     a send confirmation, a sign-in failure. They rise the same 6px everything else
-     does, so arriving always looks like one gesture across the site. */
+     a send confirmation, a sign-in failure. They rise with the same easing everything
+     else does, so arriving always looks like one gesture across the site. */
   @keyframes msgIn{
     from{opacity:0; transform:translateY(calc(var(--lift) * -0.5));}
     to{opacity:1; transform:none;}
@@ -1907,7 +1864,7 @@
                box-shadow var(--dur-page) var(--ease);
   }
 
-  /* A verdict landing. The same 180ms and 6px as every other arriving message --
+  /* A verdict landing. The same timing and travel as everything else that arrives --
      emphatically not more. A longer, springier entrance would have the interface
      expressing enthusiasm about a reading taken off someone's recovering hand, which
      is the wrong tone at "Excellent" and plainly wrong at "None". */
@@ -1934,12 +1891,6 @@
   .consent-modal{
     transform-origin:var(--ox, 50%) var(--oy, 50%);
   }
-
-  .mobile-nav-panel{
-    transition:max-height var(--dur-land) var(--ease-rise), opacity var(--dur-page) var(--ease);
-    opacity:0;
-  }
-  .mobile-nav-panel.open{opacity:1;}
 
   /* The build identifier in the footer. Deliberately mono and dim: it is diagnostic
      information, there to answer "is this tab actually on the latest" and nothing

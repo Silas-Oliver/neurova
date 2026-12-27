@@ -3,8 +3,6 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="color-scheme" content="light">
 <!-- Google Search Console ownership proof for the URL-prefix property. It has to
      stay in this head: removing it un-verifies the property and the account loses
@@ -15,8 +13,8 @@
      walks the head in order, and this used to sit fifteenth, behind eight icons, the
      manifest and an external font sheet. It is the one file the page cannot be read
      without; the icons can wait. -->
-<link rel="stylesheet" href="/css/shared.css?v=20261227-112">
-<link rel="stylesheet" href="/css/effects.css?v=20261227-112">
+<link rel="stylesheet" href="/css/shared.css?v=20261227-113">
+<link rel="stylesheet" href="/css/effects.css?v=20261227-113">
 <meta name="description" content="Neurova builds instruments that make nerve recovery visible. The Reach glove measures signal strength and logs every session.">
 <!-- Canonical points at the root, not at this file. desktop.html and mobile.html are
      the same content at two addresses, which is duplicate content to a search engine,
@@ -107,89 +105,49 @@
 <link rel="preconnect" href="https://www.gstatic.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <script>
-  // Hold the first paint until we know whether this visitor gets the site or the sign-in
-  // page. Firebase reports auth state asynchronously, so without this the home page
-  // renders and is then replaced a moment later — visible as a flash.
+  // The home page is drawn in this file, so it can be read as it arrives. An address that
+  // names another page is held back until the script after the pages has put that one up,
+  // or the visitor would see the home page flash past first.
   //
   // Set on <html> because <body> does not exist yet, and via script rather than markup so
   // the page is never left hidden for someone with JavaScript disabled. The timeout is a
-  // floor under it: if the Firebase SDK fails to load or never answers, the site still
-  // appears rather than staying blank.
-  document.documentElement.classList.add('auth-pending');
-  setTimeout(function(){
-    // The floor used to simply unhide whatever page was active, which handed the whole
-    // site to anyone whose Firebase load failed -- and to anyone who could arrange for
-    // it to fail. It still refuses to leave the page blank, but it now surfaces the
-    // account page rather than the site, so a broken sign-in degrades to "you cannot
-    // sign in" instead of "you are in".
-    try{
-      if(!(window.Neurova && window.Neurova.authSettled)){
-        if(window.Neurova && window.Neurova.goToPage) window.Neurova.goToPage('account');
-        else if(location.hash !== '#account') location.hash = '#account';
-      }
-    }catch(e){}
-    document.documentElement.classList.remove('auth-pending');
-  }, 2500);
+  // floor under it, so nothing that goes wrong further down can leave the page blank.
+  if(!/^(#(home)?)?$/i.test(location.hash)){
+    document.documentElement.classList.add('auth-pending');
+    setTimeout(function(){ document.documentElement.classList.remove('auth-pending'); }, 2500);
+  }
 </script>
 <noscript>
-  <!-- Without scripting there is no Firebase, so there is no sign-in and nothing to
-       check against -- every page would simply be readable. The markup is hidden and
-       replaced with an explanation, which is also honest: none of the app works
-       without JavaScript anyway. -->
+  <!-- The home page and the footer read fine without scripts. Changing page, signing in and
+       the glove do not work, so their controls go, and a bar says why. -->
   <style>
-    .site-header, main.wrap, .ios-tabbar, footer{display:none !important;}
+    .skip-link, .topnav, .topbar-right, .ios-tabbar, .ios-dash, #page-home .btn,
+    .site-version, .footer-sep:has(+ .site-version){display:none !important;}
     .noscript-note{
-      max-width:460px; margin:18vh auto; padding:0 24px;
-      font-family:'IBM Plex Sans', system-ui, sans-serif; color:#1c2b27; line-height:1.6;
+      margin:0; padding:12px 28px; text-align:center; font-size:14px;
+      background:var(--primary); color:var(--primary-ink);
     }
-    .noscript-note h1{font-family:'Space Grotesk', sans-serif; font-size:22px; margin:0 0 12px;}
-    .noscript-note p{color:#5c6d68; font-size:15px; margin:0 0 12px;}
-    .noscript-note a{color:#2f6e63;}
   </style>
 </noscript>
 </head>
 <body class="app">
 <noscript>
-  <div class="noscript-note">
-    <h1>JavaScript is required</h1>
-    <p>Neurova signs you in, talks to the glove and draws your results entirely in the
-       browser, so none of it runs without JavaScript. Enable it for this site and
-       reload.</p>
-    <p>The <a href="privacy.html">Privacy Policy</a> and
-       <a href="terms.html">Terms of Service</a> are plain pages and read fine without it.</p>
-  </div>
+  <p class="noscript-note">JavaScript is required to sign in, use the glove and see your results.</p>
 </noscript>
 
-<div class="site-header">
+<a class="skip-link" href="#content">Skip to content</a>
+
+<header class="site-header">
   <div class="topbar">
-    <div class="brand" style="cursor:pointer;" data-nav="home">
-      <svg class="brand-mark" viewBox="0 0 24 24" width="26" height="26" fill="none">
+    <a class="brand" href="#home" data-nav="home">
+      <svg class="brand-mark" viewBox="0 0 24 24" width="26" height="26" fill="none" aria-hidden="true">
         <circle cx="6" cy="12" r="3" stroke="#2f6e63" stroke-width="1.6"/>
         <circle cx="18" cy="12" r="3" stroke="#2f6e63" stroke-width="1.6"/>
         <path d="M9 12H15" stroke="#2f6e63" stroke-width="1.6"/>
       </svg>
       Neurova
-    </div>
-    <div class="topnav">
-      <a href="#home" data-nav="home">Home</a>
-      <a href="#test-menu" data-nav="test-menu">Test menu</a>
-      <a href="#data" data-nav="data">Data</a>
-      <a href="#specs" data-nav="specs">Specs / About</a>
-      <a href="#contact" data-nav="contact">Contact</a>
-      <a href="#account" data-nav="account">Account</a>
-    </div>
-    <div class="topbar-right">
-      <div class="status-chip">
-        <span class="status-dot" id="topStatusDot"></span>
-        <span id="topStatusText" role="status">No glove connected</span>
-      </div>
-      <button class="hamburger" id="hamburgerBtn" aria-label="Open menu" aria-expanded="false" aria-controls="mobileNavPanel">
-        <span></span><span></span><span></span>
-      </button>
-    </div>
-  </div>
-  <div class="mobile-nav-panel" id="mobileNavPanel">
-    <nav>
+    </a>
+    <nav class="topnav" aria-label="Main">
       <a href="#home" data-nav="home">Home</a>
       <a href="#test-menu" data-nav="test-menu">Test menu</a>
       <a href="#data" data-nav="data">Data</a>
@@ -197,10 +155,16 @@
       <a href="#contact" data-nav="contact">Contact</a>
       <a href="#account" data-nav="account">Account</a>
     </nav>
+    <div class="topbar-right">
+      <div class="status-chip">
+        <span class="status-dot" id="topStatusDot"></span>
+        <span id="topStatusText" role="status">No glove connected</span>
+      </div>
+    </div>
   </div>
-</div>
+</header>
 
-<main class="wrap">
+<main class="wrap" id="content">
 
 <!-- The home page is a React app, in src/home. The build draws it into this element, so
      the text is in the page before any script runs; React then takes it over. -->
@@ -213,7 +177,7 @@
     <div class="wrap">
       <div class="ec-intro">
         <span class="page-eyebrow">TEST MENU</span>
-        <h2>Your Hand Recovers.<br><span class="muted-line">The Glove Proves It.</span></h2>
+        <h1>Your Hand Recovers.<br><span class="muted-line">The Glove Proves It.</span></h1>
         <p class="ec-intro-lead">Everything here reads live off the hand you're wearing it on.</p>
       </div>
 
@@ -444,7 +408,7 @@
   <section>
     <div class="wrap" style="padding-top:56px; padding-bottom:56px;">
       <div class="section-head">
-        <h2>Recovery data</h2>
+        <h1>Recovery data</h1>
         <p>Every calibration and contact test you run while signed in is saved to your account with the date and the circuit it was measured through. This is that history.</p>
       </div>
       <div id="dataAuthBanner"></div>
@@ -478,7 +442,7 @@
   <section>
     <div class="wrap" style="padding-top:56px; padding-bottom:56px;">
       <div class="section-head">
-        <h2>Specs / About</h2>
+        <h1>Specs / About</h1>
         <p>A wearable peripheral nerve recovery tracking glove. Electrode contact is measured on every session, calibrated per person, and tracked over time.</p>
       </div>
 
@@ -540,7 +504,7 @@
     <div class="wrap" style="padding-top:56px; padding-bottom:40px;">
       <div class="contact-layout">
         <div class="contact-intro">
-          <h2>Contact</h2>
+          <h1>Contact</h1>
           <p>Questions about the glove, the measurements, or the project itself. Every message is read and answered directly.</p>
         </div>
 
@@ -573,13 +537,16 @@
   <section>
     <div class="wrap" style="padding-top:56px; padding-bottom:56px; max-width:464px; margin:0 auto;">
       <div class="section-head">
-        <h2>Account</h2>
+        <h1>Account</h1>
         <p id="accountLead">Your calibration baseline and session history, kept with this account on every device you sign in on.</p>
       </div>
       <div id="accountPanel"></div>
     </div>
   </section>
 </div><!-- /page-account -->
+
+<!-- Stands in for Test menu, Data and Account until sign-in has answered. -->
+<div class="page" data-page="wait" id="page-wait"><p>Checking your sign-in…</p></div>
 
   <footer>
     <a href="privacy.html">Privacy</a><span class="footer-sep">&middot;</span><a href="terms.html">Terms</a><span class="footer-sep">&middot;</span><span class="site-version" data-version title="Build currently loaded in this tab">&mdash;</span>
@@ -615,12 +582,30 @@
   </a>
 </nav>
 
+<script>
+  // Puts up the page the address names without waiting for the scripts below, which can be
+  // slow to arrive, and keeps the links working until they do. shared.js then takes over.
+  (function(){
+    function land(){
+      if(window.Neurova && window.Neurova.goToPage) return;
+      var name = location.hash.slice(1).toLowerCase();
+      if(/^(test-menu|data|account)$/.test(name)) name = 'wait';
+      else if(!/^(specs|contact)$/.test(name)) name = 'home';
+      document.querySelectorAll('.page').forEach(function(p){
+        p.classList.toggle('page-active', p.dataset.page === name);
+      });
+      document.documentElement.classList.remove('auth-pending');
+    }
+    land();
+    window.addEventListener('hashchange', land);
+  })();
+</script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-<script src="/js/firebase-config.js"></script>
-<script src="/js/shared.js?v=20261227-112"></script>
-<script src="/js/effects.js?v=20261227-112"></script>
+<script src="/js/firebase-config.js?v=20261227-113"></script>
+<script src="/js/shared.js?v=20261227-113"></script>
+<script src="/js/effects.js?v=20261227-113"></script>
 <script type="module" src="/src/main.jsx"></script>
 
 </body>

@@ -1,4 +1,4 @@
-/* Light on the test menu's cards.
+/*! Light on the test menu's cards.
 
    After SpotlightCard in React Bits (https://reactbits.dev, Copyright (c) 2026 David Haz,
    MIT + Commons Clause). The home page uses the real component; the test menu is still
@@ -12,6 +12,7 @@
 
   const canHover = window.matchMedia('(hover: hover) and (pointer: fine)');
 
+  const page = document.getElementById('page-test-menu');
   const cards = Array.from(document.querySelectorAll('#page-test-menu .menu-option'));
   if(cards.length && canHover.matches){
     const NEAR = 90;
@@ -32,7 +33,7 @@
         if(c.dataset.lit !== next){ c.dataset.lit = next; c.style.setProperty('--lo', next); }
       }
     };
-    const queue = () => { if(!queued){ queued = true; requestAnimationFrame(light); } };
+    const queue = () => { if(!queued && page.classList.contains('page-active')){ queued = true; requestAnimationFrame(light); } };
     window.addEventListener('pointermove', e => {
       if(e.pointerType === 'touch') return;
       px = e.clientX; py = e.clientY; present = true; queue();

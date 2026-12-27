@@ -1,29 +1,39 @@
-// Neurova service worker.
+// Neurova service worker. Lets the site open without a connection.
 //
-// Two strategies, split on one question: can this URL's bytes ever change?
+// Each release is stored whole, in a cache of its own, when its worker installs: the pages,
+// the scripts and styles they ask for by version, and the sign-in picture. scripts/build.mjs
+// writes the release and the list in below. Offline, a visitor therefore gets one release or
+// another, never the pages of one with the scripts of the next, and the last release goes
+// when the new one is safely in.
 //
-// The HTML cannot be versioned -- it is what the browser asks for by name -- so it is
-// network-first. Always try the network, cache what comes back, fall back to the cache
-// only when the network cannot be reached. A worker that preferred its own copy of the
-// HTML would pin visitors to an old release forever, and that failure mode has already
-// cost this project an afternoon.
-//
-// Assets carrying ?v= are the opposite case. The version string changes on every
-// release, so a given URL names one exact set of bytes for all time and can be served
-// from disk without asking anyone. This is what the ?v= convention is FOR, and leaving
-// those on the network meant shared.js and shared.css -- the two largest things the
-// site loads -- were re-fetched on every visit for no reason.
-//
-// The staleness this worker was built to avoid cannot happen here, because the lookup
-// is an exact-URL match. A new release asks for a URL the cache has never seen, misses,
-// and goes to the network. Only the offline path below uses ignoreSearch, where pairing
-// last release's CSS with this release's HTML beats not opening at all.
+// Online, pages always come from the network. A worker that preferred its own copy of the
+// HTML would pin visitors to an old release forever, and that failure mode has already cost
+// this project an afternoon. Files with a version or a content hash in their address can
+// never change, so those are served from the cache without asking.
 
-const CACHE = 'neurova-runtime-v2';
+const RELEASE = '';
+const FILES = [];
+const CACHE = 'neurova-' + RELEASE;
 
-self.addEventListener('install', () => {
+async function keepRelease() {
+  const cache = await caches.open(CACHE);
+  await Promise.all(FILES.map(async (file) => {
+    const res = await fetch(file, { cache: 'reload' });
+    if (!res.ok) throw new Error(file + ' answered ' + res.status);
+    // While a release is spreading through the host's network, an old page can still be
+    // handed out next to this new worker. Every page names its release, so check, and give
+    // up if it is the wrong one: the browser tries again on the next visit.
+    if (/\/$|\.html$/.test(file) && !(await res.clone().text()).includes(RELEASE)) {
+      throw new Error(file + ' is from another release');
+    }
+    await cache.put(file, res);
+  }));
+}
+
+self.addEventListener('install', (event) => {
   // Take over straight away rather than waiting for every tab to close.
   self.skipWaiting();
+  event.waitUntil(keepRelease());
 });
 
 self.addEventListener('activate', (event) => {
@@ -34,32 +44,20 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-function store(req, res) {
-  if (res && res.ok) {
-    const copy = res.clone();
-    caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => {});
-  }
-  return res;
-}
-
-// Offline, or the network refused. Exact match first, then the same URL under a
-// different ?v=, then the app shell -- but the shell is for navigations ONLY. It used to
-// be returned for any same-origin GET that missed, which meant a failed image, script or
-// stylesheet fetch was answered with an HTML document. That is not a degraded response,
-// it is the wrong type: a PNG request handed index.html does not render, and the one
-// that bit was apple-touch-icon.png, where a single bad fetch is enough because iOS
-// caches a web clip's icon hard and does not go back for it.
-function fallback(req) {
-  return caches.match(req).then((hit) => {
-    if (hit) return hit;
-    return caches.match(req, { ignoreSearch: true }).then((loose) => {
-      if (loose) return loose;
-      if (req.mode === 'navigate') {
-        return caches.match('./index.html', { ignoreSearch: true });
-      }
-      return Response.error();
-    });
-  });
+// Offline, or the network refused. The query on a page's address is the visitor's (a shared
+// link, a sign-in code) and on a file is its version, so neither has to match here. A page
+// that is not kept falls back to the app itself, but only a page does: answering a failed
+// image, script or stylesheet with an HTML document is not a degraded response, it is the
+// wrong type, and iOS once cached that answer hard as the home screen icon.
+async function fallback(req, url) {
+  const cache = await caches.open(CACHE);
+  const loose = { ignoreSearch: true };
+  const hit = await cache.match(req, loose);
+  if (hit) return hit;
+  if (req.mode !== 'navigate') return Response.error();
+  return (await cache.match(url.pathname + '.html', loose))
+    || (await cache.match('/', loose))
+    || Response.error();
 }
 
 self.addEventListener('fetch', (event) => {
@@ -92,18 +90,10 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Files in /assets/ are built with a hash of their contents in the name, which makes the
-  // same promise as ?v=.
-  if ((url.searchParams.has('v') || url.pathname.startsWith('/assets/')) && req.mode !== 'navigate') {
-    event.respondWith(
-      caches.match(req).then((hit) =>
-        hit || fetch(req).then((res) => store(req, res)).catch(() => fallback(req))
-      )
-    );
-    return;
-  }
-
-  event.respondWith(
-    fetch(req).then((res) => store(req, res)).catch(() => fallback(req))
-  );
+  const fixed = (url.searchParams.has('v') || url.pathname.startsWith('/assets/')) && req.mode !== 'navigate';
+  event.respondWith((async () => {
+    const kept = fixed && await caches.match(req);
+    if (kept) return kept;
+    try { return await fetch(req); } catch (e) { return fallback(req, url); }
+  })());
 });

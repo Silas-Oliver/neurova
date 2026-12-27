@@ -39,8 +39,8 @@
 }
 .legal-note p:first-child{margin-top:0;}
 
-/* Used for the clauses a reader genuinely must not skim -- the medical-device disclaimer
-   and the hardware safety warning. Same card, warm left edge, no shouting. */
+/* Used for the clauses a reader genuinely must not skim, such as the hardware safety
+   warning. Same card, warm left edge, no shouting. */
 .legal-note.is-warn{border-left:3px solid var(--warn);}
 
 .legal-toc{

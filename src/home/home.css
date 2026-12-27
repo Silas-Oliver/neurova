@@ -1,0 +1,26 @@
+/* The React Bits styles go in a layer so that the site's own rules always win. They supply
+   what the effect needs and nothing about how a card or a word looks. */
+@import "../reactbits/SpotlightCard.css" layer(reactbits);
+@import "../reactbits/VariableProximity.css" layer(reactbits);
+
+/* ---- band under the test rows ---- */
+.fx-list{ position:relative; isolation:isolate; }
+.fx-band{
+  position:absolute; top:0; left:0; right:0; height:0; z-index:-1;
+  background:var(--primary); border-radius:14px; pointer-events:none;
+  transition:transform .32s var(--ease-rise), height .32s var(--ease-rise);
+}
+.fx-list .ec-row{ outline-offset:-3px; }
+.fx-list .ec-row b, .fx-list .ec-row span, .fx-list .ec-row i{ transition:color var(--dur-quick) var(--ease), transform .22s var(--ease-rise); }
+.fx-list .ec-row.is-lit{ padding-left:16px; padding-right:4px; border-color:transparent; }
+.fx-list .ec-row.is-lit b{ color:#fff; }
+.fx-list .ec-row.is-lit span{ color:rgba(244,246,244,0.88); }
+.fx-list .ec-row.is-lit i{ color:#fff; transform:translateX(-10px); }
+
+/* ---- counting figures ----
+   The counter is spans inside .ec-stat, whose span rule is meant for the unit. */
+.ec-stat .ec-stat-count, .ec-stat .ec-stat-count span{ font-size:inherit; opacity:1; margin:0; }
+
+/* ---- step artwork ----
+   Centres its drawing itself, so it does without the card padding of the light. */
+.ec-step-art{ padding:0; }

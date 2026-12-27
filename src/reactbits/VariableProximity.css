@@ -1,0 +1,14 @@
+/* VariableProximity from React Bits (https://reactbits.dev).
+   Copyright (c) 2026 David Haz. MIT + Commons Clause; see LICENSE.md in this folder.
+   Changed here: the Roboto Flex download is removed. The wordmark uses the site's font. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}

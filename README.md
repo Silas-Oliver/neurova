@@ -179,16 +179,24 @@ rather than merely detaching it.
 ## Repository
 
 ```
-*.html        The application, the standalone legal pages and redirects from old addresses
-css/          Styling, layout and the motion system
-js/           Transport seam, accounts, charting, routing, and the interactive effects
-img/          Artwork used inside the application
-icons/        Home screen icons
+index.html    The application. Its home page is drawn by src/ when the site is built
+src/          The home page, in React
+  home/       One file per section
+  reactbits/  Effects from React Bits, with their licence
+public/       Everything the site serves as it is, at the same address
+  css/        Styling, layout and the motion system
+  js/         Transport seam, accounts, charting and routing
+  img/        Artwork used inside the application
+  icons/      Home screen icons
+scripts/      The build
 firmware/     Arduino sketches, one folder each, and the script that flashes the board
   docs/       Wiring reference, staged build and diagnostic notes
 design/       Sources for the banner and link preview card, and the glove render scripts
 docs/         Project planning notes
 ```
+
+`npm install` once, then `npm run dev` to work on the site and `npm run build` to produce
+it in `dist/`.
 
 ## Explore
 

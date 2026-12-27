@@ -92,7 +92,9 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  if (url.searchParams.has('v') && req.mode !== 'navigate') {
+  // Files in /assets/ are built with a hash of their contents in the name, which makes the
+  // same promise as ?v=.
+  if ((url.searchParams.has('v') || url.pathname.startsWith('/assets/')) && req.mode !== 'navigate') {
     event.respondWith(
       caches.match(req).then((hit) =>
         hit || fetch(req).then((res) => store(req, res)).catch(() => fallback(req))

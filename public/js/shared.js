@@ -1,5 +1,27 @@
 window.Neurova = window.Neurova || {};
 
+// ---------------- what the home page is told ----------------
+//
+// The home page is a React app (src/home) and owns its own markup, so nothing in this
+// file writes to it. This holds the few facts it needs from the glove and the account,
+// and tells it when one changes. `reading` is null until a board has reported a value.
+// `account` only counts sign-ins and sign-outs, as a signal to reload saved sessions.
+window.Neurova.home = (function(){
+  let state = { connected: false, reading: null, account: 0 };
+  const listeners = new Set();
+  return {
+    get: () => state,
+    set(patch){
+      state = Object.assign({}, state, patch);
+      listeners.forEach(fn => fn());
+    },
+    subscribe(fn){
+      listeners.add(fn);
+      return () => listeners.delete(fn);
+    }
+  };
+})();
+
 (function(){
   // ---------------- page routing ----------------
   const PAGES = ['home', 'test-menu', 'data', 'specs', 'contact', 'account'];
@@ -173,11 +195,15 @@ window.Neurova = window.Neurova || {};
     }
   }
 
+  function navigate(name){
+    showPage(name);
+    closeMobileNav();
+  }
+  window.Neurova.navigate = navigate;
   document.querySelectorAll('[data-nav]').forEach(el => {
     el.addEventListener('click', e => {
       e.preventDefault();
-      showPage(el.dataset.nav);
-      closeMobileNav();
+      navigate(el.dataset.nav);
     });
   });
 
@@ -340,113 +366,6 @@ window.Neurova = window.Neurova || {};
   }
 
 
-  // ---------------- home motion ----------------
-  //
-  // Scroll reveals and a counting readout. Both are checked against
-  // prefers-reduced-motion, and both leave the page fully legible if the
-  // observer never fires -- the reveal class only ever adds opacity back.
-  (function(){
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const tiles = document.querySelectorAll('.jump-tile');
-    if(tiles.length && !reduced && 'IntersectionObserver' in window){
-      tiles.forEach((t, i) => {
-        t.classList.add('reveal');
-        t.style.transitionDelay = (i * 70) + 'ms';
-      });
-      const io = new IntersectionObserver(entries => {
-        entries.forEach(e => {
-          if(e.isIntersecting){ e.target.classList.add('in'); io.unobserve(e.target); }
-        });
-      }, { threshold: 0.15 });
-      tiles.forEach(t => io.observe(t));
-    }
-
-  })();
-
-
-  // ---------------- rotating accent band ----------------
-  //
-  // Same idea as the roadmap carousel that used to sit on this page: one claim at a time,
-  // changed on a timer, so a static band earns a second look. One panel rather than a
-  // featured-plus-four, which is what makes it readable at this size.
-  (function(){
-    // The tests themselves, in the order the test menu runs them -- not assorted facts
-    // about the project. Each one is a thing you can actually go and do.
-    const SHOW_SLIDES = [
-      { pill:'Contact check', title:'Every Test Starts<br>With Contact Quality',
-        sub:'Loose contact and a stalled nerve look identical. One of them is fixable in seconds.' },
-      { pill:'Calibration',   title:'Your Baseline,<br>Not A Fixed Number',
-        sub:'Skin varies between people and across a day. Every reading is judged against your own.' },
-      { pill:'EMG',           title:'Watch The Muscle<br>Before The Hand Moves',
-        sub:'Electrical activity reaches the skin whether or not the finger follows.' },
-      { pill:'Flex',          title:'How Far It Actually<br>Moved, In Degrees',
-        sub:'Bend angle across the finger, measured against your own open and closed hand.' },
-      { pill:'Sessions',      title:'One Reading Means<br>Little. Twenty Mean A Trend.',
-        sub:'Every run logged and plotted, so change over weeks is visible rather than remembered.' }
-    ];
-    const band = document.getElementById('ecShow');
-    const body = document.getElementById('ecShowBody');
-    const dots = document.getElementById('ecShowDots');
-    if(!band || !body || !dots) return;
-
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let idx = 0, timer = null;
-
-    function paint(){
-      const s = SHOW_SLIDES[idx];
-      document.getElementById('ecShowPill').textContent = s.pill;
-      document.getElementById('ecShowTitle').innerHTML = s.title;
-      document.getElementById('ecShowSub').textContent = s.sub;
-      dots.querySelectorAll('button').forEach((d, i) => d.classList.toggle('active', i === idx));
-    }
-    function go(i){
-      if(i === idx) return;
-      idx = i;
-      if(reduced){ paint(); return; }
-      // Fade out, swap, fade back, so the text never changes under the reader's eye.
-      body.classList.add('fading');
-      setTimeout(() => { paint(); body.classList.remove('fading'); }, 220);
-      restart();
-    }
-    function restart(){
-      if(timer) clearInterval(timer);
-      if(reduced) return;
-      timer = setInterval(() => go((idx + 1) % SHOW_SLIDES.length), 10000);
-    }
-
-    dots.innerHTML = SHOW_SLIDES.map((s, i) =>
-      `<button class="ec-dot${i === 0 ? ' active' : ''}" data-i="${i}" aria-label="${s.pill}"></button>`).join('');
-    dots.querySelectorAll('button').forEach(d =>
-      d.addEventListener('click', () => go(parseInt(d.dataset.i, 10))));
-
-    paint();
-    restart();
-    // Stop advancing while someone is reading it.
-    // Clicking anywhere on the band advances it, so the dots are a shortcut rather than
-    // the only way through. The dots stop the click bubbling into a second advance.
-    band.addEventListener('click', () => go((idx + 1) % SHOW_SLIDES.length));
-    band.addEventListener('keydown', e => {
-      if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); go((idx + 1) % SHOW_SLIDES.length); }
-    });
-    dots.addEventListener('click', e => e.stopPropagation());
-
-    band.addEventListener('mouseenter', () => { if(timer) clearInterval(timer); });
-    band.addEventListener('mouseleave', restart);
-  })();
-
-  // ---------------- clock ----------------
-  function tickClock(){
-    const clockEl = document.getElementById('scopeClock');
-    const scopeEl = document.getElementById('heroScope');
-    // A running clock on a panel full of invented numbers reads as a live instrument.
-    // While it is a sample it says so, and only starts ticking once a board is attached.
-    if(clockEl) clockEl.textContent = (scopeEl && scopeEl.classList.contains('is-sample'))
-      ? 'SAMPLE'
-      : new Date().toLocaleTimeString('en-GB');
-  }
-  tickClock();
-  setInterval(tickClock, 1000);
-
   // ---------------- serial support check ----------------
   const serialSupported = 'serial' in navigator;
 
@@ -596,75 +515,37 @@ window.Neurova = window.Neurova || {};
 
   const topStatusDot = document.getElementById('topStatusDot');
   const topStatusText = document.getElementById('topStatusText');
-  // Both the home panel and the test-menu panel carry a status readout. They used to
-  // share one id, so getElementById only ever found the first and the test-menu one sat
-  // on "Not connected" however connected you were -- while the Disconnect button beside
-  // it said otherwise. Classes, and update every match.
+  // The test-menu panel's status readout. The home page draws its own from Neurova.home.
   const panelStatusDots = document.querySelectorAll('.js-panel-dot');
   const panelStatusTexts = document.querySelectorAll('.js-panel-status');
   const panelStateLabel = document.getElementById('panelStateLabel');
   const enterMenuBtn = document.getElementById('enterMenuBtn');
-  const heroConnectBtn = document.getElementById('heroConnectBtn');
   const panelConnectBtn = document.getElementById('panelConnectBtn');
   const baudSelect = document.getElementById('baudSelect');
 
-  // The hero panel shows placeholder readings until a board is attached. Connecting clears
-  // the sample marking and hands it over to real values, so it stops being decoration and
-  // becomes an actual readout.
-  function setScopeSampleMode(isSample){
-    const scopeEl = document.getElementById('heroScope');
-    if(scopeEl) scopeEl.classList.toggle('is-sample', isSample);
-    // No invented readings. With nothing measured yet the panel shows a dash, which is
-    // information; a plausible-looking number is not. Real values arrive from the board,
-    // through setHeroReading, and only once it has actually measured something.
-    clearHeroReading();
-  }
-
-  function clearHeroReading(){
-    setScopeText('scopeValueLabel', 'Contact impedance');
-    setScopeText('scopeValueNum', '—');
-    setScopeText('scopeValueUnit', '');
-  }
-
-  // Shows an impedance the board reported. kΩ past a thousand, because five significant
-  // digits of ohms is noise at this size and nothing downstream needs that precision.
+  // Shows an impedance the board reported on the home page. kΩ past a thousand, because
+  // five significant digits of ohms is noise at that size and nothing downstream needs
+  // the precision. Every caller is a discrete event -- a baseline restored, a calibration
+  // finished, a test finished -- never a streaming tick.
   function setHeroReading(ohms, label){
-    if(ohms === null || ohms === undefined || !isFinite(ohms)){
-      clearHeroReading();
-      return;
+    let reading = null;
+    if(ohms !== null && ohms !== undefined && isFinite(ohms)){
+      reading = ohms >= 1000
+        ? { label, value: (Math.round(ohms / 100) / 10).toFixed(1), unit: 'kΩ' }
+        : { label, value: String(Math.round(ohms)), unit: 'Ω' };
     }
-    // Every caller of this is a discrete event -- a baseline restored, a calibration
-    // finished, a test finished -- never a streaming tick, so a landing here marks a
-    // real moment rather than flickering on every sample.
-    const card = document.querySelector('.ec-hero-card-read');
-    const prev = card ? card.textContent : null;
-    setScopeText('scopeValueLabel', label);
-    if(ohms >= 1000){
-      setScopeText('scopeValueNum', (Math.round(ohms / 100) / 10).toFixed(1));
-      setScopeText('scopeValueUnit', 'kΩ');
-    } else {
-      setScopeText('scopeValueNum', String(Math.round(ohms)));
-      setScopeText('scopeValueUnit', 'Ω');
-    }
-    if(card && card.textContent !== prev && window.Neurova.replayLanding){
-      window.Neurova.replayLanding(card);
-    }
-  }
-
-  function setScopeText(id, text){
-    const el = document.getElementById(id);
-    if(el) el.textContent = text;
+    window.Neurova.home.set({ reading });
   }
 
   function setConnectedUI(connected){
-    setScopeSampleMode(!connected);
+    // Connecting or disconnecting clears the home readout. With nothing measured yet it
+    // shows a dash, which is information; a plausible-looking number is not.
+    window.Neurova.home.set({ connected, reading: null });
     topStatusDot.classList.toggle('on', connected);
     panelStatusDots.forEach(d => d.classList.toggle('on', connected));
     topStatusText.textContent = connected ? 'Glove connected' : 'No glove connected';
     panelStatusTexts.forEach(t => { t.textContent = connected ? 'Connected' : 'Not connected'; });
     enterMenuBtn.disabled = !connected;
-    heroConnectBtn.textContent = connected ? 'Glove connected' : 'Connect your glove';
-    heroConnectBtn.disabled = connected;
     panelConnectBtn.textContent = connected ? 'Disconnect' : 'Connect';
   }
   setConnectedUI(false);
@@ -916,7 +797,7 @@ window.Neurova = window.Neurova || {};
     else{ await connectSerial(); }
   }
 
-  heroConnectBtn.addEventListener('click', connectSerial);
+  window.Neurova.connectGlove = connectSerial;
   panelConnectBtn.addEventListener('click', toggleConnection);
 
   async function sendCommand(cmd){
@@ -1871,7 +1752,10 @@ window.Neurova = window.Neurova || {};
     }
   }
   renderCalibAuthNote();
-  window.Neurova.onAccountChange = function(){ renderCalibAuthNote(); };
+  window.Neurova.onAccountChange = function(){
+    renderCalibAuthNote();
+    window.Neurova.home.set({ account: window.Neurova.home.get().account + 1 });
+  };
 
   // A saved baseline is history until the board confirms it has taken it. Once the board
   // is connected we offer it over (SETBASELINE), and the board's own reply is what

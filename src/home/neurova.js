@@ -20,6 +20,7 @@ export const authSettled = () => api()?.authSettled === true;
 export const formatOhms = v =>
   api()?.formatOhms?.(v) ??
   (v >= 1e6 ? `${(v / 1e6).toFixed(2)} MΩ` : v >= 1000 ? `${Math.round(v / 1000)} kΩ` : `${Math.round(v)} Ω`);
+export const verdictLabel = v => api()?.verdictLabel?.(v) ?? String(v);
 export const replayLanding = el => api()?.replayLanding?.(el);
 
 /** Click handler for a link to another page. Without shared.js the plain #link still works. */

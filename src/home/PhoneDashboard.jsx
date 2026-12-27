@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { authSettled, formatOhms, loadSessions, savedBaseline, signedInAs, useNeurova, usePhone } from './neurova.js';
+import { authSettled, formatOhms, loadSessions, savedBaseline, signedInAs, useNeurova, usePhone, verdictLabel } from './neurova.js';
 import PageLink from './PageLink.jsx';
 
 const TILES = [
@@ -31,10 +31,6 @@ const TILES = [
   }
 ];
 
-// NO_CONTACT is "None" on the scale the Specs page gives.
-const verdictLabel = verdict =>
-  verdict === 'NO_CONTACT' ? 'None' : verdict.charAt(0) + verdict.slice(1).toLowerCase();
-
 const latest = async () => {
   const rows = await loadSessions(50);
   if (!rows) return authSettled() ? { contact: 'Sign in to see' } : {};
@@ -43,7 +39,7 @@ const latest = async () => {
   const test = rows.findLast(r => r.type === 'contact' && r.verdict);
   return {
     baseline: baseline && formatOhms(baseline),
-    verdict: test && verdictLabel(String(test.verdict)),
+    verdict: test && verdictLabel(test.verdict),
     contact: rows.length ? undefined : 'No tests yet'
   };
 };

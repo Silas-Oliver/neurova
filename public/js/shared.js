@@ -2567,14 +2567,14 @@ window.Neurova.home = (function(){
   })();
 
   const SAMPLE_SESSIONS = [
-    { type:'contact', goodCount:6, poorCount:3, noneCount:1, avgResistanceOhms: 980000, baselineOhms: 760000 },
-    { type:'contact', goodCount:7, poorCount:3, noneCount:0, avgResistanceOhms: 910000, baselineOhms: 760000 },
-    { type:'contact', goodCount:7, poorCount:2, noneCount:1, avgResistanceOhms: 870000, baselineOhms: 760000 },
-    { type:'contact', goodCount:8, poorCount:2, noneCount:0, avgResistanceOhms: 840000, baselineOhms: 745000 },
-    { type:'contact', goodCount:9, poorCount:1, noneCount:0, avgResistanceOhms: 790000, baselineOhms: 745000 },
-    { type:'calibration', baselineOhms: 760000 },
-    { type:'calibration', baselineOhms: 745000 },
-    { type:'calibration', baselineOhms: 752000 }
+    { type:'contact', goodCount:6, poorCount:3, noneCount:1, avgResistanceOhms: 140000, baselineOhms: 109000 },
+    { type:'contact', goodCount:7, poorCount:3, noneCount:0, avgResistanceOhms: 130000, baselineOhms: 109000 },
+    { type:'contact', goodCount:7, poorCount:2, noneCount:1, avgResistanceOhms: 124000, baselineOhms: 109000 },
+    { type:'contact', goodCount:8, poorCount:2, noneCount:0, avgResistanceOhms: 120000, baselineOhms: 106000 },
+    { type:'contact', goodCount:9, poorCount:1, noneCount:0, avgResistanceOhms: 113000, baselineOhms: 106000 },
+    { type:'calibration', baselineOhms: 109000 },
+    { type:'calibration', baselineOhms: 106000 },
+    { type:'calibration', baselineOhms: 107000 }
   ];
 
   /** 'history', 'loading', 'failed' or 'sample'. */
@@ -2675,7 +2675,7 @@ window.Neurova.home = (function(){
       [
         s.atMs ? fmtWhen(s.atMs, true) : '—',
         calibration ? 'calibration' : 'contact',
-        calibration ? '' : String(s.verdict || '—').replace(/_/g, ' ').toLowerCase(),
+        calibration ? '' : s.verdict ? verdictLabel(s.verdict).toLowerCase() : '—',
         calibration ? 'baseline ' + fmtOhms(s.baselineOhms) : 'avg ' + fmtOhms(s.avgResistanceOhms)
       ].forEach(text => {
         const part = document.createElement('span');
@@ -2728,7 +2728,9 @@ window.Neurova.home = (function(){
     if(note){
       note.hidden = chartPoints.length > 0;
       note.textContent = view === 'failed' ? "Couldn't reach the server — check your connection and try again."
-        : view === 'history' ? 'No sessions of this kind yet — run one from the Test menu and it will appear here.' : '';
+        : view !== 'history' ? ''
+        : sessionsForChart().length ? 'There are no readings to plot from your contact tests yet.'
+        : 'No sessions of this kind yet — run one from the Test menu and it will appear here.';
     }
     renderChart(animate);
   }

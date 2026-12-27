@@ -613,18 +613,6 @@
   #dataLog .log-row{display:grid; grid-template-columns:25ch 13ch 12ch 1fr; opacity:1;}
   #dataLog .log-row:last-child{margin-bottom:0;}
   #dataLog .log-none{margin:0; white-space:normal;}
-  /* On paper there is no scrolling: the whole log, and the whole chart, which is redrawn
-     for it (see beforeprint) with both halves shrinking together to fit the sheet. */
-  @media print{
-    .app .ios-tabbar{display:none;}
-    #dataLog{max-height:none; overflow:visible;}
-    #dataLog .log-row{break-inside:avoid;}
-    .chart-frame{break-inside:avoid;}
-    .chart-scroll{overflow:visible; flex:var(--print-width, 1) 1 0;}
-    #dataChartAxis{flex:var(--print-width, 1) 1 0; min-width:0; height:auto;}
-    #dataChartSvg{width:100%; height:auto;}
-    .chart-line.is-drawing{animation:none;}
-  }
   .log-row:nth-child(-n+12){animation:logFadeIn 0.4s ease both;}
   @keyframes logFadeIn{from{opacity:0; transform:translateY(-3px);} to{opacity:1; transform:translateY(0);}}
   .data-note{background:#fff8e6; border:1px solid #e6d28a; border-radius:var(--radius); padding:12px 14px; font-size:13px; color:#6b5a1f; margin-bottom:16px;}
@@ -1024,10 +1012,8 @@
   /* ---------- iOS mobile: dashboard home ----------
      A device app opens on what the device is doing. The desktop home opens on an
      explanation of the product, which is right for a browser and wrong for a phone, so the
-     phone gets its own home: status first, two live metrics, then a tile grid. The
-     marketing sections are hidden here rather than stacked below it -- that prose is what
-     made the page feel like a desktop site poured into a narrow column, and it still lives
-     on desktop and under About. */
+     phone opens on its own: status first, two live metrics, then a tile grid. The rest
+     of the home page follows below it. */
   .ios-dash{ display:none; }
 @media (max-width: 700px) {
 
@@ -1956,4 +1942,18 @@
   @media (max-width: 560px){
     /* Two columns at 164px leaves the value four words wide on a phone. Stack instead. */
     .measure-row{ grid-template-columns:1fr; gap:3px; padding:12px 16px; }
+  }
+
+  /* Last in the file, because narrow paper also gets the phone rules above.
+     On paper there is no scrolling: the whole log, and the whole chart, which is redrawn
+     for it (see beforeprint) with both halves shrinking together to fit the sheet. */
+  @media print{
+    .app .ios-tabbar{display:none;}
+    #dataLog{max-height:none; overflow:visible;}
+    #dataLog .log-row{break-inside:avoid;}
+    .chart-frame{break-inside:avoid;}
+    .chart-scroll{overflow:visible; flex:var(--print-width, 1) 1 0;}
+    #dataChartAxis{flex:var(--print-width, 1) 1 0; min-width:0; height:auto;}
+    #dataChartSvg{width:100%; height:auto;}
+    .chart-line.is-drawing{animation:none;}
   }

@@ -88,7 +88,7 @@ Reference points, measured on hardware rather than derived:
 
 | Condition | Reading |
 |---|---|
-| Electrodes shorted together | under 150 counts |
+| Electrodes shorted together | under 150 Ω |
 | Pinched firmly between fingers | 400–450 counts, 64–78 kΩ |
 | Resting on dry skin, no deliberate loading | 103,000–267,000 Ω |
 | Held in free air | ~2.6 MΩ |
@@ -111,7 +111,7 @@ running at all.
 | Direction | Examples |
 |---|---|
 | To the board | `STATUS`, `CALIBRATE`, `TEST`, `SETBASELINE:<ohms>`, `CHECK`, `BURST` |
-| From the board | `CONFIG:<fixedR>:<adcRef>`, `TEST_RESULT:<verdict>:<counts>`, `CONTACT_LIVE:<n>`, `EMG_LIVE:<n>`, `FLEX_LIVE:<pct>,<raw>` |
+| From the board | `CONFIG:<fixedR>:<adcRef>`, `TEST_RESULT:<verdict>:<good>,<poor>,<none>:<ohms>`, `CONTACT_LIVE:<n>`, `EMG_LIVE:<n>`, `FLEX_LIVE:<pct>,<raw>` |
 
 **A simulated glove ships alongside the real transports.** It speaks the same line
 protocol as the board, so calibration, contact tests and live streaming can all be

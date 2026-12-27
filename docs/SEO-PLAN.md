@@ -202,18 +202,14 @@ Only now does writing pay, because only now is there a page being read.
 **What not to write.**
 
 - **No `MedicalDevice` schema.** Structured data is a machine-readable claim about
-  what the product *is*. Clause 8 of the Terms forbids users from representing the
-  Device as a medical device or as having clinical, diagnostic or therapeutic
-  capability; publishing that schema would have the site making the very claim it
-  forbids its users from making. `Organization` is fine.
+  what the product *is*, and that one would claim a clinical, diagnostic or
+  therapeutic capability. `Organization` is fine.
 - No clinical advisors, university affiliations or research papers. They do not exist.
 - Nothing implying clinical validation, for the same reason as the schema.
 
 **Do not write the inverse either.** No "not a medical device", "not FDA-cleared" or
 "not medical advice" anywhere — not on the site, not in the Terms, not in the Privacy
-policy, not in structured data. This is settled, and is not to be reopened. Clause 8
-restricts what users may claim and stays; it is not a statement about what the Device
-is. Safety restrictions that do not characterise the Device — the Terms' line about
+policy, not in structured data. This is settled, and is not to be reopened. Safety restrictions that do not characterise the Device — the Terms' line about
 not using it on a person with a pacemaker — are unaffected.
 
 And no hint, anywhere, that this is a student project. That applies to the terms this

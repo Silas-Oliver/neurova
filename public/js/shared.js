@@ -1235,6 +1235,7 @@ window.Neurova.home = (function(){
   let emgBaselineCountdownTimer = null;
   let emgBaselineFinishTimer = null;
   let emgBaselineDeadline = null;
+  let emgSilenceTimer = null;
 
   // Scope palette, matching the home page's hero widget.
   const SCOPE_TRACE = '#5fbf8f';       // active signal
@@ -1249,12 +1250,15 @@ window.Neurova.home = (function(){
     }
   }
 
-  function setEmgStatusText(text){
-    const el = document.getElementById('emgStatusText');
-    if(el) el.textContent = text;
+  // The seconds sit beside the status rather than in it, so a screen reader hears the
+  // capture start and finish and not every number between.
+  function setEmgStatusText(text, countdown){
+    document.getElementById('emgStatusText').textContent = text;
+    document.getElementById('emgCountdown').textContent = countdown ? ' ' + countdown : '';
   }
 
   function resetEmgPlotState(){
+    clearTimeout(emgSilenceTimer);
     if(emgBaselineCountdownTimer){ clearInterval(emgBaselineCountdownTimer); emgBaselineCountdownTimer = null; }
     if(emgBaselineFinishTimer){ clearTimeout(emgBaselineFinishTimer); emgBaselineFinishTimer = null; }
     emgPhase = 'idle';
@@ -1320,6 +1324,7 @@ window.Neurova.home = (function(){
       return;
     }
 
+    limitEmgSilence();
     const now = Date.now();
     let onset = false;
     if(!emgInEvent && rise !== null && emgSlopeThreshold !== null
@@ -1363,12 +1368,12 @@ window.Neurova.home = (function(){
     const phaseLabel = document.getElementById('emgPhaseLabel');
     if(phaseLabel) phaseLabel.textContent = 'CAPTURING';
     emgBaselineDeadline = Date.now() + EMG_BASELINE_DURATION_MS;
-    setEmgStatusText('Stay relaxed — capturing baseline… ' + Math.ceil(EMG_BASELINE_DURATION_MS / 1000) + 's');
+    setEmgStatusText('Stay relaxed — capturing baseline…', Math.ceil(EMG_BASELINE_DURATION_MS / 1000) + 's');
 
     emgBaselineCountdownTimer = setInterval(() => {
       const remainingMs = emgBaselineDeadline - Date.now();
       const remainingS = Math.max(0, Math.ceil(remainingMs / 1000));
-      setEmgStatusText('Stay relaxed — capturing baseline… ' + remainingS + 's');
+      document.getElementById('emgCountdown').textContent = ' ' + remainingS + 's';
     }, 250);
 
     emgBaselineFinishTimer = setTimeout(finishBaselineCapture, EMG_BASELINE_DURATION_MS);
@@ -1439,6 +1444,16 @@ window.Neurova.home = (function(){
       Math.round(EMG_SLOPE_WINDOW_SAMPLES * EMG_STREAM_EXPECTED_INTERVAL_MS) + 'ms.');
     const toggleBtn = document.getElementById('emgStreamToggleBtn');
     if(toggleBtn) toggleBtn.textContent = 'Stop';
+    limitEmgSilence();
+  }
+
+  // Restarted by every sample, so the last reading is never left up as if it were current.
+  function limitEmgSilence(){
+    clearTimeout(emgSilenceTimer);
+    emgSilenceTimer = setTimeout(() => {
+      stopEmgStream();
+      setEmgStatusText(NO_ANSWER);
+    }, LIVE_SILENCE_MS);
   }
 
   function drawEmgCanvas(){
@@ -1703,13 +1718,24 @@ window.Neurova.home = (function(){
   // noisy nor ambiguous: the number IS the answer, so the job here is calibration and an
   // honest plot rather than inference.
   const FLEX_PLOT_MAX_POINTS = 240;
-  const FLEX_START_MS = 3000;                      // samples come every 60 ms once it has started
   let flexPoints = [];
   let flexStreaming = false;
   let flexCalibrated = false;                      // the board holds both ends of the range
   let flexCaptured = { flat: false, bent: false }; // the ends captured since the screen opened
   let flexCaptureTimer = null;
-  let flexLiveTimer = null;                        // gives up on a live view that never starts
+  let flexLiveTimer = null;
+
+  // For a live view that never starts, and restarted by every sample for one that stops.
+  function limitFlexSilence(){
+    clearTimeout(flexLiveTimer);
+    return flexLiveTimer = setTimeout(flexWentSilent, LIVE_SILENCE_MS);
+  }
+  function flexWentSilent(){
+    stopFlexStream();
+    setFlexText('flexPercentStat', '—');
+    setFlexText('flexRawStat', '—');
+    setFlexText('flexStatusText', NO_ANSWER);
+  }
 
   function setFlexText(id, text){
     const el = document.getElementById(id);
@@ -1717,7 +1743,7 @@ window.Neurova.home = (function(){
   }
 
   function feedFlexSample(sample){
-    clearTimeout(flexLiveTimer);
+    limitFlexSilence();
     // An uncalibrated board always sends exactly -1, so any other figure means it holds a
     // range. -1 itself settles nothing: a hand slightly flatter than its capture sends it too.
     if(sample.percent !== -1 && !flexCalibrated) setFlexCalibrated(true);
@@ -1870,9 +1896,8 @@ window.Neurova.home = (function(){
     flexStreaming = true;
     e.currentTarget.textContent = 'Stop live view';
     showFlexPrompt();
-    const noAnswer = () => { stopFlexStream(); setFlexText('flexStatusText', NO_ANSWER); };
-    const timer = flexLiveTimer = setTimeout(noAnswer, FLEX_START_MS);
-    if(!await sendCommand('FLEX_STREAM_START') && flexStreaming && timer === flexLiveTimer) noAnswer();
+    const timer = limitFlexSilence();
+    if(!await sendCommand('FLEX_STREAM_START') && flexStreaming && timer === flexLiveTimer) flexWentSilent();
   });
 
   document.getElementById('goEmgDebugBtn').addEventListener('click', () => {
@@ -1892,6 +1917,7 @@ window.Neurova.home = (function(){
   // wrong" timeout, separate from normal completion. The longest silence in a normal run is
   // the 3.7 seconds before the first sample.
   const RESPONSE_TIMEOUT_MS = 8000;
+  const LIVE_SILENCE_MS = 3000;   // a live view sends every 60 ms or less once it has started
   const NO_ANSWER = 'Didn\'t hear back from the glove — check the connection and try again.';
 
   function renderCalibAuthNote(){

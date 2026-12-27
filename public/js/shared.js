@@ -5,10 +5,11 @@ window.Neurova = window.Neurova || {};
 // The home page is a React app (src/home) and owns its own markup, so nothing in this
 // file writes to it. This holds the few facts it needs from the glove and the account,
 // and tells it when one changes. `connecting` is true while a connection is being made, and
-// `reading` is null until a glove has reported a value. `account` only counts changes of
-// user and saved sessions, as a signal to reload the history.
+// `reading` is null until a glove has reported a value. `baseline` is the one saved to the
+// account, in ohms. `account` only counts changes of user and saved sessions, as a signal
+// to reload the history.
 window.Neurova.home = (function(){
-  let state = { connected: false, connecting: false, reading: null, account: 0 };
+  let state = { connected: false, connecting: false, reading: null, baseline: null, account: 0 };
   const listeners = new Set();
   return {
     get: () => state,
@@ -36,10 +37,7 @@ window.Neurova.home = (function(){
   };
   const PAGES = Object.keys(TITLES);
   let dataChartReady = false;
-  // Declared up here, not beside initDataChart far below. showPage() runs during
-  // module init and calls initDataChart() when the page loads straight onto #data,
-  // which reached this binding before its declaration had run -- a temporal dead
-  // zone ReferenceError that left the chart uninitialised on that one entry path.
+  // Raised by every load of the Data page, so that only the newest one is drawn.
   let dataLoadToken = 0;
 
   // Test menu and Data need someone signed in, or a guest, because they touch hardware and
@@ -550,6 +548,9 @@ window.Neurova.home = (function(){
     enable(['runCalibrateBtn'], on && !testing);
     enable(['runTestBtn'], on && calibrationDone && !calibrating);
     enable(['emgStreamToggleBtn', 'flexCalFlatBtn', 'flexCalBentBtn', 'flexStreamToggleBtn'], on && !busy);
+    // Not disabled during its own run, which would drop the keyboard focus.
+    document.getElementById('runCalibrateBtn').setAttribute('aria-disabled', String(calibrating));
+    document.getElementById('runTestBtn').setAttribute('aria-disabled', String(testing));
   }
 
   const CANNOT_CONNECT = 'This browser can\'t connect to the glove. Use Chrome or Edge on a computer.';
@@ -658,8 +659,7 @@ window.Neurova.home = (function(){
   // The "unsupported" notice used to appear whenever Web Serial was missing, which meant
   // every phone saw it. That was right when a cable was the only way in; with Bluetooth
   // it would be telling an Android user to go and find a desktop for no reason. Shown
-  // now only when neither transport exists -- which is an iPhone or iPad, where no
-  // browser can reach the glove at all.
+  // now only when neither transport exists: Safari and Firefox, on a computer or a phone.
   const cannotConnect = !serialSupported && !bluetoothSupported && !simulated;
   if(cannotConnect){
     const notice = document.getElementById('unsupportedNotice');
@@ -1481,8 +1481,7 @@ window.Neurova.home = (function(){
       });
       ctx.stroke();
     };
-    // Canvas needs a resolved color, not CSS variable syntax — pull the site's actual
-    // "good" color from the stylesheet so this matches the rest of the theme automatically.
+    // Canvas needs a resolved color, not a CSS variable.
     const accentColor = SCOPE_TRACE;
     const restColor = SCOPE_QUIET;
     drawLine('raw', 'rgba(255,255,255,0.30)', 1);  // raw signal — its jitter is the other cue that this is live
@@ -1893,12 +1892,7 @@ window.Neurova.home = (function(){
       // Unreachable in normal use now that the route gate requires an identity, but left
       // in place: it is the correct thing to say if the gate is ever relaxed, and an
       // empty note would be the wrong failure.
-      el.innerHTML = `<div class="calib-auth-note">Not signed in — the glove will remember this baseline, but only this glove will. <a href="#account" data-nav="account" id="calibAuthNoteLink">Log in to save it to your account</a>.</div>`;
-      const link = document.getElementById('calibAuthNoteLink');
-      if(link) link.addEventListener('click', (e) => {
-        e.preventDefault();
-        window.Neurova.goToPage('account');
-      });
+      el.innerHTML = `<div class="calib-auth-note">Not signed in — the glove will remember this baseline, but only this glove will. <a href="#account" data-nav="account">Log in to save it to your account</a>.</div>`;
     }
   }
   renderCalibAuthNote();
@@ -1915,6 +1909,7 @@ window.Neurova.home = (function(){
     const uid = user ? user.uid : null;
     if(uid === historyUid) return;
     historyUid = uid;
+    window.Neurova.home.set({ baseline: null });
     reloadHistory();
   };
 
@@ -1923,6 +1918,7 @@ window.Neurova.home = (function(){
   // decides whether the tests open up.
   window.Neurova.applySavedCalibration = function(data){
     if(!data || typeof data.calibrationBaseline !== 'number') return;
+    window.Neurova.home.set({ baseline: data.calibrationBaseline });
     savedAccountCalib = data;
     maybePushSavedBaseline();
     if(boardBaseline) return; // whatever the board already holds wins
@@ -2092,11 +2088,12 @@ window.Neurova.home = (function(){
       const where = user.isAnonymous ? 'in this browser' : 'to your account';
       const run = calibRun;
       calibNote = 'saving ' + where + '…';
-      window.Neurova.saveCalibration(result.baseline).then(saved => {
+      const report = saved => {
         if(run !== calibRun) return;
         calibNote = saved ? 'saved ' + where + '.' : 'not saved ' + where + ', but ready for the contact test.';
         renderCalibScreen();
-      });
+      };
+      window.Neurova.saveCalibration(result.baseline, () => report(true)).then(report);
     } else {
       calibNote = 'ready for the contact test.';
     }
@@ -2781,26 +2778,28 @@ window.Neurova.home = (function(){
   let initialAuthResolved = false;
 
   // Runs on every page change, so a summary that could not be read is asked for again, and
-  // the sign-in form does not keep an old message for the next visit.
+  // no message or half-finished question is kept for the next visit.
   window.Neurova.refreshAccountPanel = () => {
     if(accountSummary === 'failed') accountSummary = null;
     if(!document.body.classList.contains('on-account')){
       guestUpgrading = false;
       authError = '';
       authNotice = '';
+      accountError = '';
+      if(guestLeave === 'confirm') guestLeave = '';
+      if(!deleteBusy){ confirmingDelete = false; needsReauth = false; deleteError = ''; }
     }
     renderAccountPanel();
   };
   window.Neurova.getUser = () => currentUser;
   window.Neurova.calibLoadFailed = () => calibLoadFailed;
-  window.Neurova.savedBaseline = () =>
-    (cachedProfile && typeof cachedProfile.calibrationBaseline === 'number') ? cachedProfile.calibrationBaseline : null;
 
   // A reply can arrive after the person has logged out or someone else has logged in, and
   // must not be shown to, or saved over, whoever is here by then.
   function isStill(uid){ return !!currentUser && currentUser.uid === uid; }
 
-  window.Neurova.saveCalibration = async function(baselineOhms){
+  // Answers within the time limit. `onSaved` is called when the save lands, however late.
+  window.Neurova.saveCalibration = async function(baselineOhms, onSaved){
     if(!firebaseReady || !currentUser || !db) return false;
     const uid = currentUser.uid;
     try{
@@ -2815,6 +2814,7 @@ window.Neurova.home = (function(){
         cachedProfile = Object.assign({}, cachedProfile, saved);
         showAccountFigures();
         if(window.Neurova.applySavedCalibration) window.Neurova.applySavedCalibration(saved);
+        if(onSaved) onSaved();
       }), NETWORK_TIMEOUT_MS);
       return true;
     }catch(e){
@@ -3056,9 +3056,7 @@ window.Neurova.home = (function(){
   let pendingEmail = '';
   let onboardStep = 0;
 
-  // Must match the CSS breakpoint, not just the mobile document. desktop.html in a narrow
-  // window gets the stacked layout from the media query, and would otherwise show it
-  // wrapped around the desktop password form.
+  // Must match the CSS breakpoint for the stacked layout.
   function isMobileLayout(){
     return window.matchMedia('(max-width: 700px)').matches;
   }
@@ -4181,7 +4179,7 @@ window.Neurova.home = (function(){
           <form id="onboardPasswordForm">
             <div class="form-group">
               <label for="onboardPassword">Password</label>
-              <input type="password" id="onboardPassword" autocomplete="new-password" placeholder="At least 6 characters" minlength="6">
+              <input type="password" id="onboardPassword" autocomplete="new-password" placeholder="Password (6+ characters)" minlength="6">
             </div>
             <div class="auth-actions">
               <button type="submit" class="btn btn-primary" ${authBusy ? 'disabled' : ''}>
@@ -4363,7 +4361,7 @@ window.Neurova.home = (function(){
           </div>
           <div class="form-group">
             <label for="authPassword">Password</label>
-            <input type="password" id="authPassword" autocomplete="${isSignup ? 'new-password' : 'current-password'}" placeholder="${isSignup ? 'At least 6 characters' : 'Password'}" required minlength="6">
+            <input type="password" id="authPassword" autocomplete="${isSignup ? 'new-password' : 'current-password'}" placeholder="${isSignup ? 'Password (6+ characters)' : 'Password'}" required minlength="6">
           </div>
           <div class="auth-actions">
             <button type="submit" class="btn btn-primary" id="authSubmitBtn"></button>
@@ -4554,15 +4552,8 @@ window.Neurova.home = (function(){
       if(!show){ slot.innerHTML = ''; return; }
       const msg = slot.getAttribute('data-upsell') || '';
       const soft = slot.hasAttribute('data-upsell-soft') ? ' is-soft' : '';
-      slot.innerHTML = `<div class="upsell${soft}"><span><strong>${lead}</strong> ${msg}</span><a role="button" tabindex="0">Create an account</a></div>`;
-      const link = slot.querySelector('a');
-      if(!link) return;
-      const go = (e) => {
-        e.preventDefault();
-        openSignUp();
-      };
-      link.addEventListener('click', go);
-      link.addEventListener('keydown', e => { if(e.key === 'Enter' || e.key === ' ') go(e); });
+      slot.innerHTML = `<div class="upsell${soft}"><span><strong>${lead}</strong> ${msg}</span><button type="button">Create an account</button></div>`;
+      slot.querySelector('button').addEventListener('click', openSignUp);
     });
   }
 
@@ -4688,15 +4679,18 @@ window.Neurova.home = (function(){
       statusEl.textContent = text || '';
       statusEl.className = 'contact-status' + (kind ? ' is-' + kind : '');
     }
+    // Under the field it is about, and brought into view with it.
     function fail(text, el){
+      el.after(statusEl);
       setStatus(text, 'err');
-      if(!el) return;
       el.setAttribute('aria-invalid', 'true');
       el.setAttribute('aria-describedby', 'contactStatus');
-      el.focus();
+      el.focus({ preventScroll: true });
+      el.parentElement.scrollIntoView({ block: 'nearest' });
     }
     function clearStatus(){
       setStatus('');
+      if(statusEl.nextElementSibling !== submitBtn) submitBtn.before(statusEl);
       [nameEl, emailEl, msgEl].forEach(el => {
         el.removeAttribute('aria-invalid');
         el.removeAttribute('aria-describedby');
@@ -4732,7 +4726,10 @@ window.Neurova.home = (function(){
       if(!message) return fail('Write a message first.', msgEl);
       if(message.length > MAX_MESSAGE) return fail(`Keep it under ${MAX_MESSAGE.toLocaleString()} characters. This one is ${message.length.toLocaleString()}.`, msgEl);
       if(message.length < 10) return fail('Add a bit more than that — a sentence or two is plenty.', msgEl);
+      // Held still while it goes, so nothing can be added that would not be in it.
+      const hold = on => [nameEl, emailEl, msgEl].forEach(el => { el.readOnly = on; });
       sending = true;
+      hold(true);
       submitBtn.setAttribute('aria-disabled', 'true');
       submitBtn.textContent = 'Sending…';
 
@@ -4766,6 +4763,7 @@ window.Neurova.home = (function(){
       }
 
       sending = false;
+      hold(false);
       submitBtn.removeAttribute('aria-disabled');
       submitBtn.textContent = 'Send message';
     });

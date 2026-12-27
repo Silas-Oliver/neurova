@@ -63,7 +63,7 @@
     /* Fills the viewport so the footer can be pushed to the bottom of the screen on a
        page whose content does not reach it. Without this, a short page -- contact is
        one form -- ended the document mid-screen and left blank page beneath the footer
-       on any tall window. See main.wrap and .page-active below. */
+       on any tall window. See main.wrap below. */
     min-height:100vh;
     display:flex;
     flex-direction:column;
@@ -126,9 +126,9 @@
      between "No glove connected" and "Glove connected", changing its width by 22px, and
      the nav takes half of that: measured at 11px, on every connect and disconnect.
      Reserving the longer string holds it still. The chip is set in IBM Plex Mono, so one
-     glyph is one ch and 18ch is exactly the longer string -- no guesswork, and it stays
-     right if the font size changes. */
-  #topStatusText{ min-width:18ch; }
+     glyph is one ch and 18ch is exactly the longer string; the rest is the dot, the gap,
+     the padding and the border. */
+  .topbar .status-chip{ min-width:calc(18ch + 37px); justify-content:center; }
   .status-dot{width:7px; height:7px; border-radius:50%; background:var(--muted); flex:none;}
   .status-dot.on{background:var(--good); box-shadow:0 0 0 3px rgba(63,143,95,0.18);}
 
@@ -149,8 +149,8 @@
     cursor:pointer; transition:background 0.15s ease, color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
   }
   .btn-primary{background:var(--primary); color:var(--primary-ink);}
-  .btn-primary:hover{background:#265a51;}
-  .btn-primary:disabled{opacity:0.45; cursor:not-allowed;}
+  .btn-primary:hover:where(:not(:disabled, [aria-disabled="true"])){background:#265a51;}
+  .btn-primary:disabled, .btn-primary[aria-disabled="true"]{opacity:0.45; cursor:not-allowed;}
   .btn-ghost{background:transparent; color:var(--ink); border-color:var(--line-strong);}
   .btn-ghost:hover{border-color:var(--ink);}
   .btn-ghost:disabled, .btn-ghost[aria-disabled="true"]{opacity:0.4; cursor:not-allowed;}
@@ -160,7 +160,6 @@
     position:relative;
     background:#132622;
     border-radius:var(--radius-lg);
-    padding:26px;
     box-shadow:var(--shadow);
     overflow:hidden;
   }
@@ -175,15 +174,16 @@
   }
   .scope-head{display:flex; justify-content:space-between; align-items:baseline; position:relative;}
   .scope-label{font-family:'IBM Plex Mono', monospace; font-size:11px; color:#7fa89c; letter-spacing:0.04em;}
-  .scope-foot{display:flex; gap:18px; margin-top:16px; position:relative;}
+  .scope-foot{display:flex; flex-wrap:wrap; gap:26px; margin-top:12px; position:relative;}
   .scope-stat{font-family:'IBM Plex Mono', monospace; font-size:11px; color:#7fa89c;}
-  .scope-stat b{display:block; color:#eaf6f1; font-size:15px; font-weight:500; margin-top:3px;}
+  .scope-stat b{display:block; color:#eaf6f1; font-size:14px; font-weight:500; margin-top:1px;}
+  /* Room for the longest word or figure, so the ones beside it stay put. */
+  #emgMovementText{min-width:8ch;}
+  #emgLiveValue, #flexRawStat, #flexPercentStat{min-width:4ch;}
 
-  /* EMG live view, borrowing the hero scope's instrument look. The canvas sits above the
-     grid rather than covering it, so the trace reads against graph paper the way the
-     home-page widget does. */
-  /* Tighter than the hero scope: that one is a hero and can breathe, this one is an
-     instrument panel being read while working, so the numbers sit close to the trace. */
+  /* The live views. The canvas sits above the grid rather than covering it, so the trace
+     reads against graph paper. An instrument panel is read while working, so the numbers
+     sit close to the trace. */
   .emg-scope{margin-top:4px; padding:16px 18px 14px;}
 
   .emg-scope canvas{
@@ -193,8 +193,6 @@
     margin-top:10px;
     background:transparent;
   }
-  .emg-scope .scope-foot{margin-top:12px; gap:26px; flex-wrap:wrap;}
-  .emg-scope .scope-stat b{font-size:14px; margin-top:1px;}
   .emg-scope .scope-caption{
     position:relative;
     margin:10px 0 0;
@@ -211,11 +209,11 @@
   /* Signed out on the Account page, the site chrome steps aside and the page becomes a
      dedicated sign-in: form on the left, artwork on the right. Both classes are required,
      so being signed out never strips the nav from the rest of the site. */
-  /* All of the site chrome, not just the obvious parts. The header leaves a 1px border
-     The header leaves a 1px border that was pushing the mobile sign-in past the screen. */
+  /* All of the site chrome, not just the obvious parts: the header leaves a 1px border
+     that was pushing the mobile sign-in past the screen. */
   body.auth-fullscreen.on-account .topbar,
   body.auth-fullscreen.on-account .site-header,
-  body.auth-fullscreen.on-account footer{display:none !important;}
+  body.auth-fullscreen.on-account .site-footer{display:none !important;}
 
   body.auth-fullscreen.on-account{background:var(--bg);}
   body.auth-fullscreen.on-account #page-account section{padding:0;}
@@ -235,8 +233,6 @@
     position:relative;
     display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr);
     gap:64px; align-items:center;
-    /* dvh follows the toolbar as it collapses; vh is the large viewport and overflows
-       by the toolbar's height on a phone. The vh line stays first as the fallback. */
     /* svh, not vh or dvh. vh is the LARGE viewport and overflows by the toolbar's
        height on a phone; dvh tracks the toolbar live, so the column -- and the artwork
        sized from it -- visibly resizes the moment a scroll starts collapsing it. svh is
@@ -271,7 +267,6 @@
   }
   .auth-split .auth-sub{color:var(--muted); font-size:14px; margin:0 0 18px; text-align:center;}
   .auth-split .btn-google{width:100%; justify-content:center; padding:12px 16px; font-size:15px;}
-  .auth-split .auth-divider{color:var(--muted); font-size:12px; margin:18px 0;}
   .auth-split .form-group label{font-size:13px;}
   .auth-split .form-group input{padding:11px 12px; font-size:15px;}
   .auth-split .auth-actions{margin-top:4px;}
@@ -321,9 +316,9 @@
     box-shadow:var(--shadow);
   }
 
-  /* Below this the headline reaches the corner the brand sits in, so the column starts
-     under it and the brand scrolls along instead of lying on top. */
-  @media (max-width: 1240px){
+  /* In a narrower or shorter window the headline reaches the corner the brand sits in, so the
+     column starts under it and the brand scrolls along instead of lying on top. */
+  @media (max-width: 1240px), (max-width: 1500px) and (max-height: 920px){
     .auth-split{padding-top:64px;}
     .auth-brand{position:absolute;}
   }
@@ -401,11 +396,10 @@
   /* ---------- section shared ---------- */
   section{padding:56px 0;}
   .section-head{max-width:56ch; margin-bottom:36px;}
-  .section-head :is(h1, h2){font-size:28px;}
   .section-head p{color:var(--muted); margin-top:10px; font-size:15px;}
+  .section-head p, .screen-sub, .chart-blurb{text-wrap:pretty;}   /* no last line of one word */
 
   /* ---------- panel (functional app) ---------- */
-  .panel-section{background:#eef2ee; border-top:1px solid var(--line); border-bottom:1px solid var(--line);}
   .panel-shell{
     background:var(--panel); border:1px solid var(--line); border-radius:var(--radius-lg);
     box-shadow:var(--shadow); overflow:hidden;
@@ -415,13 +409,12 @@
     padding:14px 20px; border-bottom:1px solid var(--line); background:#fbfcfb;
   }
   .panel-bar .label{font-family:'IBM Plex Mono', monospace; font-size:12px; color:var(--muted);}
-  .panel-body{padding:40px 36px; min-height:340px; display:flex; flex-direction:column;}
+  .panel-body{display:flex; flex-direction:column;}
   .screen{display:none; flex:1; flex-direction:column;}
   .screen.active{display:flex;}
 
-  .screen-title{font-size:22px; margin-bottom:8px;}
   .screen-title:focus{outline:none;}   /* takes the focus on a screen change, but is not a control */
-  .screen-sub{color:var(--muted); font-size:14px; max-width:48ch; margin-bottom:26px;}
+  .screen-sub{color:var(--muted);}
 
   /* The two steps sit side by side; the live views are full-width rows underneath, so
      neither reads as a third step. */
@@ -433,8 +426,8 @@
     padding:16px 18px; cursor:pointer; transition:border-color 0.15s ease, background 0.15s ease;
   }
   .menu-option:hover:not(:disabled){border-color:var(--primary); background:#fbfcfb;}
-  .menu-option h3{font-size:16px; margin-bottom:5px;}
-  .menu-option p{margin:0; color:var(--muted); font-size:13px; line-height:1.5;}
+  .menu-name{font-family:'Space Grotesk', sans-serif; font-size:19px; font-weight:700; letter-spacing:-0.02em; margin-bottom:8px;}
+  .menu-note{color:var(--muted); font-size:14px; line-height:1.5;}
 
   /* The order matters — a contact test means nothing without a calibration behind it —
      so the sequence is on the cards rather than only implied by their position. */
@@ -447,7 +440,6 @@
     width:100%; margin-top:14px;
     background:transparent; border-color:var(--line);
   }
-  .menu-option-aside h3{font-size:14px;}
 
   .verdict-label{font-family:'IBM Plex Mono', monospace; font-size:11px; color:var(--muted); letter-spacing:0.03em;}
   .verdict-text{font-size:28px; margin-top:8px; font-weight:600; color:var(--accent, var(--muted));}
@@ -531,7 +523,7 @@
 
   /* Only the name fades. The line under it says how to unlock the card, so it stays readable. */
   .menu-option:disabled, .menu-option[disabled]{cursor:not-allowed;}
-  .menu-option:disabled h3, .menu-option:disabled .menu-step{opacity:0.5;}
+  .menu-option:disabled .menu-name, .menu-option:disabled .menu-step{opacity:0.5;}
   .menu-option:disabled:hover, .menu-option[disabled]:hover{border-color:var(--line-strong);}
 
 
@@ -545,9 +537,9 @@
   /* ---------- specs / footer ---------- */
   .specs{display:grid; grid-template-columns:repeat(3,1fr); gap:1px; background:var(--line); border:1px solid var(--line); border-radius:var(--radius-lg); overflow:hidden;}
 
-  footer{padding:40px 0 64px; color:var(--muted); font-size:13px; border-top:1px solid var(--line);}
-  footer a{display:inline-block; padding:14px 0; margin:-14px 0; color:var(--muted); text-decoration:underline; text-decoration-color:var(--line-strong);}
-  footer a:hover{color:var(--ink);}
+  .footer-line{padding:40px 0 64px; color:var(--muted); font-size:13px; border-top:1px solid var(--line);}
+  .footer-line a{display:inline-block; padding:14px 0; margin:-14px 0; color:var(--muted); text-decoration:underline; text-decoration-color:var(--line-strong);}
+  .footer-line a:hover{color:var(--ink);}
   .footer-sep{margin:0 8px; color:var(--line-strong);}
 
   @media (max-width: 860px){
@@ -557,8 +549,12 @@
     .topbar{padding-block:12px;}
     .brand{font-size:14px; gap:7px;}
     .status-chip{padding:5px 8px; font-size:10.5px; gap:5px;}
+    .topbar .status-chip{min-width:calc(18ch + 30px);}
     .status-chip span:not(.status-dot){white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
-    .panel-body{padding:26px 20px;}
+  }
+  /* The header at its fullest: the links give up some of the space between them. */
+  @media (min-width: 701px) and (max-width: 739px){
+    .topnav{gap:14px;}
   }
   .page{display:none;}
   .page.page-active{display:block;}
@@ -566,10 +562,8 @@
   #page-wait{padding:72px 0; text-align:center; color:var(--muted);}
   #page-wait p{margin:0; animation:pageInFlat var(--dur-page) .4s both;}
   .page#page-wait.is-entering{animation:none;}
-  /* The other half of the sticky footer started on body. main is the column that holds
-     the pages and the footer; the visible page takes the leftover height, so the footer
-     sits at the bottom of a short page and flows normally on a long one. Hidden pages
-     are display:none and so are not flex items at all. */
+  /* The other half of the sticky footer started on body. main takes the leftover height,
+     so the footer sits at the bottom of a short page and flows normally on a long one. */
   /* width:100% and min-width:0 are both load-bearing, not belt and braces.
      .wrap centres itself with margin:0 auto. Once body became a flex column for the
      sticky footer, those auto margins stopped being centring and became cross-axis auto
@@ -579,8 +573,8 @@
      definite cross size to centre within instead, and min-width:0 lets it shrink below
      its content so the pieces that scroll on their own (the chart, the metric tabs) do
      that rather than widening the page. max-width:1340px still centres on a desktop. */
-  main.wrap{flex:1 0 auto; display:flex; flex-direction:column; width:100%; min-width:0;}
-  .page.page-active{flex:1 0 auto;}
+  main.wrap, .site-footer{width:100%; min-width:0;}
+  main.wrap{flex:1 0 auto;}
   .topnav a.active{color:var(--ink); font-weight:600;}
   .data-toolbar{display:flex; gap:10px; flex-wrap:wrap; margin:18px 0;}
   .data-chart-wrap{background:var(--panel); border:1px solid var(--line-strong); border-radius:var(--radius-lg); padding:20px; margin-top:8px;}
@@ -592,7 +586,7 @@
   /* Stands in for the chart, at the chart's own height. */
   .chart-note{
     height:240px; margin:0; padding:0 24px; font-size:13px; color:var(--muted);
-    display:flex; align-items:center; justify-content:center; text-align:center;
+    display:flex; align-items:center; justify-content:center; text-align:center; text-wrap:balance;
     background:#fbfcfb; border:1px dashed var(--line); border-radius:var(--radius);
   }
   .chart-note[hidden], .chart-frame[hidden]{display:none;}
@@ -635,6 +629,7 @@
     resize:vertical; min-height:120px; line-height:1.5;
   }
   .form-group textarea:focus-visible{outline:2px solid var(--primary); outline-offset:1px;}
+  .form-group [aria-invalid="true"]{border-color:var(--bad); outline-color:var(--bad) !important;}
   /* iOS zooms the page when a focused field is under 16px. */
   @media (pointer:coarse){
     .form-group input, .form-group textarea, .auth-split .form-group input{font-size:16px;}
@@ -660,18 +655,18 @@
     color:var(--muted); font-size:17px; line-height:1.55;
     margin:18px 0 0; max-width:34ch;
   }
-  .contact-form{max-width:none;}
   /* Full width inside the card -- a small button floating at the bottom-left of a card
      this wide looks like it was left there rather than placed. */
   .contact-send{width:100%; padding:13px 20px; font-size:15px;}
-  /* Not disabled while it sends, which would drop the keyboard focus. */
-  .contact-send[aria-disabled="true"]{opacity:0.45; cursor:not-allowed;}
   /* A honeypot, not a real field: offscreen rather than display:none, because some
      bots skip hidden inputs but will happily fill one they can still read. Anything
      typed here came from a script, so the submit is dropped and reported as sent. */
   .contact-hp{position:absolute; left:-9999px; width:1px; height:1px; overflow:hidden;}
   .contact-status{font-size:13.5px; line-height:1.45; margin-bottom:14px;}
   .contact-status:empty{display:none;}
+  .form-group .contact-status{margin:0;}
+  .contact-form .form-group{scroll-margin-block:84px 100px;}   /* clear of the header and the tab bar */
+  .contact-form [readonly]{color:var(--muted);}
   .contact-status.is-err{
     background:#fdeceb; border:1px solid #f0c4bd; color:#9a3b2e;
     border-radius:var(--radius); padding:10px 12px;
@@ -691,10 +686,10 @@
     background:#fdeceb; border:1px solid #f0c4bd; color:#9a3b2e; border-radius:var(--radius);
     padding:10px 12px; font-size:13px; margin-bottom:16px; line-height:1.45;
   }
-  .auth-toggle{font-size:13px; color:var(--muted); margin-top:18px; text-align:center;}
   .auth-toggle button{
     background:none; border:0; padding:0; font:inherit;
     color:var(--primary); cursor:pointer; text-decoration:underline;
+    margin-left:3px; outline-offset:1px;   /* the ring stays clear of the sentence before it */
   }
   .auth-toggle button:disabled, .auth-linkish:disabled{opacity:0.5; cursor:not-allowed;}
   .auth-signed-in-row{display:flex; align-items:center; gap:12px; margin-bottom:20px;}
@@ -711,8 +706,8 @@
     background:var(--panel); border:1px solid var(--line); border-radius:var(--radius);
     padding:12px 16px; font-size:13px; color:var(--muted); margin:-4px 0 18px;
   }
-  .data-auth-banner a{color:var(--primary); font-weight:600; text-decoration:none; white-space:nowrap;}
-  .data-auth-banner a:hover{text-decoration:underline;}
+  .data-auth-banner a{color:var(--primary); font-weight:600; text-decoration:underline; white-space:nowrap;}
+  .data-auth-banner a:hover{color:var(--ink);}
 
   /* ---------- google sign-in button ---------- */
   .btn-google{
@@ -735,8 +730,8 @@
     background:#fbfcfb; border:1px solid var(--line); border-radius:var(--radius);
     padding:10px 12px;
   }
-  .calib-auth-note a{color:var(--primary); font-weight:600; text-decoration:none;}
-  .calib-auth-note a:hover{text-decoration:underline;}
+  .calib-auth-note a{color:var(--primary); font-weight:600; text-decoration:underline;}
+  .calib-auth-note a:hover{color:var(--ink);}
 
   /* ---------- account polish: member-since, export, delete ---------- */
   .member-since{font-size:12px; color:var(--muted); margin:-8px 0 18px;}
@@ -859,6 +854,8 @@
   .mobile-hardware-explainer p:last-child{margin-bottom:0;}
   .no-glove-link .mobile-hardware-explainer{display:block;}
   .no-glove-link .live-hardware-block{display:none;}
+  .no-glove-link .ec-hero-connect{display:none;}
+  .no-glove-link .ec-hero-history{display:inline-flex;}
 @media (max-width: 700px) {
 
     /* ---------- iOS-flavoured mobile ----------
@@ -881,13 +878,17 @@
       /* Clear the tab bar, plus the home indicator on a notched phone. */
       padding-bottom:calc(76px + env(safe-area-inset-bottom));
     }
-    .app h1, .app h2, .app h3, .app .dash-title{
+    .app h1, .app h2, .app h3, .app .menu-name, .app .dash-title{
       font-family:-apple-system, BlinkMacSystemFont, 'SF Pro Display', system-ui, sans-serif;
       letter-spacing:-0.022em; font-weight:700;
     }
 
     /* Grouped-list section headers: small, uppercase, inset, quiet. */
     .app .section-head :is(h1, h2){ font-size:20px; }
+    /* Contact opens like the other pages. */
+    .app .contact-layout{ gap:36px; }
+    .app .contact-intro h1{ font-size:20px; line-height:inherit; }
+    .app .contact-intro p{ font-size:15px; line-height:inherit; margin-top:10px; }
 
     /* Cards become inset grouped rows: white on grey, generously rounded, no hard borders. */
     .app .data-chart-wrap,
@@ -908,15 +909,13 @@
       min-height:48px;              /* comfortably above Apple's 44pt touch minimum */
       transition:transform .12s ease, opacity .12s ease;
     }
-    .app .btn:active{ transform:scale(0.97); opacity:0.85; }
+    .app .btn:not(:disabled, [aria-disabled="true"]):active{ transform:scale(0.97); opacity:0.85; }
     .app .btn-ghost{
       background:rgba(47,110,99,0.10);
       border:none;
       color:var(--primary);
       text-decoration:none;
     }
-    /* Two secondary actions side by side, as they are on desktop, rather than stacked. */
-    .app .auth-actions{ display:flex; flex-wrap:wrap; gap:10px; }
     .app .auth-actions .btn{ flex:1 1 auto; }
 
     /* The tab bar replaces the header links. */
@@ -976,16 +975,11 @@
     /* Dock magnification, adapted to touch: the item you press lifts. */
     .app .ios-tab:active{ transform:scale(1.18) translateY(-2px); }
 
-    /* The desktop/mobile switch is a footer link, not a destination -- keep it clear of
-       the tab bar so it cannot be mistaken for one. */
-
-
     /* Sign-in and onboarding take over the whole screen: no tabs to navigate away to yet,
        and the page owns its own spacing. */
     .app.auth-fullscreen .ios-tabbar{ display:none !important; }
     .app.auth-fullscreen{ padding-bottom:env(safe-area-inset-bottom); }
 
-    .app .btn-ghost{ text-decoration:none; }
     /* iOS zooms the page when a focused input is under 16px, which throws the layout off
        and cannot be undone by the user. 17px is the system body size and avoids it. */
     .app input, .app select, .app textarea{
@@ -1115,14 +1109,7 @@
     /* The dock floats above the content, so the page has to reserve its full height plus
        the gap beneath it, or the last rows sit underneath it. */
     .app{ padding-bottom:calc(96px + env(safe-area-inset-bottom)); }
-    /* The chart's source label and Refresh sat on one line and fought for width, wrapping
-       the label mid-phrase. Stacked, each gets the room it needs. */
-    .app .chart-head{
-      flex-direction:column; align-items:flex-start; gap:6px;
-    }
-    .app .chart-head .btn-small{
-      min-height:32px; padding:5px 12px; font-size:13px; align-self:flex-start;
-    }
+    .app .chart-head .btn-small{ flex:none; min-height:32px; padding:5px 12px; font-size:13px; }
     .app .chart-source{ font-size:11px; line-height:1.4; }
 }
 
@@ -1137,13 +1124,6 @@
     font-weight:700;
     letter-spacing:-0.015em;
     color:var(--primary);
-  }
-  /* Inside the dark status panel the brand green is too low-contrast, so it takes the
-     panel's own bright ink and separates itself by weight and spacing instead. */
-  .scope-label .product-name{
-    color:#eaf6f1;
-    letter-spacing:0.08em;
-    font-weight:600;
   }
 @media (max-width: 700px) {
 
@@ -1213,7 +1193,6 @@
     .app .section-head{ margin-bottom:40px; }
 
     /* ---- quieter chrome ---- */
-    .app .topnav a{ font-size:14px; }
     .app .site-header{ border-bottom:1px solid var(--line); }
 }
 
@@ -1276,12 +1255,6 @@
   /* The heading sits on the page, above the panel, rather than inside it. A heading
      inside a filled box reads as that box's label; outside, it is the page's. */
   .ec-intro{ padding:52px 0 var(--ec-gap-tight); }
-  .ec-intro h1{
-    font-size:clamp(40px, 7.5vw, 118px);
-    line-height:0.98; letter-spacing:-0.045em; font-weight:700;
-    margin:0; color:var(--ink);
-  }
-  .ec-intro h1 .muted-line{ color:var(--muted); }
 
   .ec-hero{
     position:relative; overflow:hidden; isolation:isolate;
@@ -1338,7 +1311,7 @@
 
   /* 3. features ---------------------------------------------------- */
   .ec-feature-grid{ display:grid; grid-template-columns:1fr 1fr 1fr; gap:18px; }
-  .ec-card{ border-radius:24px; padding:30px; display:flex; flex-direction:column; min-height:300px; position:relative; overflow:hidden; }
+  .ec-card{ border-radius:24px; padding:30px; display:flex; flex-direction:column; position:relative; overflow:hidden; }
   .ec-card h3{ font-size:21px; margin:0; letter-spacing:-0.02em; }
   .ec-card p{ font-size:14.5px; line-height:1.5; margin:10px 0 0; }
   .ec-stat{ font-family:'Space Grotesk',sans-serif; font-weight:700; font-size:62px; line-height:1; letter-spacing:-0.04em; margin-top:auto; }
@@ -1355,6 +1328,10 @@
   .ec-card-trace{ background:#13302a; color:#f3faf7; justify-content:flex-end; }
   .ec-card-trace svg{ position:absolute; inset:0 0 auto 0; width:100%; height:50%; color:rgba(95,191,143,0.4); }
   .ec-card-trace .pill{ align-self:flex-start; }
+  /* The text takes three lines here, and the trace has to stay above it. */
+  @media (max-width: 400px){
+    .ec-card-trace svg{ height:40%; }
+  }
 
   /* 4. services ---------------------------------------------------- */
   .ec-split{ display:grid; grid-template-columns:0.9fr 1.1fr; gap:64px; align-items:start; }
@@ -1457,9 +1434,6 @@
     .ec-cta{ padding:60px 28px 0; }
     .ec-head{ margin-bottom:28px; }
     .ec-hero{ padding:40px 28px 56px; min-height:0; }
-    /* The headline wraps at phone widths whatever the size, and 0.98 leading on a
-       wrapped line reads as cramped rather than tight. */
-    .ec-intro h1{ line-height:1.06; }
     .ec-hero-body{ padding-right:0; }
     .ec-hero-brand{ font-size:30px; margin-bottom:14px; }
     .ec-hero-lead{ font-size:20px; max-width:none; }
@@ -1499,11 +1473,8 @@
   .ec-feature-grid .ec-card{ min-height:264px; }
 
   /* ---- home's heading runs larger than the rest of the site ----
-     Every page now opens on a display heading, which made home look like one more
-     page rather than the front of the site. It is the one that has to stop someone,
-     so it runs to 128px against 118px elsewhere, pulls its leading in to 0.9 so the
-     two lines lock into a single block, and takes the brand green on the second line
-     instead of the grey the other pages use. */
+     Home is the page that has to stop someone, so its heading runs to 128px and takes the
+     brand green on its second line. */
   #page-home .ec-intro h1{
     /* Capped at 128px, not 136px: "Reach Makes It Visible." measures 1333px in Space
        Grotesk at 136px against the 1284px .wrap gives it, so it wrapped to a third
@@ -1538,14 +1509,10 @@
   #page-home .ec-intro h1 .ec-h-line{ animation:ecHeadRise .72s cubic-bezier(.22,1,.36,1) both; }
   #page-home .ec-intro h1 .muted-line{ animation:ecHeadRise .72s cubic-bezier(.22,1,.36,1) .13s both; }
 
-  /* The auth gate hides the body with visibility:hidden until Firebase reports who this
-     visitor is, and visibility:hidden does not pause a running animation -- it only stops
-     you seeing it. So the hero's fade was playing to a blank screen, and whatever was
-     left when Firebase answered was all anyone got: most of it on a fast connection, none
-     of it on a slow one, and a different amount every visit. That inconsistency is what
-     reads as a dropped-frame stutter; the animation itself measures a clean 60fps.
-     Pausing it under the gate holds it at its first frame, so it starts when the page
-     actually becomes visible and always plays in full. Both selectors carry #page-home so
+  /* An address that names no known page is held back like any other named page, and then
+     shows Home. visibility:hidden does not stop a running animation, so without this the
+     heading would play to a blank screen. Paused, it holds its first frame and plays in
+     full once the page is visible. Both selectors carry #page-home so
      they outrank the shorthand above, which sets play-state to running by implication. */
   html.auth-pending #page-home .ec-intro h1 .ec-h-line,
   html.auth-pending #page-home .ec-intro h1 .muted-line{ animation-play-state:paused; }
@@ -1563,19 +1530,14 @@
      4px corners. Everything around it had moved to a white page, display type and
      30px radii, so it read as a different site rather than a different page. */
   #page-test-menu .panel-section{
-    background:transparent; border-top:none; border-bottom:none;
     /* section{padding:56px 0} is the old page rhythm. The intro carries its own, so the
        top is zeroed, but the bottom still has to clear the footer's border -- the baud
        control was sitting flush against that line. */
     padding:0 0 var(--ec-gap);
   }
-  #page-test-menu .ec-intro{ padding:52px 0 var(--ec-gap-tight); }
 
-  /* The eyebrow does the wayfinding here, so the headline does not have to. At the
-     shared .ec-intro size this page rendered at 96px against the home hero's 115px --
-     the top tier with a few pixels off rather than a tier of its own, on the page
-     people open most. 4.4vw lands it at 56px on a 1280 screen, between home and the
-     44px the quieter pages use, and the block loses roughly a sixth of its height. */
+  /* The eyebrow does the wayfinding here, so the headline does not have to. 4.4vw lands it
+     at 56px on a 1280 screen, between home and the 44px the quieter pages use. */
   .page-eyebrow{
     display:block; font-family:'IBM Plex Mono', monospace; font-size:11px;
     font-weight:600; letter-spacing:0.18em; color:var(--primary); margin-bottom:14px;
@@ -1606,8 +1568,6 @@
     border-radius:22px; padding:24px 26px; border:1px solid var(--line);
   }
   #page-test-menu .menu-option:hover:not(:disabled){ border-color:var(--primary); background:#fbfcfb; }
-  #page-test-menu .menu-option h3{ font-size:19px; letter-spacing:-0.02em; margin-bottom:8px; }
-  #page-test-menu .menu-option p{ font-size:14px; }
   #page-test-menu .menu-step{ font-size:10.5px; letter-spacing:0.12em; margin-bottom:10px; }
 
   @media (max-width: 1000px){
@@ -1616,6 +1576,10 @@
     #page-test-menu .screen-title{ font-size:26px; }
     #page-test-menu .ec-intro-lead{ font-size:16px; margin-top:16px; }
     #page-home .ec-intro h1{ line-height:1.06; letter-spacing:-0.035em; }
+  }
+  @media (max-width: 700px){
+    /* The page's own .wrap has the space above it here, as on the other pages. */
+    #page-test-menu .ec-intro{ padding-top:0; }
   }
   /* A computer zoomed far in: the five words under the meter need the width. */
   @media (max-width: 400px){
@@ -1758,11 +1722,19 @@
   }
   .upsell strong{color:var(--ink); font-weight:600;}
   .upsell span{flex:1 1 220px; min-width:0; line-height:1.5;}
-  .upsell a{
-    flex:none; color:var(--primary); font-weight:600; text-decoration:underline;
+  .upsell button{
+    flex:none; background:none; border:0; padding:0; font:inherit;
+    color:var(--primary); font-weight:600; text-decoration:underline;
     cursor:pointer; white-space:nowrap;
   }
-  .upsell a:hover{color:var(--ink);}
+  .upsell button:hover{color:var(--ink);}
+  /* A finger gets a taller target than the words. */
+  @media (pointer:coarse){
+    .auth-toggle button, .data-auth-banner a, .upsell button, .btn-text-danger{position:relative;}
+    .auth-toggle button::after, .data-auth-banner a::after, .upsell button::after, .btn-text-danger::after{
+      content:''; position:absolute; inset:-12px 0;
+    }
+  }
   .upsell.is-soft{border-left-color:var(--line-strong);}
 
   /* ==================================================================
@@ -1802,8 +1774,7 @@
 
      With the entrance on its own class, the resting state of a visible page is
      simply visible, and the worst a stall can do is dim it for the length of one
-     setTimeout. The same reasoning produced the setTimeout fallback already guarding
-     the chart's reveal. */
+     setTimeout. */
   .page.page-active.is-entering{animation:pageIn var(--dur-page) var(--ease-rise);}
 
   /* The account page fades without the lift, and must keep doing so. .auth-brand is
@@ -1826,13 +1797,12 @@
   .btn:active, .btn-google:active, .auth-linkish:active{
     transform:scale(0.955);
   }
-  .ios-tab:active{transform:scale(0.86);}
   /* A disabled control must not pretend to respond. */
-  .btn:disabled:active, .btn-google:disabled:active, .auth-linkish:disabled:active{
+  .btn:disabled:active, .btn[aria-disabled="true"]:active, .btn-google:disabled:active, .auth-linkish:disabled:active{
     transform:none;
   }
 
-  .topnav a, footer a, .upsell a{
+  .topnav a, .footer-line a, .upsell button{
     transition:color var(--dur-quick) var(--ease), opacity var(--dur-quick) var(--ease);
   }
 

@@ -1952,6 +1952,7 @@
       forced-color-adjust:none; background:Highlight !important; color:HighlightText !important;
     }
     .quality-seg, .ec-dot::before, .onboard-dot{border:1px solid ButtonText;}
+    .btn{border:1px solid ButtonText !important;}
     #dataChartSvg text, #dataChartAxis text{fill:CanvasText;}
     #dataChartSvg line{stroke:GrayText;}
     .chart-line path{stroke:CanvasText;}

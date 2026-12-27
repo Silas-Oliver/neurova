@@ -1197,15 +1197,12 @@ window.Neurova.home = (function(){
   const EMG_MIN_SLOPE_FLOOR = 1;             // ADC counts across the window; one count is the resolution limit
   const EMG_MOVEMENT_HOLD_MS = 600;          // an onset is an instant — keep the readout lit long enough to read
   const EMG_REFRACTORY_MS = 300;             // backstop only; the excursion latch does the real work
-  // An excursion ends the moment the signal turns and starts coming down — once a hump is
-  // declining, the contraction that made it is already over. That is measured the same
-  // way the onset is, as a rate of change judged against the person's own resting drift,
-  // just in the other direction: rising past the threshold starts the event, falling past
-  // it ends the event. Holding a contraction plateaus rather than declines, so a held
-  // clench stays a single event and its tremor does not chop it up.
-  //
-  // The fraction below is a backstop for the case the slope test cannot catch: a signal
-  // that sags back toward rest too gradually to ever count as declining.
+  // An excursion ends when the hand lets go, and that is judged against the contraction
+  // itself rather than against resting noise: a held clench eases and wavers by far more
+  // than a resting arm does, and is still a held clench. Letting go shows up as a large
+  // share of the climb lost within one window, or, when it is slow, as the signal having
+  // come most of the way back down.
+  const EMG_EVENT_FALL_FRACTION = 0.4;       // share of the peak excursion lost in one window
   const EMG_EVENT_END_FRACTION = 0.3;        // share of the peak excursion left when the event ends
   // How tall the fixed Y-axis is. Scaling it purely to the baseline's own std-dev zooms
   // right in on a quiet signal, so ordinary resting noise fills the plot and everything
@@ -1339,9 +1336,10 @@ window.Neurova.home = (function(){
 
     if(emgInEvent){
       if(emgDetectValue > emgEventPeak) emgEventPeak = emgDetectValue;
-      const declining = (rise !== null && emgSlopeThreshold !== null && rise < -emgSlopeThreshold);
-      const returnLevel = emgBaselineMean + (EMG_EVENT_END_FRACTION * (emgEventPeak - emgBaselineMean));
-      if(declining || emgDetectValue <= returnLevel) emgInEvent = false;
+      const climb = emgEventPeak - emgBaselineMean;
+      const lettingGo = rise !== null && rise < -Math.max(emgSlopeThreshold, EMG_EVENT_FALL_FRACTION * climb);
+      const returnLevel = emgBaselineMean + EMG_EVENT_END_FRACTION * climb;
+      if(lettingGo || emgDetectValue <= returnLevel) emgInEvent = false;
     }
 
     emgSampleCount++;

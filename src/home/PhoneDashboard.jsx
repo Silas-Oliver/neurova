@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { authSettled, formatOhms, loadSessions, signedInAs, useNeurova, usePhone, verdictLabel } from './neurova.js';
+import { authSettled, formatOhms, loadSessions, rereadProfile, signedInAs, useNeurova, usePhone, verdictLabel } from './neurova.js';
 import PageLink from './PageLink.jsx';
 
 const TILES = [
@@ -81,6 +81,7 @@ export default function PhoneDashboard() {
     if (!phone || !dash.current.offsetHeight) return undefined;
     let current = true;
     const uid = signedInAs();
+    rereadProfile();
     latest().then(
       next => current && setLast({ ...next, uid }),
       // The history could not be read. What is on screen stays, if it is this person's.

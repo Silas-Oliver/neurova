@@ -2900,6 +2900,10 @@ window.Neurova.home = (function(){
       if(!deleteBusy){ confirmingDelete = false; needsReauth = false; deleteError = ''; }
     }
     renderAccountPanel();
+    if(document.getElementById('accountSummary')){
+      ensureAccountSummary(true);
+      window.Neurova.rereadProfile();
+    }
   };
   window.Neurova.getUser = () => currentUser;
   window.Neurova.calibLoadFailed = () => calibLoadFailed;
@@ -2931,6 +2935,25 @@ window.Neurova.home = (function(){
       console.error('Saving calibration baseline failed:', e);
       return false;
     }
+  };
+
+  // Asks again for what is saved in the account, which another device may have changed since
+  // it was first read. What is on screen stays there until the answer comes, or if none does.
+  // The baseline is passed on only when it is a different one, so a value the glove has
+  // refused is not offered to it on every visit.
+  window.Neurova.rereadProfile = async function(){
+    if(!currentUser || !cachedProfile || deleteBusy) return;
+    const uid = currentUser.uid;
+    try{
+      const snap = await db.collection('users').doc(uid).get();
+      if(!isStill(uid) || !cachedProfile || !snap.exists) return;
+      const before = cachedProfile.calibrationBaseline;
+      cachedProfile = snap.data();
+      showAccountFigures();
+      if(cachedProfile.calibrationBaseline !== before && window.Neurova.applySavedCalibration){
+        window.Neurova.applySavedCalibration(cachedProfile);
+      }
+    }catch(e){ console.warn('Saved baseline not read again:', e); }
   };
 
   async function loadSavedCalibrationForCurrentUser(attempt){
@@ -3974,8 +3997,9 @@ window.Neurova.home = (function(){
     if(document.getElementById('accountSummary')) ensureAccountSummary();
   }
 
-  async function ensureAccountSummary(){
-    if(accountSummary !== null || accountSummaryPending) return;
+  // again reads a summary that is already there once more, leaving the old one up meanwhile.
+  async function ensureAccountSummary(again){
+    if((accountSummary !== null && !again) || accountSummaryPending) return;
     if(!document.body.classList.contains('on-account')) return;
     accountSummaryPending = true;
     const read = ++summaryRead;
@@ -3994,8 +4018,9 @@ window.Neurova.home = (function(){
       }
     }catch(e){ console.error('Account summary unavailable:', e); }
     if(read !== summaryRead) return;
-    accountSummary = next;
     accountSummaryPending = false;
+    if(next === 'failed' && accountSummary) return;
+    accountSummary = next;
     showAccountFigures();
   }
 
@@ -4755,7 +4780,10 @@ window.Neurova.home = (function(){
       if(!initialAuthResolved){
         initialAuthResolved = true;
         completeEmailLinkSignIn().catch(() => false)
-          .then(handled => window.Neurova.settleIdentity(handled ? 'account' : null));
+          .then(handled => {
+            window.Neurova.settleIdentity(handled ? 'account' : null);
+            renderGuestUpsells();   // drawn above before it was certain nobody is signed in
+          });
       } else {
         window.Neurova.settleIdentity();
       }

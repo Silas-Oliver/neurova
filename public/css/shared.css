@@ -357,7 +357,7 @@
     }
 
     .auth-split-form{order:2; flex:0 0 auto; width:100%; max-width:450px; margin:0 auto;}
-    .auth-headline{font-size:26px; line-height:1.15; margin:14px 0 12px;}
+    .auth-headline{font-size:26px; line-height:1.15; margin:14px 0 12px; text-wrap:balance;}
     /* Dropped on the sign-in screen, where three fields in sign-up mode ran past the
        bottom and the headline already says what the page is. Kept everywhere else: on the
        onboarding steps the tagline carries real information, including the line that says

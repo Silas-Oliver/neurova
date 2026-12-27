@@ -14,6 +14,8 @@ export const useNeurova = () => useSyncExternalStore(subscribe, read, () => NOTH
 export const connectGlove = () => api()?.connectGlove?.();
 /** Saved sessions, oldest first. Null when signed out; throws when they cannot be read. */
 export const loadSessions = async max => (await api()?.loadSessions?.(max)) ?? null;
+/** Asks for the saved baseline again. It arrives through useNeurova if it has changed. */
+export const rereadProfile = () => api()?.rereadProfile?.();
 export const signedInAs = () => api()?.getUser?.()?.uid ?? null;
 export const authSettled = () => api()?.authSettled === true;
 export const formatOhms = v =>

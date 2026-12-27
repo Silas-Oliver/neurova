@@ -81,7 +81,8 @@
   <p>
     The glove connects straight to your browser over USB. Measurements travel
     from the board to the page in front of you and go nowhere else. If you are not signed
-    in, closing or reloading the tab discards them and no copy exists anywhere.
+    in, closing or reloading the tab discards them. The glove itself keeps only its latest
+    baseline and flex range, until the next calibration replaces them.
   </p>
   <p>
     If you <em>are</em> signed in, a record of each calibration and each contact test is
@@ -202,7 +203,7 @@
   <ul>
     <li><strong>Export my data</strong> downloads a JSON file holding your account details, your saved calibration baseline, and every session you have logged, each with its date. Guests can use it too.</li>
     <li><strong>Delete account</strong> removes your session history, then your profile record, then the account itself, and signs you out. If you signed in a while ago, you are asked to confirm it is you first. It cannot be undone.</li>
-    <li><strong>Leave guest mode</strong> does the same for a guest: the sessions and baseline saved as a guest are deleted.</li>
+    <li><strong>Leave guest mode</strong> is how a guest does the same. It deletes the sessions and the profile record, baseline included, and closes the guest account.</li>
   </ul>
   <p>
     Deletion is done in that order deliberately. A database of this kind does not remove

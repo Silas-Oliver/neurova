@@ -187,7 +187,7 @@
       <div data-upsell="Tests you run will save, but only into this browser — they can't follow you to a phone or a second computer."></div>
 
       <div class="mobile-hardware-explainer">
-        <h3>This part needs a laptop</h3>
+        <h2>This part needs a laptop</h2>
         <p>Connecting to the glove takes Chrome or Edge on a laptop or desktop computer. Phone browsers can't do it.</p>
         <p>Home, Data, Specs, Contact and your Account all work on your phone. To run a calibration or contact test, open this site on a computer with your glove plugged in.</p>
       </div>
@@ -213,7 +213,7 @@
 
           <!-- HOME -->
           <div class="screen active" data-screen="HOME">
-            <h3 class="screen-title" tabindex="-1" id="homeTitle">No glove connected</h3>
+            <h2 class="screen-title" tabindex="-1" id="homeTitle">No glove connected</h2>
             <p class="screen-sub" id="homeSub" role="status">Connect your glove, then open the menu to run a calibration or a contact test.</p>
             <div class="screen-actions">
               <button class="btn btn-primary" id="enterMenuBtn" disabled>Open menu</button>
@@ -222,7 +222,7 @@
 
           <!-- MENU -->
           <div class="screen" data-screen="MENU">
-            <h3 class="screen-title" tabindex="-1">Menu</h3>
+            <h2 class="screen-title" tabindex="-1">Menu</h2>
             <p class="screen-sub">Choose what to run. Esc returns here from any screen.</p>
             <div class="menu-options">
               <button class="menu-option" id="goCalibrateBtn">
@@ -253,7 +253,7 @@
 
           <!-- CALIBRATE -->
           <div class="screen" data-screen="CALIBRATE">
-            <h3 class="screen-title" tabindex="-1">Calibrate</h3>
+            <h2 class="screen-title" tabindex="-1">Calibrate</h2>
             <p class="screen-sub">Place the electrodes using your best, firmest contact, then run the calibration. This captures <em>your</em> personal baseline — skin conductivity varies from person to person, so the contact test judges you against your own skin, not a fixed number.</p>
             <div class="placement-steps">
               <div><b>01</b> Clean the skin — wipe away oil or sweat</div>
@@ -296,7 +296,7 @@
 
           <!-- CONTACT_TEST -->
           <div class="screen" data-screen="CONTACT_TEST">
-            <h3 class="screen-title" tabindex="-1">Contact test</h3>
+            <h2 class="screen-title" tabindex="-1">Contact test</h2>
             <p class="screen-sub">Place the electrodes, then run the test to get a verdict on this placement.</p>
             <div class="meter-row">
               <div class="meter-panel">
@@ -335,7 +335,7 @@
 
           <!-- EMG_DEBUG (no verdict, nothing logged) -->
           <div class="screen" data-screen="EMG_DEBUG">
-            <h3 class="screen-title" tabindex="-1">EMG live view</h3>
+            <h2 class="screen-title" tabindex="-1">EMG live view</h2>
             <p class="screen-sub">Stay relaxed for a 10-second baseline capture first, then the plot switches to a fixed scale and watches for the moment the signal starts climbing sharply — the onset of a movement, not how high it gets. Faint line is raw; bright line is smoothed; dashed line is your baseline. The smoothed line turns green for as long as the glove judges you to be contracting. Nothing here is saved or scored.</p>
             <div class="scope emg-scope">
               <div class="scope-head">
@@ -359,7 +359,7 @@
 
 
           <div class="screen" data-screen="FLEX">
-            <h3 class="screen-title" tabindex="-1">Flex sensor</h3>
+            <h2 class="screen-title" tabindex="-1">Flex sensor</h2>
             <p class="screen-sub">The strip's resistance changes as the joint bends, but the raw number depends entirely on how it is sitting on the finger that day — so it means nothing until it is calibrated against your own range. Capture your hand open, then your hand closed, and everything after is reported as a percentage of that range. 0% is flat, 100% is fully closed.</p>
             <div class="scope emg-scope">
               <div class="scope-head">
@@ -450,27 +450,27 @@
 
       <div class="specs">
         <div style="background:var(--panel); padding:22px;">
-          <h3 style="margin-top:0;">EMG sensing</h3>
+          <h2>EMG sensing</h2>
           <p style="color:var(--muted); font-size:14px;">Single channel, 3 contacts total — 2 active electrodes plus 1 reference — read through a MyoWare 2.0 EMG sensor.</p>
         </div>
         <div style="background:var(--panel); padding:22px;">
-          <h3 style="margin-top:0;">Flex sensor</h3>
+          <h2>Flex sensor</h2>
           <p style="color:var(--muted); font-size:14px;">Mounted on the index finger, spanning the DIP joint (the last knuckle nearest the fingernail) — the joint most directly affected by nerve signal to that finger.</p>
         </div>
         <div style="background:var(--panel); padding:22px;">
-          <h3 style="margin-top:0;">Form factor</h3>
+          <h2>Form factor</h2>
           <p style="color:var(--muted); font-size:14px;">Fingerless compression glove, forearm to knuckles, with a thumb opening. Compression is firm-but-not-tight — just enough to keep electrodes flush against skin without restricting blood flow.</p>
         </div>
         <div style="background:var(--panel); padding:22px;">
-          <h3 style="margin-top:0;">Calibration method</h3>
+          <h2>Calibration method</h2>
           <p style="color:var(--muted); font-size:14px;">Baseline is captured on-skin, per person, at the best and firmest electrode placement — not one fixed threshold for everyone, since skin conductivity varies a lot from person to person.</p>
         </div>
         <div style="background:var(--panel); padding:22px;">
-          <h3 style="margin-top:0;">Verdict scale</h3>
-          <p style="color:var(--muted); font-size:14px;">Every contact reading resolves to one of five plain verdicts — None, Poor, Marginal, Good, Excellent — judged against your own calibrated baseline, averaged over repeated samples.</p>
+          <h2>Verdict scale</h2>
+          <p style="color:var(--muted); font-size:14px;">Every contact reading resolves to one of five plain verdicts — None, Poor, Marginal, Good, Excellent — judged against your own calibrated baseline, counted over ten samples.</p>
         </div>
         <div style="background:var(--panel); padding:22px;">
-          <h3 style="margin-top:0;">Interface</h3>
+          <h2>Interface</h2>
           <p style="color:var(--muted); font-size:14px;">Connects over Web Serial directly from the browser tab — no app install. Runs in Chrome or Edge on a computer. Default baud rate 9600, adjustable in the test menu.</p>
         </div>
       </div>

@@ -545,6 +545,7 @@
   }
 
   /* ---------- specs / footer ---------- */
+  .specs h2{font-size:1.17em;}
   .specs{display:grid; grid-template-columns:repeat(3,1fr); gap:1px; background:var(--line); border:1px solid var(--line); border-radius:var(--radius-lg); overflow:hidden;}
 
   footer{padding:40px 0 64px; color:var(--muted); font-size:13px; border-top:1px solid var(--line);}
@@ -856,7 +857,7 @@
     background:var(--panel); border:1px solid var(--line); border-radius:var(--radius-lg);
     padding:22px; margin-bottom:24px;
   }
-  .mobile-hardware-explainer h3{font-size:16px; margin:0 0 10px;}
+  .mobile-hardware-explainer h2{font-size:16px; margin:0 0 10px;}
   .mobile-hardware-explainer p{color:var(--muted); font-size:13.5px; line-height:1.55; margin:0 0 10px;}
   .mobile-hardware-explainer p:last-child{margin-bottom:0;}
   .no-glove-link .mobile-hardware-explainer{display:block;}

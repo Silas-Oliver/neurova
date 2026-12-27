@@ -1848,10 +1848,11 @@ window.Neurova.home = (function(){
   // account's baseline can never linger on screen or leave the contact test unlocked
   // for someone it doesn't belong to.
   //
-  // preserveMeasuredBaseline is true for exactly one transition: no account was signed in,
-  // and a specific account is now appearing for the first time in this sitting (calibrate
-  // as a guest, then sign up). That's the only case where "this is a physical fact about
-  // whoever's wearing the glove right now" safely holds. Any other transition — a
+  // preserveMeasuredBaseline is true when nobody was signed in and someone now is, which
+  // covers a calibration run while the page was still waiting to hear who is signed in.
+  // That's the only case where "this is a physical fact about whoever's wearing the glove
+  // right now" safely holds. (A guest who creates an account keeps the same user id, so
+  // nothing is reset for them at all.) Any other transition — a
   // different account taking over, or simply signing out — can't safely assume that, so
   // it's treated exactly like a restored baseline and cleared. Without this distinction,
   // a measured baseline from one account could otherwise silently carry into the next
@@ -2409,14 +2410,26 @@ window.Neurova.home = (function(){
   const config = window.NEUROVA_FIREBASE_CONFIG;
   const configIsPlaceholder = !config || String(config.apiKey || '').indexOf('PASTE') !== -1;
   const firebaseLoaded = typeof window.firebase !== 'undefined';
-  const firebaseReady = firebaseLoaded && !configIsPlaceholder;
+  let firebaseReady = firebaseLoaded && !configIsPlaceholder;
 
   let auth = null;
   let db = null;
   let currentUser = null;
-  let authMode = 'login'; // 'login' | 'signup'
+  let authMode = 'login'; // 'login' | 'signup', see defaultAuthMode
   let authError = '';
+  let authNotice = '';
   let authBusy = false;
+  // What was typed into the sign-in form, so redrawing it does not empty it. Never the
+  // password.
+  let authDraft = { name: '', email: '' };
+  // A promise, from the moment someone asks for an account until its name and consent are
+  // settled. Firebase announces the new user before either is, so nothing on the page
+  // changes until this has finished.
+  let settingUp = null;
+  let guestUpgrading = false;   // a guest looking at the sign-up form
+  let guestLeave = '';          // '' | 'checking' | 'confirm' | 'deleting'
+  let guestLeaveMode = '';      // which form to show once a guest has left
+  let accountError = '';        // log out, export or leaving guest mode went wrong
   let confirmingDelete = false;
   let deleteBusy = false;
   let deleteError = '';
@@ -2442,6 +2455,7 @@ window.Neurova.home = (function(){
       });
     }catch(e){
       console.error('Firebase failed to initialize:', e);
+      firebaseReady = !!(auth && db);
     }
   }
 
@@ -2457,6 +2471,11 @@ window.Neurova.home = (function(){
   function hasAccountBefore(){
     try{ return localStorage.getItem(HAS_ACCOUNT_KEY) === '1'; }catch(e){ return false; }
   }
+  function forgetHasAccount(){
+    try{ localStorage.removeItem(HAS_ACCOUNT_KEY); }catch(e){ /* storage unavailable */ }
+  }
+  function defaultAuthMode(){ return hasAccountBefore() ? 'login' : 'signup'; }
+  authMode = defaultAuthMode();
 
   // Releases the pre-paint gate from <head>. Called once routing is settled, whichever
   // way it resolved — including when Firebase is not configured at all, since the site
@@ -2508,18 +2527,36 @@ window.Neurova.home = (function(){
     revealSite();   // last, so the sign-in page is what appears rather than the home page
   }
 
-  window.Neurova.refreshAccountPanel = () => renderAccountPanel();
+  // Runs on every page change, so a summary that could not be read is asked for again, and
+  // the sign-in form does not keep an old message for the next visit.
+  window.Neurova.refreshAccountPanel = () => {
+    if(accountSummary === 'failed') accountSummary = null;
+    if(!document.body.classList.contains('on-account')){
+      guestUpgrading = false;
+      authError = '';
+      authNotice = '';
+    }
+    renderAccountPanel();
+  };
   window.Neurova.getUser = () => currentUser;
   window.Neurova.calibLoadFailed = () => calibLoadFailed;
 
+  // A reply can arrive after the person has logged out or someone else has logged in, and
+  // must not be shown to, or saved over, whoever is here by then.
+  function isStill(uid){ return !!currentUser && currentUser.uid === uid; }
+
   window.Neurova.saveCalibration = async function(baselineOhms){
     if(!firebaseReady || !currentUser || !db) return false;
+    const uid = currentUser.uid;
     try{
-      await db.collection('users').doc(currentUser.uid).set({
+      await db.collection('users').doc(uid).set({
         calibrationBaseline: baselineOhms,
         calibrationSavedAt: firebase.firestore.FieldValue.serverTimestamp()
       }, { merge: true });
-      cachedProfile = Object.assign({}, cachedProfile, { calibrationBaseline: baselineOhms });
+      if(isStill(uid)){
+        cachedProfile = Object.assign({}, cachedProfile, { calibrationBaseline: baselineOhms });
+        showAccountFigures();
+      }
       return true;
     }catch(e){
       console.error('Saving calibration baseline failed:', e);
@@ -2530,15 +2567,19 @@ window.Neurova.home = (function(){
   async function loadSavedCalibrationForCurrentUser(attempt){
     attempt = attempt || 1;
     if(!firebaseReady || !currentUser || !db) return;
+    const uid = currentUser.uid;
     try{
-      const snap = await db.collection('users').doc(currentUser.uid).get();
+      const snap = await db.collection('users').doc(uid).get();
+      if(!isStill(uid)) return;
       cachedProfile = snap.exists ? snap.data() : {};
       calibLoadFailed = false;
+      showAccountFigures();
       if(snap.exists && window.Neurova.applySavedCalibration){
         window.Neurova.applySavedCalibration(snap.data());
       }
       if(window.Neurova.onAccountChange) window.Neurova.onAccountChange();
     }catch(e){
+      if(!isStill(uid)) return;
       console.error('Loading saved calibration failed (attempt ' + attempt + '):', e);
       // Firestore's SDK can decide internally that it's "offline" and reject new
       // requests immediately without actually retrying the network — so a plain
@@ -2547,9 +2588,10 @@ window.Neurova.home = (function(){
       // the connection instead of waiting on its own internal backoff timer.
       if(attempt < 3){
         try{ await db.disableNetwork(); await db.enableNetwork(); }catch(e2){ /* best effort */ }
-        setTimeout(() => loadSavedCalibrationForCurrentUser(attempt + 1), attempt * 3000);
+        setTimeout(() => { if(isStill(uid)) loadSavedCalibrationForCurrentUser(attempt + 1); }, attempt * 3000);
       } else {
         calibLoadFailed = true;
+        showAccountFigures();
         if(window.Neurova.onAccountChange) window.Neurova.onAccountChange();
       }
     }
@@ -2568,6 +2610,7 @@ window.Neurova.home = (function(){
       await db.collection('users').doc(currentUser.uid).collection('sessions').add(
         Object.assign({}, session, { at: firebase.firestore.FieldValue.serverTimestamp() })
       );
+      forgetAccountSummary();
       return true;
     }catch(e){
       console.error('Logging session failed:', e);
@@ -2610,6 +2653,7 @@ window.Neurova.home = (function(){
       ids.slice(i, i + 300).forEach(id => { batch.delete(col.doc(id)); n++; });
       await batch.commit();
     }
+    forgetAccountSummary();
     return n;
   };
 
@@ -2648,33 +2692,35 @@ window.Neurova.home = (function(){
       'auth/popup-blocked': "Your browser blocked the sign-in popup — allow popups for this site and try again.",
       'auth/cancelled-popup-request': "That sign-in attempt was cancelled — try again.",
       'auth/account-exists-with-different-credential': "This email is already used with a different sign-in method — try logging in with a password instead.",
-      'auth/unauthorized-domain': "This site's domain isn't authorized for Google sign-in yet in the Firebase console.",
+      'auth/credential-already-in-use': "That Google account is already used here — try logging in instead.",
+      'auth/user-mismatch': "That's a different account. Choose the one you're signed in with.",
+      'auth/unauthorized-domain': "Google sign-in isn't available right now. Use an email and password instead.",
       // The email-link flow has its own failure modes, and every one of them was landing
       // on the generic fallback — which said nothing about what to actually fix.
-      'auth/operation-not-allowed': "Email link sign-in isn't switched on for this project yet — enable it under Authentication, Sign-in method, Email/Password.",
-      'auth/unauthorized-continue-uri': "This site's domain isn't on Firebase's authorized domains list — add it under Authentication, Settings, Authorized domains.",
-      'auth/invalid-continue-uri': "The return address for the sign-in link isn't valid.",
-      'auth/missing-continue-uri': "No return address was given for the sign-in link.",
+      'auth/operation-not-allowed': "That way of signing in isn't available right now. Try another one.",
+      'auth/unauthorized-continue-uri': "The sign-in link couldn't be sent. Use Google or a password instead.",
+      'auth/invalid-continue-uri': "The sign-in link couldn't be sent. Use Google or a password instead.",
+      'auth/missing-continue-uri': "The sign-in link couldn't be sent. Use Google or a password instead.",
       'auth/invalid-action-code': "That sign-in link has already been used, or it expired. Ask for a new one.",
       'auth/expired-action-code': "That sign-in link expired. Ask for a new one.",
       'auth/user-disabled': "That account has been disabled.",
-      // What Firebase returns when the Anonymous provider is switched off, which is how
-      // every project starts. Without this the guest button fails with the generic
-      // "something went wrong", which points at nothing.
-      'auth/admin-restricted-operation': "Guest access isn't switched on for this project yet — enable Anonymous under Authentication, Sign-in method.",
+      // What Firebase returns when the Anonymous provider is switched off.
+      'auth/admin-restricted-operation': "Guest access isn't available right now. Create an account or log in instead.",
       // Firebase's no-cost plan allows 5 email-link sign-ins per day across the whole
       // project. Nothing is broken when this happens and waiting is the only cure, so the
       // message points at the two routes that have no such limit.
-      'auth/quota-exceeded': "Email sign-in links have run out for today — the free Firebase plan allows five a day. Use Google, or a password, until it resets.",
+      'auth/quota-exceeded': "No more sign-in links can be sent today. Use Google or a password instead.",
       'auth/requires-recent-login': "Please sign in again before making that change.",
+      // Firestore's own codes for a connection that is not there.
+      'unavailable': "Couldn't reach the server — check your connection and try again.",
+      'deadline-exceeded': "Couldn't reach the server — check your connection and try again.",
       'neurova/timeout': "That's taking much longer than it should — check your connection and try again."
     };
     return map[code] || "Something went wrong. Please try again.";
   }
 
-  // Keeps the exact code alongside the readable message. A generic "something went wrong"
-  // hid a specific, fixable cause more than once while building this, and the code is the
-  // part that says which one it was.
+  // The console gets the exact code, which is the part that says which cause it was. The
+  // page gets the readable message.
   let lastAuthErrorCode = '';
   function reportAuthError(where, err){
     lastAuthErrorCode = (err && err.code) || '';
@@ -2687,11 +2733,13 @@ window.Neurova.home = (function(){
     return friendlyAuthError(lastAuthErrorCode);
   }
 
+  // role="alert" is what has a screen reader read it out as it appears.
+  function errorBlock(text){
+    return text ? `<div class="auth-error" role="alert">${esc(text)}</div>` : '';
+  }
   function authErrorBlock(){
-    if(!authError) return '';
-    return `<div class="auth-error">${esc(authError)}` +
-      (lastAuthErrorCode ? `<span class="auth-error-code">${esc(lastAuthErrorCode)}</span>` : '') +
-      `</div>`;
+    if(!authError && authNotice) return `<div class="auth-note" role="status">${esc(authNotice)}</div>`;
+    return errorBlock(authError);
   }
 
   function initials(name){
@@ -2704,8 +2752,16 @@ window.Neurova.home = (function(){
     // straight off the end into null -- which the Data page printed literally, as
     // "Signed in as null".
     if(user.isAnonymous) return 'Guest';
-    return user.displayName || user.email || '';
+    return user.displayName || emailOf(user);
   }
+
+  // A guest who links a Google account can be left with the address and name on the
+  // provider only, not on the user itself.
+  function fromProvider(user, field){
+    const p = (user.providerData || []).find(x => x && x[field]);
+    return p ? p[field] : '';
+  }
+  function emailOf(user){ return user.email || fromProvider(user, 'email'); }
 
 
   // ---------------- passwordless email link ----------------
@@ -2795,8 +2851,10 @@ window.Neurova.home = (function(){
       authFlow = 'credentials';
       authError = '';
     }catch(err){
-      authFlow = 'credentials';
       authError = reportAuthError('signInWithEmailLink', err);
+      // The link itself is still good when only the address was wrong, so let them try it
+      // again. An expired or used link sends them back to the form.
+      authFlow = lastAuthErrorCode === 'auth/invalid-email' ? 'confirmEmail' : 'credentials';
       renderAccountPanel();
     }
   }
@@ -2819,16 +2877,12 @@ window.Neurova.home = (function(){
   // rest of the site needs no special case. The cost is that the session lives in this
   // browser only -- which the guest panel says plainly.
   async function signInAsGuest(){
-    authError = '';
-    authBusy = true;
-    renderAccountPanel();
+    startAuthAttempt();
     try{
       await auth.signInAnonymously();
       // onAuthStateChanged re-renders on success.
     }catch(err){
-      authBusy = false;
-      authError = reportAuthError('auth', err);
-      renderAccountPanel();
+      failAuthAttempt('signInAnonymously', err, 'guestSignInBtn');
     }
   }
 
@@ -2878,7 +2932,7 @@ window.Neurova.home = (function(){
             <span>I have read the <a href="privacy.html" target="_blank" rel="noopener">Privacy Policy</a>.</span>
           </label>
 
-          <p class="consent-hint" id="consentHint" role="status" aria-live="polite">Tick both to continue.</p>
+          <p class="consent-hint" id="consentHint" role="status" aria-live="polite"></p>
 
           <div class="consent-actions">
             <button type="button" class="btn btn-primary" id="consentAccept">Agree and continue</button>
@@ -2900,7 +2954,7 @@ window.Neurova.home = (function(){
       const boxes = [termsBox, privacyBox];
 
       const previouslyFocused = document.activeElement;
-      backdrop.querySelector('#consentAccept').focus();
+      termsBox.focus();
 
       function close(result){
         consentOpen = false;
@@ -2918,15 +2972,24 @@ window.Neurova.home = (function(){
       // outline is the only thing on screen saying what is wrong, and leaving it up on a
       // box that has since been ticked is worse than never showing it.
       boxes.forEach(b => b.addEventListener('change', () => {
-        if(b.checked) b.closest('.consent-row').classList.remove('is-missing');
-        if(boxes.every(x => x.checked)) hint.classList.remove('is-shown');
+        if(b.checked){
+          b.closest('.consent-row').classList.remove('is-missing');
+          b.removeAttribute('aria-invalid');
+        }
+        if(boxes.every(x => x.checked)){
+          hint.classList.remove('is-shown');
+          hint.textContent = '';
+        }
       }));
 
       backdrop.querySelector('#consentAccept').addEventListener('click', () => {
         const missing = boxes.filter(b => !b.checked);
         if(missing.length){
+          // Filled in only now, because a live region is announced when its text changes.
+          hint.textContent = 'Tick both to continue.';
           hint.classList.add('is-shown');
           missing.forEach(b => {
+            b.setAttribute('aria-invalid', 'true');
             const row = b.closest('.consent-row');
             // Restart the animation rather than let a second click be silent: removing
             // the class, forcing a reflow and re-adding it is the only reliable way to
@@ -2938,10 +3001,6 @@ window.Neurova.home = (function(){
           missing[0].focus();
           return;
         }
-        // The email-link route collects consent before the account exists -- the link
-        // still has to be followed first. Marking it here and flushing it once there is
-        // a uid to attach it to is what stops that route recording nothing at all.
-        try{ localStorage.setItem(PENDING_CONSENT_KEY, '1'); }catch(e){}
         close(true);
       });
 
@@ -2972,7 +3031,6 @@ window.Neurova.home = (function(){
   // and fire-and-forget, because a failed consent write must not strand someone who has
   // just successfully created an account.
   function recordConsent(uid){
-    try{ localStorage.removeItem(PENDING_CONSENT_KEY); }catch(e){}
     if(!db || !uid) return;
     db.collection('users').doc(uid).set({
       termsVersion: TERMS_VERSION,
@@ -2981,13 +3039,19 @@ window.Neurova.home = (function(){
     }, { merge: true }).catch(err => console.error('Consent record failed:', err));
   }
 
-  // Writes a consent that was agreed to earlier in this browser but had no account to
-  // attach itself to at the time. No marker means nothing to flush, so this is safe to
-  // call on any successful sign-in.
-  function flushPendingConsent(uid){
-    let pending = false;
-    try{ pending = localStorage.getItem(PENDING_CONSENT_KEY) === '1'; }catch(e){}
-    if(pending) recordConsent(uid);
+  // The email-link route collects consent before the account exists -- the link still has
+  // to be followed first. The address that agreed is kept, and the record is written once
+  // that same address has an account, so nobody else using this browser is recorded as
+  // having agreed.
+  function rememberPendingConsent(email){
+    try{ localStorage.setItem(PENDING_CONSENT_KEY, email.toLowerCase()); }catch(e){}
+  }
+  function flushPendingConsent(user){
+    try{
+      const agreed = localStorage.getItem(PENDING_CONSENT_KEY);
+      localStorage.removeItem(PENDING_CONSENT_KEY);
+      if(agreed && agreed === emailOf(user).toLowerCase()) recordConsent(user.uid);
+    }catch(e){ /* storage unavailable */ }
   }
 
   const GOOGLE_ICON_SVG = `<svg width="18" height="18" viewBox="0 0 18 18">
@@ -3001,20 +3065,21 @@ window.Neurova.home = (function(){
   // Google button appears on the log-in screen, where consent was given long ago and
   // asking again would be noise.
   async function signInWithGoogle(isSigningUp){
-    const googleBtn = document.getElementById('googleSignInBtn');
     // Asking up front when the screen is offering to create an account keeps the terms
     // in front of someone before Google's popup appears, which is the right order.
     if(isSigningUp){
-      const agreed = await requireConsent(googleBtn);
+      const agreed = await requireConsent(document.getElementById('googleSignInBtn'));
       if(!agreed) return;
     }
-    authError = '';
-    authBusy = true;
-    renderAccountPanel();
+    const endSetup = beginSetup();
     try{
       const provider = new firebase.auth.GoogleAuthProvider();
-      const result = await auth.signInWithPopup(provider);
-      if(!result.user) return;
+      // Linking turns the guest into the new account: same user id, same history.
+      const upgrading = isGuest();
+      const result = upgrading
+        ? await currentUser.linkWithPopup(provider)
+        : await auth.signInWithPopup(provider);
+      const user = result.user;
 
       // The screen's mode is a guess, not a fact. "Log in" is shown to any browser that
       // has held an account before, but the Google button there creates a new account
@@ -3026,41 +3091,109 @@ window.Neurova.home = (function(){
       // created and the terms were not already agreed to, ask now; declining deletes the
       // account again, so none can exist without consent. A returning user never sees
       // this, which is why it is not simply shown on every Google sign-in.
-      const isNew = !!(result.additionalUserInfo && result.additionalUserInfo.isNewUser);
+      const isNew = upgrading || !!(result.additionalUserInfo && result.additionalUserInfo.isNewUser);
       if(isNew && !isSigningUp){
-        const agreed = await requireConsent(document.getElementById('googleSignInBtn') || googleBtn);
-        if(!agreed){
-          try{ await result.user.delete(); }
-          catch(e){ console.error('Could not undo the new account:', e); try{ await auth.signOut(); }catch(e2){} }
-          authBusy = false;
-          renderAccountPanel();
-          return;
-        }
+        const agreed = await requireConsent(document.getElementById('googleSignInBtn'));
+        if(!agreed) return await undoNewAccount(user, endSetup);
       }
 
-      if(db){
-        db.collection('users').doc(result.user.uid).set({
-          email: result.user.email,
-          name: result.user.displayName || '',
-          createdAt: firebase.firestore.FieldValue.serverTimestamp()
-        }, { merge: true }).catch(err => console.error('Profile write failed:', err));
+      const name = user.displayName || fromProvider(user, 'displayName');
+      if(name && !user.displayName){
+        try{ await user.updateProfile({ displayName: name }); }
+        catch(e){ console.error('Profile name update failed:', e); }
       }
-      if(isSigningUp || isNew) recordConsent(result.user.uid);
-      // onAuthStateChanged will re-render on success
+      if(db){
+        const profile = { email: emailOf(user) };
+        if(name) profile.name = name;
+        if(isNew) profile.createdAt = firebase.firestore.FieldValue.serverTimestamp();
+        db.collection('users').doc(user.uid).set(profile, { merge: true })
+          .catch(err => console.error('Profile write failed:', err));
+      }
+      if(isNew) recordConsent(user.uid);
+      endSetup();
+      if(upgrading) showUpgradedAccount();
     } catch(err){
-      authBusy = false;
-      authError = reportAuthError('auth', err);
-      renderAccountPanel();
+      endSetup();
+      failAuthAttempt('signInWithGoogle', err, 'googleSignInBtn');
     }
   }
 
-  function renderNotConfigured(){
-    if(!accountPanel) return;
+  // The terms were turned down after Google had already made the account.
+  async function undoNewAccount(user, endSetup){
+    let undone = false;
+    try{ await withTimeout(user.delete(), NETWORK_TIMEOUT_MS); undone = true; }
+    catch(e){
+      console.error('Could not undo the new account:', e);
+      try{ await auth.signOut(); }catch(e2){ console.error('Sign-out failed:', e2); }
+    }
+    endSetup();
+    authBusy = false;
+    if(undone) authNotice = 'No account was created.';
+    renderAccountPanel();
+  }
+
+  // Puts the form on screen into its busy state without redrawing it, so nothing typed
+  // is lost and focus stays where it is.
+  function startAuthAttempt(){
+    authError = '';
+    authNotice = '';
+    authBusy = true;
+    updateAuthForm();
+  }
+
+  // focusId is the field to correct, or the button to press again.
+  function failAuthAttempt(where, err, focusId){
+    authBusy = false;
+    authError = reportAuthError(where, err);
+    if(isGuest()) authError += " You're still a guest, and anything you saved is still here.";
+    updateAuthForm();
+    const el = document.getElementById(focusId);
+    if(el) el.focus();
+  }
+
+  // Starts an attempt that may create an account. Returns the function that ends it.
+  function beginSetup(){
+    startAuthAttempt();
+    let end;
+    settingUp = new Promise(resolve => { end = resolve; });
+    return () => { settingUp = null; end(); };
+  }
+
+  // Firebase does not announce a guest becoming an account, because the user id has not
+  // changed, so what onAuthStateChanged would have redrawn is redrawn here.
+  function showUpgradedAccount(){
+    guestUpgrading = false;
+    authBusy = false;
+    authDraft = { name: '', email: '' };
+    rememberHasAccount();
+    renderAccountPanel();
+    renderDataAuthBanner();
+    renderGuestUpsells();
+    if(window.Neurova.onAccountChange) window.Neurova.onAccountChange();
+  }
+
+  // Opens the account page on the sign-up form. For a guest that is the upgrade.
+  function openSignUp(){
+    authMode = 'signup';
+    authError = '';
+    authNotice = '';
+    guestUpgrading = isGuest();
+    if(document.body.classList.contains('on-account')) renderAccountPanel();
+    else window.Neurova.goToPage('account');
+  }
+
+  // Shown when the sign-in scripts did not load, or would not start: offline, or blocked
+  // by a network or an extension.
+  function renderUnreachable(){
     accountPanel.innerHTML = `
-      <div class="auth-card">
-        <h3>Accounts aren't connected yet</h3>
-        <p class="auth-sub">This site's Firebase project hasn't been set up yet, so sign-in isn't live. Once a real config is pasted into <span class="mono">firebase-config.js</span>, this page will let you create an account and log in from any device.</p>
+      <div class="auth-card account-card">
+        <h3>Accounts can't be reached</h3>
+        <p class="auth-sub">${friendlyAuthError('auth/network-request-failed')}</p>
+        <div class="auth-actions">
+          <button type="button" class="btn btn-primary" id="accountRetryBtn">Try again</button>
+        </div>
       </div>`;
+    document.getElementById('accountRetryBtn').addEventListener('click', () => location.reload());
   }
 
   function memberSinceText(){
@@ -3072,34 +3205,27 @@ window.Neurova.home = (function(){
   }
 
   // Cached copy of this user's Firestore profile doc, kept in sync whenever we read or
-  // write it (login restore, calibration save). Lets "Export my data" build its file
-  // instantly from memory instead of awaiting a fresh network read — a download
-  // triggered after an async gap can get silently blocked by the browser as not being
-  // tied closely enough to the click that started it.
+  // write it (login restore, calibration save, export). null means not read yet.
   let cachedProfile = null;
 
   function buildExportBlob(sessions){
     const exportObj = {
-      email: currentUser.email,
+      email: emailOf(currentUser) || null,
       name: currentUser.displayName || (cachedProfile && cachedProfile.name) || null,
       memberSince: memberSinceText() || null,
       calibrationBaselineOhms: (cachedProfile && typeof cachedProfile.calibrationBaseline === 'number') ? cachedProfile.calibrationBaseline : null,
       termsVersion: (cachedProfile && cachedProfile.termsVersion) || null,
       privacyVersion: (cachedProfile && cachedProfile.privacyVersion) || null,
-      // The session history is the part of the account anyone would actually want back,
-      // and for a long time it was the one part the export left out. null rather than []
-      // when the read failed, so an export cannot quietly imply an empty history.
-      sessions: Array.isArray(sessions)
-        ? sessions.map(ses => {
-            const out = Object.assign({}, ses);
-            // A Firestore Timestamp does not survive JSON.stringify as anything useful,
-            // and atMs is already the same instant in a portable form.
-            delete out.at;
-            if(typeof out.atMs === 'number') out.takenAt = new Date(out.atMs).toISOString();
-            return out;
-          })
-        : null,
-      sessionCount: Array.isArray(sessions) ? sessions.length : null,
+      // The session history is the part of the account anyone would actually want back.
+      sessions: sessions.map(ses => {
+        const out = Object.assign({}, ses);
+        // A Firestore Timestamp does not survive JSON.stringify as anything useful,
+        // and atMs is already the same instant in a portable form.
+        delete out.at;
+        if(typeof out.atMs === 'number') out.takenAt = new Date(out.atMs).toISOString();
+        return out;
+      }),
+      sessionCount: sessions.length,
       exportedAt: new Date().toISOString()
     };
     return new Blob([JSON.stringify(exportObj, null, 2)], { type: 'application/json' });
@@ -3135,37 +3261,41 @@ window.Neurova.home = (function(){
     setTimeout(() => URL.revokeObjectURL(url), 10000);
   }
 
-  async function exportMyData(){
-    // The session history always needs a fetch, so unlike before there is no synchronous
-    // path -- the button goes busy every time. That is the right trade for an export that
-    // actually contains the history.
+  // The button and the message are looked up each time, because the panel can be redrawn
+  // while an export is running.
+  function showExportState(){
     const btn = document.getElementById('exportDataBtn');
-    exportBusy = true;
-    if(btn){ btn.disabled = true; btn.textContent = 'Preparing export…'; }
-    try{
-      if(cachedProfile === null){
-        if(db && currentUser){
-          const snap = await db.collection('users').doc(currentUser.uid).get();
-          cachedProfile = snap.exists ? snap.data() : {};
-        } else {
-          cachedProfile = {};
-        }
-      }
-      // Null, not [], if this fails: see buildExportBlob. Asking for far more than the
-      // chart does, because an export should be everything rather than a recent window.
-      let sessions = null;
-      try{
-        if(window.Neurova.loadSessions) sessions = await window.Neurova.loadSessions(5000);
-      }catch(e){ console.error('Session history unavailable for export:', e); }
+    if(!btn) return;
+    btn.disabled = exportBusy;
+    btn.textContent = exportBusy ? 'Preparing export…' : 'Export my data';
+  }
+  function showAccountError(text){
+    accountError = text;
+    const slot = document.getElementById('accountMessage');
+    if(slot) slot.innerHTML = errorBlock(text);
+  }
 
+  // Either everything is in the file or there is no file: one with the history missing
+  // would look like a complete copy.
+  async function exportMyData(){
+    const uid = currentUser.uid;
+    exportBusy = true;
+    showAccountError('');
+    showExportState();
+    try{
+      // From the server and not the local copy, so an export made offline fails here
+      // instead of quietly holding only what this browser had kept.
+      const snap = await db.collection('users').doc(uid).get({ source: 'server' });
+      const sessions = await window.Neurova.loadSessions(5000);
+      if(!isStill(uid)) return;
+      if(!Array.isArray(sessions)) throw new Error('Session history could not be read');
+      cachedProfile = snap.exists ? snap.data() : {};
       await triggerDownload(buildExportBlob(sessions), 'neurova-account-data.json');
     }catch(e){
       console.error('Export failed:', e);
-      deleteError = ''; // unrelated field, just being explicit we're not touching it
-      alert('Export failed — please check your connection and try again.');
+      if(isStill(uid)) showAccountError('Export failed — please check your connection and try again.');
     }finally{
-      exportBusy = false;
-      if(btn){ btn.disabled = false; btn.textContent = 'Export my data'; }
+      if(isStill(uid)){ exportBusy = false; showExportState(); }
     }
   }
 
@@ -3193,82 +3323,196 @@ window.Neurova.home = (function(){
   // side is indistinguishable from deletion and from the database's side is not deletion
   // at all. Every session therefore has to be removed by hand, before the parent goes.
   //
-  // Batched 300 at a time (the server limit is 500) and looped, because a history built
-  // up over months of daily tests will not come back in one page.
-  async function deleteSessionHistory(uid){
-    if(!db || !uid) return;
-    const sessions = db.collection('users').doc(uid).collection('sessions');
+  // 300 at a time (the server limit is 500) and looped, because a history built up over
+  // months of daily tests will not come back in one page.
+  //
+  // Read from the server, because the local copy answers with an empty history when there
+  // is no connection. Transactions rather than batches, because a batch that fails to
+  // send is kept and sent later, which would delete the data of an account its owner was
+  // told is still there.
+  const FROM_SERVER = { source: 'server' };
+  async function deleteSavedData(uid){
+    const profile = db.collection('users').doc(uid);
+    const sessions = profile.collection('sessions');
     for(;;){
-      const snap = await withTimeout(sessions.limit(300).get(), NETWORK_TIMEOUT_MS);
-      if(snap.empty) return;
-      const batch = db.batch();
-      snap.forEach(doc => batch.delete(doc.ref));
-      await withTimeout(batch.commit(), NETWORK_TIMEOUT_MS);
+      const snap = await withTimeout(sessions.limit(300).get(FROM_SERVER), NETWORK_TIMEOUT_MS);
+      if(!snap.empty){
+        await withTimeout(db.runTransaction(async tx => {
+          snap.forEach(doc => tx.delete(doc.ref));
+        }), NETWORK_TIMEOUT_MS);
+      }
       // A short page means that was the last of them. Checking this rather than looping
       // until empty saves one round trip on the common case of a handful of sessions.
-      if(snap.size < 300) return;
+      if(snap.size < 300) break;
     }
+    await withTimeout(db.runTransaction(async tx => { tx.delete(profile); }), NETWORK_TIMEOUT_MS);
   }
 
-  async function deleteAccountData(){
-    if(db && currentUser){
-      const uid = currentUser.uid;
-      // Order matters. The auth account is deleted last, because the security rules
-      // allow these writes only while its owner is signed in -- drop the account first
-      // and the sessions become permanently undeletable by anyone but an administrator.
-      try{ await deleteSessionHistory(uid); }
-      catch(e){ console.error('Deleting session history failed or timed out:', e); }
-      try{ await withTimeout(db.collection('users').doc(uid).delete(), NETWORK_TIMEOUT_MS); }
-      catch(e){ console.error('Deleting profile doc failed or timed out:', e); }
-    }
-    await withTimeout(currentUser.delete(), NETWORK_TIMEOUT_MS);
-    // onAuthStateChanged fires with null and re-renders to the logged-out form.
+  // Firebase refuses to delete an account whose sign-in is more than five minutes old.
+  // Asked before anything is deleted, with room to spare for the deletion itself. Both
+  // times are the server's, so a wrong clock on this computer changes nothing.
+  const RECENT_SIGN_IN_MS = 3 * 60 * 1000;
+  async function signedInRecently(user){
+    const token = await withTimeout(user.getIdTokenResult(true), NETWORK_TIMEOUT_MS);
+    return Date.parse(token.issuedAtTime) - Date.parse(token.authTime) < RECENT_SIGN_IN_MS;
   }
 
-  async function performDeleteAccount(){
+  // confirmIdentity resolves true once it is certain who is asking, or false when they
+  // still have to confirm it.
+  //
+  // The order matters. Identity comes first, so cancelling or failing it costs nothing.
+  // The data goes next and the account last, because the security rules allow these
+  // deletions only while its owner is signed in -- drop the account first and the
+  // sessions could never be deleted by anyone but an administrator. If any step fails,
+  // everything after it is left alone.
+  async function deleteAccount(confirmIdentity){
+    const user = currentUser;
+    let done = 'nothing';
     deleteBusy = true;
     deleteError = '';
     renderSignedIn();
     try{
-      await deleteAccountData();
-    }catch(e){
-      deleteBusy = false;
-      if(e && e.code === 'auth/requires-recent-login'){
-        // Firebase blocks deletion unless the session is "fresh" — rather than dead-end
-        // the person with a log-out-and-back-in instruction, reauthenticate right here.
+      if(!(await confirmIdentity(user))){
+        if(!isStill(user.uid)) return;
+        deleteBusy = false;
         needsReauth = true;
-      } else {
-        deleteError = friendlyAuthError(e && e.code);
+        renderSignedIn();
+        focusOn('reauthPassword', 'reauthConfirmBtn');
+        return;
       }
-      renderSignedIn();
-    }
-  }
-
-  async function reauthenticateAndDelete(password){
-    deleteBusy = true;
-    deleteError = '';
-    renderSignedIn();
-    try{
-      const providerId = (currentUser.providerData[0] && currentUser.providerData[0].providerId) || 'password';
-      if(providerId === 'google.com'){
-        await withTimeout(currentUser.reauthenticateWithPopup(new firebase.auth.GoogleAuthProvider()), NETWORK_TIMEOUT_MS);
-      } else {
-        const cred = firebase.auth.EmailAuthProvider.credential(currentUser.email, password);
-        await withTimeout(currentUser.reauthenticateWithCredential(cred), NETWORK_TIMEOUT_MS);
-      }
-      await deleteAccountData();
+      if(!isStill(user.uid)) return;
+      needsReauth = false;
+      done = 'some data';
+      await deleteSavedData(user.uid);
+      done = 'all data';
+      await withTimeout(user.delete(), NETWORK_TIMEOUT_MS);
     }catch(e){
+      if(!isStill(user.uid)) return;
+      const reason = reportAuthError('deleteAccount', e);
       deleteBusy = false;
-      deleteError = friendlyAuthError(e && e.code);
+      if(lastAuthErrorCode === 'auth/requires-recent-login') needsReauth = true;
+      if(done === 'nothing') deleteError = reason;
+      else{
+        deleteError = done === 'some data'
+          ? "Your account is still here, but some of your data may already be deleted. Try again to finish."
+          : "Your saved data was deleted, but your account is still here. Try again to finish.";
+        rereadSavedData();
+      }
       renderSignedIn();
+      focusOn('reauthPassword', 'reauthConfirmBtn', 'confirmDeleteBtn');
+      return;
+    }
+    // The signed-out form is on screen by now, or about to be.
+    forgetHasAccount();
+    authMode = defaultAuthMode();
+    authNotice = 'Your account and everything saved in it have been deleted.';
+    renderAccountPanel();
+  }
+
+  // After a deletion that stopped part way, what the page remembers may no longer exist.
+  function rereadSavedData(){
+    cachedProfile = null;
+    if(window.Neurova.resetCalibration) window.Neurova.resetCalibration(true);
+    forgetAccountSummary();
+    loadSavedCalibrationForCurrentUser();
+  }
+
+  // No time limit on the popup: choosing an account and typing a password or a code can
+  // take a while, and Firebase itself reports a window that was closed or blocked.
+  async function reauthenticate(user, password){
+    if(isGoogleAccount(user)){
+      await user.reauthenticateWithPopup(new firebase.auth.GoogleAuthProvider());
+      return true;
+    }
+    const cred = firebase.auth.EmailAuthProvider.credential(user.email, password);
+    try{ await withTimeout(user.reauthenticateWithCredential(cred), NETWORK_TIMEOUT_MS); }
+    catch(e){
+      // Only the password was typed here, so only the password can be what is wrong.
+      throw (e && e.code === 'auth/invalid-credential') ? { code: 'auth/wrong-password' } : e;
+    }
+    return true;
+  }
+
+  function isGoogleAccount(user){
+    return !!(user.providerData[0] && user.providerData[0].providerId === 'google.com');
+  }
+
+  // Focuses the first of these that is on the page. Redrawing a panel drops focus to the
+  // top of the document, so whoever pressed a button in it would have to start over.
+  function focusOn(...ids){
+    const el = ids.map(id => document.getElementById(id)).find(Boolean);
+    if(el) el.focus();
+  }
+
+  async function guestHasSavedData(uid){
+    const profile = db.collection('users').doc(uid);
+    const [doc, sessions] = await withTimeout(Promise.all([
+      profile.get(FROM_SERVER), profile.collection('sessions').limit(1).get(FROM_SERVER)
+    ]), NETWORK_TIMEOUT_MS);
+    return doc.exists || !sessions.empty;
+  }
+
+  // A guest who leaves can never sign in to the same guest session again, so anything
+  // saved in it is lost to them. They are asked first when there is something to lose.
+  // mode is the form to show afterwards, when they left in order to log in.
+  async function askToLeaveGuest(mode){
+    const uid = currentUser.uid;
+    guestUpgrading = false;
+    guestLeaveMode = mode;
+    guestLeave = 'checking';
+    accountError = '';
+    renderAccountPanel();
+    try{
+      const saved = await guestHasSavedData(uid);
+      if(!isStill(uid)) return;
+      if(!saved) return await leaveGuest(false);
+      guestLeave = 'confirm';
+      renderAccountPanel();
+      focusOn('guestStayBtn');
+    }catch(e){
+      if(!isStill(uid)) return;
+      guestLeave = '';
+      accountError = reportAuthError('askToLeaveGuest', e);
+      renderAccountPanel();
+      focusOn('guestLeaveBtn');
     }
   }
 
-  // Deliberately not renderSignedIn with the name swapped out: that panel offers
-  // "member since", an export and account deletion, none of which mean anything for a
-  // session that exists only in this browser.
+  // Deletes what was saved instead of leaving it in the database where nobody, the guest
+  // included, could reach it again.
+  async function leaveGuest(hasData){
+    const user = currentUser;
+    const mode = guestLeaveMode;
+    guestLeave = hasData ? 'deleting' : 'checking';
+    renderAccountPanel();
+    try{
+      if(hasData) await deleteSavedData(user.uid);
+      // An older guest session cannot be deleted without signing in again, which a guest
+      // cannot do. It is empty by now, so signing out of it is enough.
+      try{ await withTimeout(user.delete(), NETWORK_TIMEOUT_MS); }
+      catch(e){ await auth.signOut(); }
+    }catch(e){
+      if(!isStill(user.uid)) return;
+      guestLeave = '';
+      accountError = reportAuthError('leaveGuest', e);
+      if(hasData){
+        accountError += ' Some of what you saved may already be deleted.';
+        rereadSavedData();
+      }
+      renderAccountPanel();
+      focusOn('guestLeaveBtn');
+      return;
+    }
+    if(mode) authMode = mode;
+    renderAccountPanel();
+  }
+
+  // Deliberately not renderSignedIn with the name swapped out: that panel offers "member
+  // since" and a summary, neither of which means much for a session that exists only in
+  // this browser.
   function renderGuest(){
-    if(!accountPanel) return;
+    const busy = guestLeave === 'checking' || guestLeave === 'deleting';
+    const asking = guestLeave === 'confirm' || guestLeave === 'deleting';
     accountPanel.innerHTML = `
       <div class="auth-card account-card">
         <div class="auth-signed-in-row">
@@ -3279,57 +3523,107 @@ window.Neurova.home = (function(){
           </div>
         </div>
         <div class="auth-note">Every page and every test works exactly as it does with an account. What you save — a calibration baseline, for instance — is kept against a temporary guest session that lives in this browser. Clear your site data or open the site on another device and it is gone.</div>
+        <div id="accountMessage">${errorBlock(accountError)}</div>
         <div class="auth-actions">
-          <button class="btn btn-primary" id="guestUpgradeBtn" ${authBusy ? 'disabled' : ''}>Create a real account</button>
-          <button class="btn btn-ghost" id="guestLeaveBtn" ${authBusy ? 'disabled' : ''}>Leave guest mode</button>
+          <button class="btn btn-primary" id="guestUpgradeBtn" ${busy ? 'disabled' : ''}>Create a real account</button>
+          <button class="btn btn-ghost" id="exportDataBtn"></button>
+        </div>
+        <div class="danger-zone-wrap">${asking ? `
+          <div class="danger-zone">
+            <p class="danger-copy">Leaving permanently deletes the sessions and baseline you saved as a guest. This can't be undone. Create an account instead to keep them.</p>
+            <div class="auth-actions">
+              <button class="btn btn-danger" id="guestLeaveConfirmBtn" ${busy ? 'disabled' : ''}>${busy ? 'Deleting…' : 'Leave and delete'}</button>
+              <button class="btn btn-ghost" id="guestStayBtn" ${busy ? 'disabled' : ''}>Cancel</button>
+            </div>
+          </div>` : `
+          <button class="btn-text-danger" id="guestLeaveBtn" ${busy ? 'disabled' : ''}>${busy ? 'Please wait…' : 'Leave guest mode'}</button>`}
         </div>
       </div>`;
+    showExportState();
 
-    // Both routes end at the signed-out form. Signing out first is what makes the
-    // sign-up screen appear rather than this panel again.
-    const leave = async (mode) => {
-      authBusy = true; renderGuest();
-      try{ await auth.signOut(); }catch(e){ console.error('Guest sign-out failed:', e); }
-      authBusy = false;
-      authMode = mode;
-      usePasswordFallback = false;
-      authError = '';
-    };
-    document.getElementById('guestUpgradeBtn').addEventListener('click', () => leave('signup'));
-    document.getElementById('guestLeaveBtn').addEventListener('click', () => leave('login'));
+    document.getElementById('guestUpgradeBtn').addEventListener('click', () => {
+      guestLeave = '';
+      openSignUp();
+      focusOn('googleSignInBtn');
+    });
+    document.getElementById('exportDataBtn').addEventListener('click', exportMyData);
+    const leave = document.getElementById('guestLeaveBtn');
+    if(leave) leave.addEventListener('click', () => askToLeaveGuest(''));
+    const confirm = document.getElementById('guestLeaveConfirmBtn');
+    if(confirm) confirm.addEventListener('click', () => leaveGuest(true));
+    const stay = document.getElementById('guestStayBtn');
+    if(stay) stay.addEventListener('click', () => {
+      guestLeave = '';
+      renderAccountPanel();
+      focusOn('guestLeaveBtn');
+    });
   }
 
-  // What the account actually holds. Read once per sign-in and cached, because
-  // renderSignedIn runs on every state change -- opening the delete confirmation,
-  // cancelling it, a finished export -- and none of those should re-read the history.
-  // null means not asked yet; 'failed' means the read did not come back, so the panel can
-  // say so rather than show a confident zero.
+  // What the account actually holds. Read when the Account page is on screen and cached,
+  // because renderSignedIn runs on every state change -- opening the delete confirmation,
+  // cancelling it -- and none of those should re-read the history. null means not read
+  // yet; 'failed' means the read did not come back, so the panel can say so rather than
+  // show a confident zero.
   let accountSummary = null;
+  let summaryRead = 0;            // numbers each read, so an outdated reply is dropped
   let accountSummaryPending = false;
 
-  function ensureAccountSummary(){
+  // The history has changed, so the figures have to be read again.
+  function forgetAccountSummary(){
+    accountSummary = null;
+    accountSummaryPending = false;
+    summaryRead++;
+    if(document.getElementById('accountSummary')) ensureAccountSummary();
+  }
+
+  async function ensureAccountSummary(){
     if(accountSummary !== null || accountSummaryPending) return;
+    if(!document.body.classList.contains('on-account')) return;
     accountSummaryPending = true;
-    (async () => {
-      let next = 'failed';
-      try{
-        const sessions = window.Neurova.loadSessions ? await window.Neurova.loadSessions(5000) : null;
-        if(Array.isArray(sessions)){
-          // loadSessions ends on out.reverse(), so the array is oldest-first and the most
-          // recent session is the LAST element. Reading [0] would report the first session
-          // this account ever logged as the latest one.
-          const latest = sessions.length ? sessions[sessions.length - 1] : null;
-          next = {
-            count: sessions.length,
-            lastMs: (latest && typeof latest.atMs === 'number') ? latest.atMs : null
-          };
-        }
-      }catch(e){ console.error('Account summary unavailable:', e); }
-      accountSummary = next;
-      accountSummaryPending = false;
-      // Only redraw if the signed-in panel is still the thing on screen.
-      if(document.getElementById('accountSummary')) renderSignedIn();
-    })();
+    const read = ++summaryRead;
+    let next = 'failed';
+    try{
+      const sessions = await window.Neurova.loadSessions(5000);
+      if(Array.isArray(sessions)){
+        // loadSessions ends on out.reverse(), so the array is oldest-first and the most
+        // recent session is the LAST element. Reading [0] would report the first session
+        // this account ever logged as the latest one.
+        const latest = sessions.length ? sessions[sessions.length - 1] : null;
+        next = {
+          count: sessions.length,
+          lastMs: (latest && typeof latest.atMs === 'number') ? latest.atMs : null
+        };
+      }
+    }catch(e){ console.error('Account summary unavailable:', e); }
+    if(read !== summaryRead) return;
+    accountSummary = next;
+    accountSummaryPending = false;
+    showAccountFigures();
+  }
+
+  // Three states per figure: still reading, read failed, and a real answer. A failed read
+  // shows a dash rather than a zero, because "0 sessions" and "we could not ask" are very
+  // different things to tell someone about their own history.
+  function accountFigures(){
+    const sum = accountSummary;
+    const baseline = cachedProfile && cachedProfile.calibrationBaseline;
+    const formatOhms = window.Neurova.formatOhms || fmtBaselineOhms;
+    return {
+      sessions: sum === null ? '…' : sum === 'failed' ? '—' : String(sum.count),
+      last: sum === null ? '…' : sum === 'failed' ? '—'
+        : sum.count ? (fmtSessionWhen(sum.lastMs) || '—') : 'None yet',
+      baseline: typeof baseline === 'number' ? formatOhms(baseline)
+        : cachedProfile ? 'Not set' : calibLoadFailed ? '—' : '…'
+    };
+  }
+
+  // Updates the figures in place. Redrawing the whole panel would empty a password being
+  // typed to confirm a deletion.
+  function showAccountFigures(){
+    const figures = accountFigures();
+    document.querySelectorAll('#accountSummary [data-figure]').forEach(el => {
+      el.textContent = figures[el.dataset.figure];
+    });
   }
 
   // fmtOhms already does this, but it lives in the other IIFE in this file and is not on
@@ -3343,7 +3637,9 @@ window.Neurova.home = (function(){
 
   function fmtSessionWhen(ms){
     if(typeof ms !== 'number' || !isFinite(ms)) return null;
-    const days = Math.floor((Date.now() - ms) / 86400000);
+    // Calendar days, not elapsed hours: yesterday evening is yesterday, even this morning.
+    const midnight = t => new Date(t).setHours(0, 0, 0, 0);
+    const days = Math.round((midnight(Date.now()) - midnight(ms)) / 86400000);
     if(days <= 0) return 'Today';
     if(days === 1) return 'Yesterday';
     if(days < 30) return days + ' days ago';
@@ -3353,17 +3649,18 @@ window.Neurova.home = (function(){
   function renderSignedIn(){
     if(!accountPanel) return;
     const name = displayNameOf(currentUser);
-    const showEmailSecondary = currentUser.displayName && currentUser.displayName !== currentUser.email;
+    const email = emailOf(currentUser);
+    const showEmailSecondary = currentUser.displayName && currentUser.displayName !== email;
     const since = memberSinceText();
-    const isGoogleAccount = currentUser.providerData[0] && currentUser.providerData[0].providerId === 'google.com';
+    const viaGoogle = isGoogleAccount(currentUser);
 
     let deleteSection;
     if(needsReauth){
       deleteSection = `
       <div class="danger-zone">
-        ${deleteError ? `<div class="auth-error">${deleteError}</div>` : ''}
+        ${errorBlock(deleteError)}
         <p class="danger-copy">For security, please confirm it's you before this account gets deleted.</p>
-        ${isGoogleAccount ? `
+        ${viaGoogle ? `
         <div class="auth-actions">
           <button class="btn btn-danger" id="reauthConfirmBtn" ${deleteBusy ? 'disabled' : ''}>${deleteBusy ? 'Please wait…' : 'Confirm with Google & delete'}</button>
           <button class="btn btn-ghost" id="cancelDeleteBtn" ${deleteBusy ? 'disabled' : ''}>Cancel</button>
@@ -3382,8 +3679,8 @@ window.Neurova.home = (function(){
     } else if(confirmingDelete){
       deleteSection = `
       <div class="danger-zone">
-        ${deleteError ? `<div class="auth-error">${deleteError}</div>` : ''}
-        <p class="danger-copy">This permanently deletes your account and any saved data, including your calibration baseline. This can't be undone.</p>
+        ${errorBlock(deleteError)}
+        <p class="danger-copy">This permanently deletes your account and any saved data, including your session history and calibration baseline. This can't be undone.</p>
         <div class="auth-actions">
           <button class="btn btn-danger" id="confirmDeleteBtn" ${deleteBusy ? 'disabled' : ''}>${deleteBusy ? 'Deleting…' : 'Yes, delete my account'}</button>
           <button class="btn btn-ghost" id="cancelDeleteBtn" ${deleteBusy ? 'disabled' : ''}>Cancel</button>
@@ -3394,71 +3691,80 @@ window.Neurova.home = (function(){
     }
 
     ensureAccountSummary();
-    const baselineText = (cachedProfile && typeof cachedProfile.calibrationBaseline === 'number')
-      ? fmtBaselineOhms(cachedProfile.calibrationBaseline) : null;
-    const sum = accountSummary;
-    const haveSum = sum && sum !== 'failed';
-    const stat = (value, label) => `
+    const figures = accountFigures();
+    const stat = (key, label) => `
           <div class="account-stat">
             <span class="account-stat-label">${label}</span>
-            <span class="account-stat-value">${value}</span>
+            <span class="account-stat-value" data-figure="${key}">${figures[key]}</span>
           </div>`;
-    // Three states per figure: still reading, read failed, and a real answer. A failed
-    // read shows a dash rather than a zero, because "0 sessions" and "we could not ask"
-    // are very different things to tell someone about their own history.
-    const summaryBlock = `
-        <div class="account-stats" id="accountSummary">
-          ${stat(sum === 'failed' ? '—' : (haveSum ? sum.count : '…'), 'Sessions')}
-          ${stat(baselineText || 'Not set', 'Baseline')}
-          ${stat(sum === 'failed' ? '—'
-                 : (haveSum ? (sum.count ? (fmtSessionWhen(sum.lastMs) || '—') : 'None yet')
-                            : '…'), 'Last session')}
-        </div>`;
 
     accountPanel.innerHTML = `
       <div class="auth-card account-card">
         <div class="auth-signed-in-row">
-          <div class="auth-avatar">${initials(name)}</div>
+          <div class="auth-avatar">${esc(initials(name))}</div>
           <div class="account-identity">
             <div class="account-name">${esc(name)}</div>
-            <div class="account-email">${showEmailSecondary ? esc(currentUser.email) : 'Signed in'}</div>
+            <div class="account-email">${showEmailSecondary ? esc(email) : 'Signed in'}</div>
           </div>
         </div>
         ${since ? `<div class="member-since">Member since ${since}</div>` : ''}
-        ${summaryBlock}
+        <div class="account-stats" id="accountSummary">
+          ${stat('sessions', 'Sessions')}
+          ${stat('baseline', 'Baseline')}
+          ${stat('last', 'Last session')}
+        </div>
+        <div id="accountMessage">${errorBlock(accountError)}</div>
         <div class="auth-actions">
-          <button class="btn btn-primary" id="logoutBtn" ${authBusy ? 'disabled' : ''}>Log out</button>
-          <button class="btn btn-ghost" id="exportDataBtn" ${exportBusy ? 'disabled' : ''}>${exportBusy ? 'Preparing export…' : 'Export my data'}</button>
+          <button class="btn btn-primary" id="logoutBtn">Log out</button>
+          <button class="btn btn-ghost" id="exportDataBtn"></button>
         </div>
         <div class="danger-zone-wrap">${deleteSection}</div>
       </div>`;
-    document.getElementById('logoutBtn').addEventListener('click', async () => {
-      authBusy = true; renderSignedIn();
-      try{ await auth.signOut(); } catch(e){ console.error(e); }
-      authBusy = false;
-    });
+    showExportState();
+    document.getElementById('logoutBtn').addEventListener('click', logOut);
     document.getElementById('exportDataBtn').addEventListener('click', exportMyData);
 
     if(needsReauth){
-      const cancel = () => { needsReauth = false; confirmingDelete = false; deleteError = ''; renderSignedIn(); };
-      document.getElementById('cancelDeleteBtn').addEventListener('click', cancel);
-      if(isGoogleAccount){
-        document.getElementById('reauthConfirmBtn').addEventListener('click', () => reauthenticateAndDelete());
+      document.getElementById('cancelDeleteBtn').addEventListener('click', cancelDelete);
+      if(viaGoogle){
+        document.getElementById('reauthConfirmBtn')
+          .addEventListener('click', () => deleteAccount(user => reauthenticate(user)));
       } else {
         document.getElementById('reauthForm').addEventListener('submit', (e) => {
           e.preventDefault();
-          reauthenticateAndDelete(document.getElementById('reauthPassword').value);
+          const password = document.getElementById('reauthPassword').value;
+          deleteAccount(user => reauthenticate(user, password));
         });
       }
     } else if(confirmingDelete){
-      document.getElementById('confirmDeleteBtn').addEventListener('click', performDeleteAccount);
-      document.getElementById('cancelDeleteBtn').addEventListener('click', () => {
-        confirmingDelete = false; deleteError = ''; renderSignedIn();
-      });
+      document.getElementById('confirmDeleteBtn').addEventListener('click', () => deleteAccount(signedInRecently));
+      document.getElementById('cancelDeleteBtn').addEventListener('click', cancelDelete);
     } else {
       document.getElementById('deleteAccountBtn').addEventListener('click', () => {
-        confirmingDelete = true; renderSignedIn();
+        confirmingDelete = true;
+        renderSignedIn();
+        focusOn('cancelDeleteBtn');
       });
+    }
+  }
+
+  function cancelDelete(){
+    needsReauth = false;
+    confirmingDelete = false;
+    deleteError = '';
+    renderSignedIn();
+    focusOn('deleteAccountBtn');
+  }
+
+  async function logOut(e){
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    showAccountError('');
+    // onAuthStateChanged redraws on success.
+    try{ await auth.signOut(); }
+    catch(err){
+      showAccountError(reportAuthError('signOut', err));
+      btn.disabled = false;
     }
   }
 
@@ -3477,14 +3783,14 @@ window.Neurova.home = (function(){
     return `
       <div class="auth-split${o.minimal ? ' auth-minimal' : ''}">
         <div class="auth-split-form">
-          <div class="auth-brand">
+          <a class="auth-brand" href="#home" data-nav="home" aria-label="Neurova home">
             <svg width="24" height="24" class="brand-mark" viewBox="0 0 24 24" fill="none" aria-hidden="true">
               <circle cx="6" cy="12" r="3" stroke="currentColor" stroke-width="1.6"/>
               <circle cx="18" cy="12" r="3" stroke="currentColor" stroke-width="1.6"/>
               <path d="M9 12H15" stroke="currentColor" stroke-width="1.6"/>
             </svg>
             <span>Neurova</span>
-          </div>
+          </a>
           ${inner}
         </div>
         ${o.minimal ? '' : `<div class="auth-split-art"><img src="img/login-art.jpg" alt="" decoding="async" loading="lazy"></div>`}
@@ -3538,7 +3844,7 @@ window.Neurova.home = (function(){
         <form id="confirmEmailForm">
           <div class="form-group">
             <label for="confirmEmailInput">Email</label>
-            <input type="email" id="confirmEmailInput" autocomplete="email" placeholder="you@example.com" required>
+            <input type="email" id="confirmEmailInput" autocomplete="email" placeholder="you@example.com" value="${esc(pendingEmail)}" required>
           </div>
           <div class="auth-actions">
             <button type="submit" class="btn btn-primary" ${authBusy ? 'disabled' : ''}>
@@ -3554,21 +3860,25 @@ window.Neurova.home = (function(){
       // it as not an email — which read as "your address is wrong" when it was fine.
       const email = document.getElementById('confirmEmailInput').value.trim();
       if(!email) return;
+      pendingEmail = email;
       authBusy = true; authError = ''; renderAccountPanel();
       await finishLinkSignIn(email);
       authBusy = false;
       renderAccountPanel();
+      if(authError) focusOn('confirmEmailInput');
     });
   }
 
   // ---------------- onboarding ----------------
   //
   // Only for accounts arriving without a name, which in practice means the email-link
-  // route. The password step is genuinely optional: the link is enough to sign in, and a
-  // password only exists so the fallback on the sign-in screen has something to accept.
+  // route. The password step is offered only while that route is switched on: the link is
+  // then enough to sign in, and a password only exists so the fallback on the sign-in
+  // screen has something to accept. With it off, the name is the one thing to ask for.
   const ONBOARD_STEPS = 3;
 
   function onboardDots(){
+    if(!PASSWORDLESS_SIGNIN_ENABLED) return '';
     let d = '';
     for(let i = 0; i < ONBOARD_STEPS; i++){
       d += `<span class="onboard-dot${i === onboardStep ? ' is-current' : ''}"></span>`;
@@ -3577,10 +3887,18 @@ window.Neurova.home = (function(){
   }
 
   function onboardFooter(){
-    return `<p class="onboard-foot">Signed in as ${esc(currentUser.email)}</p>`;
+    return `<p class="onboard-foot">Signed in as ${esc(emailOf(currentUser))}</p>
+      <button type="button" class="auth-linkish" id="onboardLogoutBtn">Log out</button>
+      <div id="accountMessage">${errorBlock(accountError)}</div>`;
   }
 
   function renderOnboarding(){
+    if(!PASSWORDLESS_SIGNIN_ENABLED) onboardStep = 2;
+    drawOnboardingStep();
+    document.getElementById('onboardLogoutBtn').addEventListener('click', logOut);
+  }
+
+  function drawOnboardingStep(){
     if(onboardStep === 0){
       accountPanel.innerHTML = authShell(`
         ${onboardDots()}
@@ -3631,13 +3949,7 @@ window.Neurova.home = (function(){
           await currentUser.updatePassword(pw);
           onboardStep = 2;
         }catch(err){
-          authError = reportAuthError('sendSignInLinkToEmail', err);
-          // No number of retries fixes a daily quota, so switch to the form that still
-          // works instead of leaving them on the one that cannot.
-          if(lastAuthErrorCode === 'auth/quota-exceeded'){
-            usePasswordFallback = true;
-            authMode = hasAccountBefore() ? 'login' : 'signup';
-          }
+          authError = reportAuthError('updatePassword', err);
         }
         authBusy = false;
         renderAccountPanel();
@@ -3654,7 +3966,7 @@ window.Neurova.home = (function(){
         <form id="onboardNameForm">
           <div class="form-group">
             <label for="onboardName">Name</label>
-            <input type="text" id="onboardName" autocomplete="name" placeholder="Enter your full name" required>
+            <input type="text" id="onboardName" autocomplete="name" placeholder="Enter your full name" value="${esc(authDraft.name)}" required>
           </div>
           <div class="auth-actions">
             <button type="submit" class="btn btn-primary" ${authBusy ? 'disabled' : ''}>
@@ -3668,16 +3980,17 @@ window.Neurova.home = (function(){
       e.preventDefault();
       const name = document.getElementById('onboardName').value.trim();
       if(!name) return;
+      authDraft.name = name;
       authBusy = true; authError = ''; renderAccountPanel();
       try{
         await currentUser.updateProfile({ displayName: name });
         if(db){
           db.collection('users').doc(currentUser.uid).set({
-            email: currentUser.email, name: name,
+            email: emailOf(currentUser), name: name,
             createdAt: firebase.firestore.FieldValue.serverTimestamp()
           }, { merge: true }).catch(err => console.error('Profile write failed:', err));
         }
-        flushPendingConsent(currentUser.uid);
+        flushPendingConsent(currentUser);
         currentUser = auth.currentUser;
         onboardStep = 0;
         authBusy = false;
@@ -3688,10 +4001,11 @@ window.Neurova.home = (function(){
         if(window.Neurova.goToPage) window.Neurova.goToPage('home');
         return;
       }catch(err){
-        authError = reportAuthError('auth', err);
+        authError = reportAuthError('updateProfile', err);
       }
       authBusy = false;
       renderAccountPanel();
+      focusOn('onboardName');
     });
   }
 
@@ -3752,6 +4066,7 @@ window.Neurova.home = (function(){
         if(linkIsSignup){
           const agreed = await requireConsent(e.target.querySelector('button[type="submit"]'));
           if(!agreed) return;
+          rememberPendingConsent(email);
         }
         authBusy = true; authError = ''; renderAccountPanel();
         try{
@@ -3775,9 +4090,9 @@ window.Neurova.home = (function(){
         <h2 class="auth-headline">Recovery you can see, not just feel</h2>
         <p class="auth-tagline">A personal record of nerve recovery, session by session</p>
       <div class="auth-card">
-        <p class="auth-sub">${isSignup ? 'A name, an email, and a password — nothing else is collected.' : 'Log in to the account you set up earlier.'}</p>
-        ${authErrorBlock()}
-        <button type="button" class="btn-google" id="googleSignInBtn" ${authBusy ? 'disabled' : ''}>
+        <p class="auth-sub">${isSignup ? 'All you need is a name, an email and a password.' : 'Log in to the account you set up earlier.'}</p>
+        <div id="authMessage"></div>
+        <button type="button" class="btn-google" id="googleSignInBtn">
           ${GOOGLE_ICON_SVG}<span>Continue with Google</span>
         </button>
         <div class="auth-divider">or</div>
@@ -3785,33 +4100,47 @@ window.Neurova.home = (function(){
           ${isSignup ? `
           <div class="form-group">
             <label for="authName">Name</label>
-            <input type="text" id="authName" autocomplete="name" placeholder="Your name" required>
+            <input type="text" id="authName" autocomplete="name" placeholder="Your name" value="${esc(authDraft.name)}" required>
           </div>` : ''}
           <div class="form-group">
             <label for="authEmail">Email</label>
-            <input type="email" id="authEmail" autocomplete="email" placeholder="Personal or work email" required>
+            <input type="email" id="authEmail" autocomplete="email" placeholder="Personal or work email" value="${esc(authDraft.email)}" required>
           </div>
           <div class="form-group">
             <label for="authPassword">Password</label>
-            <input type="password" id="authPassword" autocomplete="${isSignup ? 'new-password' : 'current-password'}" placeholder="Password" required minlength="6">
+            <input type="password" id="authPassword" autocomplete="${isSignup ? 'new-password' : 'current-password'}" placeholder="${isSignup ? 'At least 6 characters' : 'Password'}" required minlength="6">
           </div>
           <div class="auth-actions">
-            <button type="submit" class="btn btn-primary" id="authSubmitBtn" ${authBusy ? 'disabled' : ''}>
-              ${authBusy ? 'Please wait…' : (isSignup ? 'Create account' : 'Log in')}
-            </button>
+            <button type="submit" class="btn btn-primary" id="authSubmitBtn"></button>
           </div>
         </form>
+        ${isSignup ? '' : '<button type="button" class="auth-linkish" id="authForgotBtn">Forgot your password?</button>'}
         <div class="auth-toggle">
           ${isSignup
-            ? `Already have an account? <a id="authToggle">Log in</a>`
-            : `Don't have an account yet? <a id="authToggle">Create one</a>`}
+            ? `Already have an account? <button type="button" id="authToggle">Log in</button>`
+            : `Don't have an account yet? <button type="button" id="authToggle">Create one</button>`}
         </div>
         ${(PASSWORDLESS_SIGNIN_ENABLED && isMobileLayout()) ? `
         <button type="button" class="auth-linkish" id="useLinkBtn">Use an email link instead</button>` : ''}
-        <button type="button" class="auth-linkish" id="guestSignInBtn" ${authBusy ? 'disabled' : ''}>Continue as a guest</button>
+        <button type="button" class="auth-linkish" id="guestSignInBtn">Continue as a guest</button>
       </div>`);
+    updateAuthForm();
 
-    document.getElementById('guestSignInBtn').addEventListener('click', signInAsGuest);
+    // A guest looking at this form is one already, so for them it only goes back.
+    document.getElementById('guestSignInBtn').addEventListener('click', () => {
+      if(!isGuest()) return signInAsGuest();
+      guestUpgrading = false;
+      authError = '';
+      renderAccountPanel();
+      focusOn('guestUpgradeBtn');
+    });
+
+    document.getElementById('authEmail').addEventListener('input', keepAuthDraft);
+    const nameField = document.getElementById('authName');
+    if(nameField) nameField.addEventListener('input', keepAuthDraft);
+
+    const forgot = document.getElementById('authForgotBtn');
+    if(forgot) forgot.addEventListener('click', sendPasswordReset);
 
     // Without this the password form is a dead end: the button that got you here only
     // exists on the link screen, so there was no way back to the passwordless flow.
@@ -3821,9 +4150,13 @@ window.Neurova.home = (function(){
     });
 
     document.getElementById('authToggle').addEventListener('click', () => {
+      // Logging in to another account ends the guest session, so that is settled first.
+      if(isGuest()) return askToLeaveGuest('login');
       authMode = isSignup ? 'login' : 'signup';
       authError = '';
+      authNotice = '';
       renderLoggedOutForm();
+      focusOn('authToggle');
     });
 
     document.getElementById('googleSignInBtn')
@@ -3843,39 +4176,79 @@ window.Neurova.home = (function(){
         if(!agreed) return;
       }
 
-      authError = '';
-      authBusy = true;
-      renderLoggedOutForm();
+      let endSetup = null;
+      if(isSignup) endSetup = beginSetup();
+      else startAuthAttempt();
       try{
         if(isSignup){
-          const cred = await auth.createUserWithEmailAndPassword(email, password);
-          if(cred.user){
-            try{ await cred.user.updateProfile({ displayName: name }); } catch(e){ console.error('Profile name update failed:', e); }
-            currentUser = auth.currentUser;
-            if(db){
-              db.collection('users').doc(cred.user.uid).set({
-                email: cred.user.email,
-                name: name,
-                createdAt: firebase.firestore.FieldValue.serverTimestamp(),
-                termsVersion: TERMS_VERSION,
-                privacyVersion: PRIVACY_VERSION,
-                termsAcceptedAt: firebase.firestore.FieldValue.serverTimestamp()
-              }, { merge: true }).catch(err => console.error('Profile write failed:', err));
-            }
-            renderAccountPanel();
-            renderDataAuthBanner();
-            renderGuestUpsells();
+          // Linking turns the guest into the new account: same user id, same history.
+          const upgrading = isGuest();
+          const cred = upgrading
+            ? await currentUser.linkWithCredential(firebase.auth.EmailAuthProvider.credential(email, password))
+            : await auth.createUserWithEmailAndPassword(email, password);
+          try{ await cred.user.updateProfile({ displayName: name }); } catch(e){ console.error('Profile name update failed:', e); }
+          if(db){
+            db.collection('users').doc(cred.user.uid).set({
+              email: cred.user.email,
+              name: name,
+              createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+              termsVersion: TERMS_VERSION,
+              privacyVersion: PRIVACY_VERSION,
+              termsAcceptedAt: firebase.firestore.FieldValue.serverTimestamp()
+            }, { merge: true }).catch(err => console.error('Profile write failed:', err));
           }
+          endSetup();
+          if(upgrading) showUpgradedAccount();
         } else {
           await auth.signInWithEmailAndPassword(email, password);
+          // onAuthStateChanged re-renders on success.
         }
-        // onAuthStateChanged also re-renders on success; harmless if it fires again
       } catch(err){
-        authBusy = false;
-        authError = reportAuthError('auth', err);
-        renderLoggedOutForm();
+        if(endSetup) endSetup();
+        const aboutEmail = ['auth/email-already-in-use', 'auth/invalid-email', 'auth/user-not-found', 'auth/user-disabled'];
+        failAuthAttempt(isSignup ? 'createAccount' : 'signInWithEmailAndPassword', err,
+          aboutEmail.includes(err && err.code) ? 'authEmail' : 'authPassword');
       }
     });
+  }
+
+  function keepAuthDraft(){
+    const nameField = document.getElementById('authName');
+    if(nameField) authDraft.name = nameField.value;
+    authDraft.email = document.getElementById('authEmail').value;
+  }
+
+  // Shows the busy state and any message on the form that is already there. Drawing the
+  // form again would empty it and drop focus.
+  function updateAuthForm(){
+    if(!document.getElementById('authForm')) return renderAccountPanel();
+    document.getElementById('authMessage').innerHTML = authErrorBlock();
+    ['googleSignInBtn', 'authSubmitBtn', 'authForgotBtn', 'authToggle', 'guestSignInBtn'].forEach(id => {
+      const btn = document.getElementById(id);
+      if(btn) btn.disabled = authBusy;
+    });
+    document.getElementById('authSubmitBtn').textContent =
+      authBusy ? 'Please wait…' : (authMode === 'signup' ? 'Create account' : 'Log in');
+  }
+
+  // The answer is the same whether or not the address has an account, so this form cannot
+  // be used to find out who has one.
+  async function sendPasswordReset(){
+    const field = document.getElementById('authEmail');
+    if(!field.reportValidity()) return;
+    startAuthAttempt();
+    try{
+      await withTimeout(auth.sendPasswordResetEmail(field.value.trim()), NETWORK_TIMEOUT_MS);
+    }catch(err){
+      if(!err || err.code !== 'auth/user-not-found'){
+        failAuthAttempt('sendPasswordResetEmail', err, 'authForgotBtn');
+        return;
+      }
+    }
+    authBusy = false;
+    authNotice = 'If that email has an account, a link to reset the password is on its way.';
+    updateAuthForm();
+    focusOn('authForgotBtn');
   }
 
   function renderAccountPanel(){
@@ -3887,10 +4260,15 @@ window.Neurova.home = (function(){
     // signed-out visitors would have left anyone arriving on a phone with no navigation
     // at all.
     const onAccount = document.body.classList.contains('on-account');
-    const takeover = !!firebaseReady && onAccount && (!currentUser || needsOnboarding());
+    const takeover = !!firebaseReady && onAccount
+      && (!currentUser || settingUp || guestUpgrading || needsOnboarding());
     document.body.classList.toggle('auth-fullscreen', takeover);
-    if(!firebaseReady) return renderNotConfigured();
-    if(isGuest()) return renderGuest();
+    // The line under the title describes an account, which a guest does not have.
+    const lead = document.getElementById('accountLead');
+    if(lead) lead.hidden = !currentUser || isGuest();
+    if(!firebaseReady) return renderUnreachable();
+    if(settingUp) return;   // the busy form stays until the account is complete
+    if(isGuest()) return guestUpgrading ? renderLoggedOutForm() : renderGuest();
     if(currentUser) return needsOnboarding() ? renderOnboarding() : renderSignedIn();
     if(authFlow === 'linkSent') return renderLinkSent();
     if(authFlow === 'confirmEmail') return renderConfirmEmail();
@@ -3927,7 +4305,7 @@ window.Neurova.home = (function(){
       if(!link) return;
       const go = (e) => {
         e.preventDefault();
-        if(window.Neurova.goToPage) window.Neurova.goToPage('account');
+        openSignUp();
       };
       link.addEventListener('click', go);
       link.addEventListener('keydown', e => { if(e.key === 'Enter' || e.key === ' ') go(e); });
@@ -3945,7 +4323,7 @@ window.Neurova.home = (function(){
       const gLink = dataAuthBanner.querySelector('a[data-nav]');
       if(gLink) gLink.addEventListener('click', (e) => {
         e.preventDefault();
-        if(window.Neurova.goToPage) window.Neurova.goToPage('account');
+        openSignUp();
       });
     } else if(currentUser){
       dataAuthBanner.innerHTML = `<div class="data-auth-banner"><span>Signed in as <b style="color:var(--ink);">${displayNameOf(currentUser)}</b> — real sessions will sync here once session logging is built.</span></div>`;
@@ -3961,21 +4339,34 @@ window.Neurova.home = (function(){
   }
 
   if(firebaseReady && auth){
-    auth.onAuthStateChanged(user => {
+    auth.onAuthStateChanged(async user => {
+      if(settingUp) await settingUp;
+      // The terms can have been turned down meanwhile, and the new account undone.
+      if(user !== auth.currentUser) return;
+
       const previousUid = currentUser ? currentUser.uid : null;
       currentUser = user;
       const newUid = user ? user.uid : null;
-      if(!user){ authFlow = 'credentials'; usePasswordFallback = false; onboardStep = 0; authMode = 'login'; confirmingDelete = false; deleteError = ''; needsReauth = false; cachedProfile = null; calibLoadFailed = false; accountSummary = null; accountSummaryPending = false; }
+      if(newUid !== previousUid){
+        // Nothing the last person left on this page may carry over to the next one.
+        authFlow = 'credentials'; usePasswordFallback = false; onboardStep = 0;
+        confirmingDelete = false; deleteBusy = false; deleteError = ''; needsReauth = false;
+        guestUpgrading = false; guestLeave = ''; exportBusy = false; accountError = '';
+        cachedProfile = null; calibLoadFailed = false;
+        accountSummary = null; accountSummaryPending = false; summaryRead++;
+      }
+      if(user){ authNotice = ''; authDraft = { name: '', email: '' }; }
+      else authMode = defaultAuthMode();
       authError = '';
       authBusy = false;
       renderAccountPanel();
       renderDataAuthBanner();
       renderGuestUpsells();
       if(window.Neurova.onAccountChange) window.Neurova.onAccountChange();
-      // See resetCalibration's comment: only the "was a guest, now signing into a
-      // brand-new account" transition gets to keep a just-measured baseline.
-      const guestToNewAccount = (previousUid === null) && (newUid !== null);
-      if(window.Neurova.resetCalibration) window.Neurova.resetCalibration(guestToNewAccount);
+      // See resetCalibration's comment: only going from nobody to someone keeps a
+      // just-measured baseline.
+      const firstToAppear = (previousUid === null) && (newUid !== null);
+      if(window.Neurova.resetCalibration) window.Neurova.resetCalibration(firstToAppear);
       // Signing in or out changes whose history the Data page should be showing.
       if(window.Neurova.refreshDataPage) window.Neurova.refreshDataPage();
       if(user) loadSavedCalibrationForCurrentUser();

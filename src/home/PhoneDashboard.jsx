@@ -69,9 +69,11 @@ export default function PhoneDashboard() {
     const onPage = e => e.detail.page === 'home' && setVisit(v => v + 1);
     const onTab = () => !document.hidden && setVisit(v => v + 1);
     window.addEventListener('neurova:page', onPage);
+    window.addEventListener('neurova:ready', onTab);
     document.addEventListener('visibilitychange', onTab);
     return () => {
       window.removeEventListener('neurova:page', onPage);
+      window.removeEventListener('neurova:ready', onTab);
       document.removeEventListener('visibilitychange', onTab);
     };
   }, []);

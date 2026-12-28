@@ -5269,4 +5269,5 @@ window.Neurova.home = (function(){
   }
 })();
 
-
+// The home page starts before this file and waits for it.
+window.dispatchEvent(new Event('neurova:ready'));

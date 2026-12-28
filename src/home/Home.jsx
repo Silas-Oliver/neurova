@@ -1,4 +1,3 @@
-import Card from './Card.jsx';
 import Closing from './Closing.jsx';
 import Hero from './Hero.jsx';
 import PageLink from './PageLink.jsx';
@@ -109,12 +108,12 @@ export default function Home() {
           <span className="muted-line">One Recovery Picture</span>
         </Heading>
         <div className="ec-feature-grid">
-          <Card tone="light" className="ec-card ec-card-light">
+          <div className="ec-card ec-card-light">
             <h3>AC Contact Check</h3>
             <p>Reads dry electrodes where DC cannot.</p>
             <Stat value={500} unit="Hz" />
-          </Card>
-          <Card className="ec-card ec-card-trace">
+          </div>
+          <div className="ec-card ec-card-trace">
             <svg viewBox="0 0 320 200" width="320" height="140" preserveAspectRatio="none" aria-hidden="true">
               <polyline
                 fill="none"
@@ -127,8 +126,8 @@ export default function Home() {
             <span className="pill pill-sm pill-on-dark">EMG</span>
             <h3>Muscle Activation</h3>
             <p>Reads the muscle firing as it works.</p>
-          </Card>
-          <Card className="ec-card ec-card-dark">
+          </div>
+          <div className="ec-card ec-card-dark">
             <h3>Flex</h3>
             <p>How far your finger bends, live.</p>
             <Stat value={100} unit="%" />
@@ -137,7 +136,7 @@ export default function Home() {
                 <rect key={i} x={`${(i * 92.4) / (BEND.length - 1)}%`} y={`${100 - h}%`} width="7.6%" height={`${h}%`} rx="4" />
               ))}
             </svg>
-          </Card>
+          </div>
         </div>
       </section>
 
@@ -161,19 +160,19 @@ export default function Home() {
       <section className="ec-sec">
         <Heading pill="Why">Measured, Not Guessed</Heading>
         <div className="ec-why">
-          <Card tone="light" className="ec-card ec-card-light">
+          <div className="ec-card ec-card-light">
             <h3>Dry electrodes</h3>
             <p>No gel, no single-use pads.</p>
-          </Card>
-          <Card tone="mid" className="ec-card ec-card-mid">
+          </div>
+          <div className="ec-card ec-card-mid">
             <Stat value={103} unit="kΩ" />
             <p>Typical dry contact, measured.</p>
-          </Card>
+          </div>
           {REASONS.map(({ title, text }) => (
-            <Card key={title} tone="light" className="ec-card ec-card-light">
+            <div key={title} className="ec-card ec-card-light">
               <h3>{title}</h3>
               <p>{text}</p>
-            </Card>
+            </div>
           ))}
         </div>
       </section>
@@ -187,11 +186,11 @@ export default function Home() {
         <div className="ec-steps">
           {STEPS.map(({ title, text, art }) => (
             <div className="ec-step" key={title}>
-              <Card className="ec-step-art">
+              <div className="ec-step-art">
                 <svg width="120" height="90" viewBox="0 0 120 90" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   {art}
                 </svg>
-              </Card>
+              </div>
               <b>{title}</b>
               <span>{text}</span>
             </div>

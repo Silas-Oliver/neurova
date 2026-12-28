@@ -621,6 +621,12 @@
   .chart-frame{display:flex;}
   .chart-scroll{flex:1; min-width:0; overflow-x:auto;}
   #dataChartSvg, #dataChartAxis{display:block; flex:none;}
+
+  /* ---- reading a session off the chart ---- */
+  #dataChartSvg{ cursor:crosshair; touch-action:manipulation; }
+  /* The ring goes round the visible part. Round the chart itself it is cut off by the scroller. */
+  #dataChartSvg:focus{ outline:none; }
+  .chart-scroll:has(#dataChartSvg:focus-visible){ outline:2px solid var(--primary); outline-offset:2px; border-radius:8px; }
   .chart-line.is-drawing{animation:chartDraw 0.7s cubic-bezier(0.65,0,0.35,1);}
   @keyframes chartDraw{
     from{clip-path:inset(-10px var(--draw) -10px -10px);}
@@ -1618,14 +1624,15 @@
 
   /* ---- 3. rotating band ----
      Every slide sits in the same grid cell, so the tallest sets the height and the band
-     never resizes as it turns. The old slide fades out, then the new one fades in. */
+     never resizes as it turns. The new slide starts coming in as the old one goes, so a
+     click is answered at once. */
   .ec-show{ cursor:pointer; }
   .ec-show-slides{ display:grid; }
   .ec-show-slide{
     grid-area:1 / 1; min-width:0; display:flex; flex-direction:column; align-items:center;
-    opacity:0; visibility:hidden; transition:opacity .22s ease, visibility 0s .22s;
+    opacity:0; visibility:hidden; transition:opacity .1s ease, visibility 0s .1s;
   }
-  .ec-show-slide.is-shown{ opacity:1; visibility:visible; transition-delay:.22s; }
+  .ec-show-slide.is-shown{ opacity:1; visibility:visible; transition:opacity .2s ease .05s, visibility 0s .05s; }
   .ec-show-body{
     flex:1; min-height:210px;
     display:flex; flex-direction:column; align-items:center; justify-content:center;

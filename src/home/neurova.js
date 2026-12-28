@@ -5,13 +5,31 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 const NOTHING_YET = { connected: false, connecting: false, reading: null, baseline: null, account: 0 };
 const api = () => (typeof window === 'undefined' ? undefined : window.Neurova);
 
-const subscribe = fn => api()?.home?.subscribe(fn) ?? (() => {});
+// The home page starts before shared.js, which says so when it is ready.
+const whenReady = fn => {
+  window.addEventListener('neurova:ready', fn, { once: true });
+  return () => window.removeEventListener('neurova:ready', fn);
+};
+const subscribe = fn => {
+  if (api()?.home) return api().home.subscribe(fn);
+  let stop = whenReady(() => {
+    stop = api().home.subscribe(fn);
+    fn();
+  });
+  return () => stop();
+};
 const read = () => api()?.home?.get() ?? NOTHING_YET;
 
 /** { connected, connecting, reading: { label, value, unit } | null, baseline, account } */
 export const useNeurova = () => useSyncExternalStore(subscribe, read, () => NOTHING_YET);
 
-export const connectGlove = () => api()?.connectGlove?.();
+let connectAsked = false;
+export const connectGlove = () => {
+  if (api()?.connectGlove) return api().connectGlove();
+  if (!connectAsked) whenReady(() => api().connectGlove?.());
+  connectAsked = true;
+  return undefined;
+};
 /** Saved sessions, oldest first. Null when signed out; throws when they cannot be read. */
 export const loadSessions = async max => (await api()?.loadSessions?.(max)) ?? null;
 /** Asks for the saved baseline again. It arrives through useNeurova if it has changed. */

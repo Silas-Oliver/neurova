@@ -13,3 +13,8 @@ design/brand/*.ttf
 # Website build output and packages
 node_modules/
 dist/
+
+# Keys for the email sender, if ever kept locally
+.dev.vars
+.env*
+.wrangler/

@@ -4856,7 +4856,21 @@ window.Neurova.home = (function(){
 
   // Resolves to what went wrong, or to nothing. An address without an account counts as sent,
   // so this form cannot be used to find out who has one.
+  //
+  // Our own sender (server/reset-email) goes first, once its address is in firebase-config.js.
+  // If it cannot be reached or cannot send, Firebase's plainer email does the job.
   async function sendPasswordReset(email){
+    const sender = window.NEUROVA_RESET_URL;
+    if(sender) try{
+      const res = await withTimeout(fetch(sender, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email })
+      }), NETWORK_TIMEOUT_MS);
+      if(res.ok) return '';
+      if(res.status === 429) return friendlyAuthError('auth/too-many-requests');
+      console.error('[neurova auth] reset sender answered ' + res.status);
+    }catch(err){ console.error('[neurova auth] reset sender', err); }
     try{
       await withTimeout(auth.sendPasswordResetEmail(email), NETWORK_TIMEOUT_MS);
     }catch(err){

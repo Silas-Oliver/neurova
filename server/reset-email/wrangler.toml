@@ -1,0 +1,22 @@
+name = "neurova-reset-email"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+# The addresses the site may ask from. The email's link goes back to the one that asked.
+# Take localhost out once the preview is no longer used for testing.
+SITES = "https://neurovatech.me http://localhost:4173"
+
+[observability]
+enabled = true
+
+# Requests a minute, from one visitor and for one address.
+[[ratelimits]]
+name = "PER_VISITOR"
+namespace_id = "7001"
+simple = { limit = 5, period = 60 }
+
+[[ratelimits]]
+name = "PER_ADDRESS"
+namespace_id = "7002"
+simple = { limit = 2, period = 60 }

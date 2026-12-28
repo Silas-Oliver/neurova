@@ -28,13 +28,13 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/shared.css?v=20261227-127">
+<link rel="stylesheet" href="css/shared.css?v=20261227-128">
 <!-- Standalone, and deliberately so. This page loads no Firebase, no shared.js and no
      service worker: it is the page an app store reviewer, a parent or a teacher opens
      cold, possibly before they trust the site at all, and it should render from HTML and
      CSS alone with nothing phoning home. It is also why this is its own file rather than
      another page inside index.html, which needs all of those to run. -->
-<link rel="stylesheet" href="css/legal.css?v=20261227-127">
+<link rel="stylesheet" href="css/legal.css?v=20261227-128">
 <noscript><style>.legal-version{display:none;}</style></noscript>
 </head>
 <body>
@@ -115,7 +115,7 @@
     calibration baseline, the date the account was created, and which version of the Terms
     and of this policy you agreed to and when. If you set a password, it is handled entirely
     by Google's authentication service and stored only as a hash — it is never visible to
-    Neurova. If you forget it, that service emails you a link to set a new one.
+    Neurova. If you forget it, Neurova emails you a link to set a new one.
   </p>
   <h3>Signing in as a guest</h3>
   <p>
@@ -167,8 +167,8 @@
 
   <h2>Services this site relies on</h2>
   <p>
-    Neurova runs no servers of its own. Four outside services are involved, and because every one
-    of them is contacted directly by your browser, each necessarily sees your IP address —
+    Neurova runs no servers of its own. Your browser contacts five outside services directly,
+    so each of them necessarily sees your IP address —
     that is simply how loading a web page works, and it is true of every site you visit.
   </p>
   <ul>
@@ -176,7 +176,12 @@
     <li><strong>Google Firebase</strong> — provides sign-in and the database holding accounts, baselines and session records.</li>
     <li><strong>Google Fonts</strong> — serves the typefaces the site is set in.</li>
     <li><strong>Web3Forms</strong> — delivers contact form messages to the project's mailbox. Contacted only when you press send.</li>
+    <li><strong>Cloudflare</strong> — takes your request for a password reset email. Contacted only when you ask for one.</li>
   </ul>
+  <p>
+    A sixth, <strong>Resend</strong>, delivers the password reset emails and keeps a record of
+    each one. It is given your email address and the message, and your browser never contacts it.
+  </p>
   <p>
     Each of these is a processor acting on Neurova's behalf, under its own privacy
     terms. None of them is given your data for their own purposes, and no data is ever sold, rented or traded.

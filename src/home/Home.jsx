@@ -1,5 +1,6 @@
 import Closing from './Closing.jsx';
 import Hero from './Hero.jsx';
+import OutlineCard from './OutlineCard.jsx';
 import PageLink from './PageLink.jsx';
 import PhoneDashboard from './PhoneDashboard.jsx';
 import Showcase from './Showcase.jsx';
@@ -160,19 +161,19 @@ export default function Home() {
       <section className="ec-sec">
         <Heading pill="Why">Measured, Not Guessed</Heading>
         <div className="ec-why">
-          <div className="ec-card ec-card-light">
+          <OutlineCard className="ec-card ec-card-light">
             <h3>Dry electrodes</h3>
             <p>No gel, no single-use pads.</p>
-          </div>
+          </OutlineCard>
           <div className="ec-card ec-card-mid">
             <Stat value={103} unit="kΩ" />
             <p>Typical dry contact, measured.</p>
           </div>
           {REASONS.map(({ title, text }) => (
-            <div key={title} className="ec-card ec-card-light">
+            <OutlineCard key={title} className="ec-card ec-card-light">
               <h3>{title}</h3>
               <p>{text}</p>
-            </div>
+            </OutlineCard>
           ))}
         </div>
       </section>

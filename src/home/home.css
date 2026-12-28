@@ -1,5 +1,6 @@
 /* The React Bits styles go in a layer so that the site's own rules always win. They supply
    what the effect needs and nothing about how a card or a word looks. */
+@import "../reactbits/SpotlightCard.css" layer(reactbits);
 @import "../reactbits/VariableProximity.css" layer(reactbits);
 
 /* ---- band over the test rows ---- */

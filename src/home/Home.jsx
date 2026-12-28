@@ -13,6 +13,10 @@ const REASONS = [
   { title: 'Session history', text: 'Trend over weeks, not one reading.' }
 ];
 
+// A finger closing, as percent of its range. The low half passes under the card's number and
+// the high half rises beside it, so the first six stay below 50.
+const BEND = [10, 15, 21, 28, 36, 45, 60, 75, 89, 100];
+
 const STEPS = [
   {
     title: '01 — Put it on',
@@ -128,9 +132,9 @@ export default function Home() {
             <h3>Flex</h3>
             <p>How far your finger bends, live.</p>
             <Stat value={100} unit="%" />
-            <svg className="ec-bars" viewBox="0 0 180 60" width="180" height="60" preserveAspectRatio="xMinYMax meet" aria-hidden="true">
-              {[16, 8, 14, 4, 12].map((y, i) => (
-                <rect key={i} x={i * 38} y={y} width="26" height={60 - y} rx="4" />
+            <svg className="ec-bars" width="100%" height="120" aria-hidden="true">
+              {BEND.map((h, i) => (
+                <rect key={i} x={`${(i * 92.4) / (BEND.length - 1)}%`} y={`${100 - h}%`} width="7.6%" height={`${h}%`} rx="4" />
               ))}
             </svg>
           </Card>

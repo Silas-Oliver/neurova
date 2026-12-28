@@ -4,8 +4,8 @@ compatibility_date = "2026-12-01"
 
 [vars]
 # The addresses the site may ask from. The email's link goes back to the one that asked.
-# Take localhost out once the preview is no longer used for testing.
-SITES = "https://neurovatech.me http://localhost:4173"
+# To test from the preview, add http://localhost:4173 after a space, and take it out again.
+SITES = "https://neurovatech.me"
 
 [observability]
 enabled = true

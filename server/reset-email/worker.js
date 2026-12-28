@@ -48,7 +48,8 @@ async function resetCode(key, email) {
     body: JSON.stringify({ requestType: 'PASSWORD_RESET', email, returnOobLink: true })
   });
   const answer = await res.json().catch(() => ({}));
-  if (res.ok) return answer.oobCode || new URL(answer.oobLink).searchParams.get('oobCode');
+  // Firebase hides who has an account: for an unknown address it says yes and gives no link.
+  if (res.ok) return answer.oobCode || (answer.oobLink ? new URL(answer.oobLink).searchParams.get('oobCode') : '');
   const why = String(answer.error?.message || res.status);
   if (/^(EMAIL_NOT_FOUND|USER_NOT_FOUND|USER_DISABLED)/.test(why)) return '';
   if (/EXCEED_LIMIT|TOO_MANY/.test(why)) throw Object.assign(new Error(why), { status: 429 });

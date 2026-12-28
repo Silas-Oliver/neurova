@@ -54,6 +54,21 @@ suspects. Scores do not count until rest comes down.
 
 `EmgBringUp` shows the live signal. `EmgCompare` scores one electrode setup against another.
 
+### On the wireless board
+
+The Feather nRF52840 has its own pins; the Uno is not part of this. The sensor runs on 3.3 V here,
+because `A0` must never see more than that.
+
+| Sensor stud | Feather pin |
+|---|---|
+| `VIN` | `3V`, never `USB` or `BAT` |
+| `GND` | `GND` |
+| `ENV` | `A0` |
+
+`AREF` sits between `3V` and `GND` and stays empty. Power comes from a 3.7 V LiPo in the white
+socket or a USB power bank, never a 9 V battery. The color light blinks blue while it waits and
+is steady green once the site is connected.
+
 **This is a separate build from the breadboard below.** `ContactTest-Final` uses `A0` for the
 contact check and reads EMG on `A1`, so `ENV` has to move to `A1` when the two are combined,
 and that sketch has not been tried with this sensor.

@@ -17,6 +17,12 @@ The `FIRMWARE_VERSION` string near the top is printed on boot and answers `VERSI
 with every flash worth telling apart — confirming the board is running the build you think
 it is has caught real bugs here more than once.
 
+## Wireless
+
+`GloveWireless/` runs on an Adafruit Feather nRF52840 Express, which takes the Uno's place. It
+sends the EMG signal to the website over Bluetooth as "Neurova Reach". On a computer, open the
+site in Chrome with `?ble` in the address. Board package: `adafruit:nrf52`.
+
 ## Bench sketches
 
 Both are for the MyoWare 2.0 clipped straight to the Uno, and replace the main sketch while

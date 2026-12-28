@@ -13,7 +13,7 @@
      walks the head in order, and this used to sit fifteenth, behind eight icons, the
      manifest and an external font sheet. It is the one file the page cannot be read
      without; the icons can wait. -->
-<link rel="stylesheet" href="/css/shared.css?v=20261228-132">
+<link rel="stylesheet" href="/css/shared.css?v=20261228-133">
 <meta name="description" content="Neurova builds instruments that make nerve recovery visible. The Reach glove measures signal strength and logs every session.">
 <!-- Canonical points at the root. The site also answers at /index.html, and a query on
      either address is one more copy to a search engine. One canonical URL collapses all
@@ -186,7 +186,7 @@
       <div class="mobile-hardware-explainer">
         <h2>This part needs a laptop</h2>
         <p>Connecting to the glove takes Chrome or Edge on a laptop or desktop computer. Phone browsers can't do it.</p>
-        <p>Home, Data, Specs, Contact and your Account all work on your phone. To run a calibration or contact test, open this site on a computer with your glove plugged in.</p>
+        <p>Home, Data, Specs, Contact and your Account all work on your phone. To run a test, open this site on a computer with your glove plugged in.</p>
       </div>
 
       <div class="live-hardware-block">
@@ -231,6 +231,11 @@
                 <span class="menu-step">STEP 2</span>
                 <span class="menu-name">Contact test</span>
                 <span class="menu-note" id="testOptionHint">Run a calibration first to unlock this.</span>
+              </button>
+              <button class="menu-option menu-option-wide" id="goRecoveryBtn" disabled>
+                <span class="menu-step">STEP 3</span>
+                <span class="menu-name">Recovery test</span>
+                <span class="menu-note" id="recoveryOptionHint">Run a calibration first to unlock this.</span>
               </button>
             </div>
             <button class="menu-option menu-option-aside" id="goFlexBtn">
@@ -330,6 +335,51 @@
             </div>
           </div>
 
+          <!-- RECOVERY -->
+          <div class="screen" data-screen="RECOVERY">
+            <h2 class="screen-title" tabindex="-1">Recovery test</h2>
+            <p class="screen-sub">Clench and bend on cue for about a minute. Your injured hand is scored against your healthy one, which you only measure once.</p>
+            <div class="placement-steps" id="recoverySetup">
+              <div><b>01</b> Use the same muscle on both hands</div>
+              <div><b>02</b> Use the same finger for the flex strip</div>
+              <div><b>03</b> Use the same pads and sensor gain every time</div>
+              <div><b>04</b> Squeeze and bend as far as is comfortable</div>
+            </div>
+            <div class="meter-row">
+              <div class="meter-panel">
+                <div class="recovery-run" id="recoveryRun">
+                  <div class="meter-ring">
+                    <svg viewBox="0 0 120 120" width="120" height="120" aria-hidden="true">
+                      <circle cx="60" cy="60" r="52" class="ring-track"/>
+                      <circle cx="60" cy="60" r="52" class="ring-progress" id="recoveryRing"/>
+                    </svg>
+                    <div class="meter-ring-label"><div class="meter-value mono" id="recoveryCount" aria-hidden="true">—</div></div>
+                  </div>
+                  <div class="recovery-cue" id="recoveryCue" role="status">Ready</div>
+                  <div class="recovery-rounds" id="recoveryRounds" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+                </div>
+                <div class="recovery-bars" id="recoveryBars" hidden>
+                  <div class="recovery-bar"><span>Muscle</span><b id="recoveryMuscle">—</b><div class="recovery-track"><i id="recoveryMuscleFill"></i></div></div>
+                  <div class="recovery-bar"><span>Movement</span><b id="recoveryMovement">—</b><div class="recovery-track"><i id="recoveryMovementFill"></i></div></div>
+                  <p class="recovery-scale mono">Full bar = healthy hand</p>
+                </div>
+              </div>
+              <div class="meter-side">
+                <div class="verdict-label" id="recoveryHand">HEALTHY HAND</div>
+                <div role="status">
+                  <div class="verdict-text" id="recoveryStatus" style="--accent: var(--muted);">Idle</div>
+                  <div class="summary-text" id="recoverySummary"></div>
+                </div>
+                <div class="stat-pills" id="recoveryPills"></div>
+              </div>
+            </div>
+            <div class="screen-actions">
+              <button class="btn btn-primary" id="runRecoveryBtn">Start</button>
+              <button class="btn btn-ghost" id="redoHealthyBtn" hidden>Redo healthy hand</button>
+              <button class="btn btn-ghost" id="recoveryBackBtn">Back</button>
+            </div>
+          </div>
+
           <!-- EMG_DEBUG (no verdict, nothing logged) -->
           <div class="screen" data-screen="EMG_DEBUG">
             <h2 class="screen-title" tabindex="-1">EMG live view</h2>
@@ -383,7 +433,7 @@
         </div>
       </div>
       <p style="color:var(--muted); font-size:12px; margin-top:14px;">
-        On this page, <span class="mono">Esc</span> goes back and <span class="mono">Space</span> starts a calibration or contact test.
+        On this page, <span class="mono">Esc</span> goes back and <span class="mono">Space</span> starts a calibration, contact test or recovery test.
       </p>
       <div style="margin-top:8px; display:flex; align-items:center; gap:10px;">
         <label for="baudSelect" style="font-size:12px; color:var(--muted);">Baud rate</label>
@@ -406,7 +456,7 @@
     <div class="wrap" style="padding-top:56px; padding-bottom:56px;">
       <div class="section-head">
         <h1>Recovery data</h1>
-        <p>Every calibration and contact test you run while signed in is saved to your account with the date and the circuit it was measured through. This is that history.</p>
+        <p>Every calibration, contact test and recovery test you run while signed in is saved to your account with the date and the circuit it was measured through. This is that history.</p>
       </div>
       <div id="dataAuthBanner"></div>
       <div class="data-toolbar" id="dataMetricTabs" role="group" aria-label="Measurement"></div>
@@ -419,6 +469,7 @@
           <button type="button" class="btn btn-ghost btn-small" id="refreshDataBtn">Refresh</button>
         </div>
         <p class="chart-blurb" id="dataMetricBlurb"></p>
+        <p class="chart-change" id="dataChange" hidden></p>
         <div class="chart-frame" id="chartFrame" hidden>
           <svg id="dataChartAxis" aria-hidden="true"></svg>
           <div class="chart-scroll" id="chartScroll">
@@ -605,8 +656,8 @@
 <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-<script defer src="/js/firebase-config.js?v=20261228-132"></script>
-<script defer src="/js/shared.js?v=20261228-132"></script>
+<script defer src="/js/firebase-config.js?v=20261228-133"></script>
+<script defer src="/js/shared.js?v=20261228-133"></script>
 
 </body>
 </html>

@@ -28,13 +28,13 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/shared.css?v=20261228-132">
+<link rel="stylesheet" href="css/shared.css?v=20261228-133">
 <!-- Standalone, and deliberately so. This page loads no Firebase, no shared.js and no
      service worker: it is the page an app store reviewer, a parent or a teacher opens
      cold, possibly before they trust the site at all, and it should render from HTML and
      CSS alone with nothing phoning home. It is also why this is its own file rather than
      another page inside index.html, which needs all of those to run. -->
-<link rel="stylesheet" href="css/legal.css?v=20261228-132">
+<link rel="stylesheet" href="css/legal.css?v=20261228-133">
 <noscript><style>.legal-version{display:none;}</style></noscript>
 </head>
 <body>
@@ -86,20 +86,22 @@
     baseline and flex range, until the next calibration replaces them.
   </p>
   <p>
-    If you <em>are</em> signed in, a record of each calibration and each contact test is
-    saved to your account so the Data page can show a trend over time. That record holds
-    the electrical measurement and nothing else about you:
+    If you <em>are</em> signed in, a record of each calibration, contact test and
+    recovery test is saved to your account so the Data page can show a trend over time. That
+    record holds the measurement and nothing else about you:
   </p>
   <ul>
-    <li>Which kind of session it was — a calibration or a contact test</li>
+    <li>Which kind of session it was — a calibration, a contact test or a recovery test</li>
     <li>The baseline resistance in ohms, and whether it was measured fresh or restored from your account or the glove</li>
     <li>For a contact test: the verdict, the count of good, poor and failed samples, and the average resistance</li>
+    <li>For a recovery test: how strongly the muscle fired, how far the finger bent, the same two figures from your healthy hand, and the contact verdict and resistance they were taken at</li>
     <li>The two circuit constants of the board it was taken on, so a later resistor swap cannot silently corrupt the trend</li>
     <li>The date and time it was taken</li>
   </ul>
   <p>
-    These are resistance values read through surface electrodes — a measure of how well the
-    contacts are sitting against skin. There is no recording, no image, no location, and
+    Your healthy hand is measured once and its figures are kept with your account, so each
+    recovery test has something to be compared with. No continuous signal is saved, only these
+    figures. There is no recording, no image, no location, and
     nothing that identifies you physically.
   </p>
 
@@ -112,7 +114,7 @@
   <h3>Signing in normally</h3>
   <p>
     Stored against your account: your email address, the display name you choose, your
-    calibration baseline, the date the account was created, and which version of the Terms
+    calibration baseline, your healthy hand's figures, the date the account was created, and which version of the Terms
     and of this policy you agreed to and when. If you set a password, it is handled entirely
     by Google's authentication service and stored only as a hash — it is never visible to
     Neurova. If you forget it, Neurova emails you a link to set a new one.

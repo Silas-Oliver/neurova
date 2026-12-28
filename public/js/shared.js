@@ -557,8 +557,8 @@ window.Neurova.home = (function(){
     panelStatusTexts.forEach(t => { t.textContent = connected ? 'Connected' : 'Not connected'; });
     homeTitle.textContent = connected ? 'Ready' : 'No glove connected';
     homeSub.textContent = connected
-      ? 'Open the menu to run a calibration or a contact test.'
-      : 'Connect your glove, then open the menu to run a calibration or a contact test.';
+      ? 'Open the menu to run a test.'
+      : 'Connect your glove, then open the menu to run a test.';
     renderConnectBtn();
     syncControls();
   }
@@ -582,12 +582,13 @@ window.Neurova.home = (function(){
   // Which buttons can be pressed right now. The glove does one thing at a time, so while a
   // calibration or a test is running nothing else can be started behind it.
   function syncControls(){
-    const on = !!link && !starting, busy = calibrating || testing;
+    const on = !!link && !starting, busy = calibrating || testing || !!recovery || strayTest;
     const enable = (ids, ok) => ids.forEach(id => { document.getElementById(id).disabled = !ok; });
     enable(['enterMenuBtn', 'goCalibrateBtn', 'goFlexBtn', 'goEmgDebugBtn'], on);
-    enable(['goTestBtn'], on && calibrationDone);
-    enable(['runCalibrateBtn'], on && !testing);
-    enable(['runTestBtn'], on && calibrationDone && !calibrating);
+    enable(['goTestBtn', 'goRecoveryBtn'], on && calibrationDone);
+    enable(['runCalibrateBtn'], on && !testing && !strayTest);
+    enable(['runTestBtn'], on && calibrationDone && !calibrating && !strayTest);
+    enable(['runRecoveryBtn', 'redoHealthyBtn'], on && calibrationDone && !calibrating && !testing && !strayTest);
     enable(['emgStreamToggleBtn', 'flexCalFlatBtn', 'flexCalBentBtn', 'flexStreamToggleBtn'], on && !busy);
     // Not disabled during its own run, which would drop the keyboard focus.
     document.getElementById('runCalibrateBtn').setAttribute('aria-disabled', String(calibrating));
@@ -691,9 +692,12 @@ window.Neurova.home = (function(){
     const close = () => { try{ if(going.close){ going.close(); } }catch(e){} };
     // Over Bluetooth the glove stays on, and would go on streaming to nobody. The page lets
     // go at once either way; only the radio link waits, and only a moment.
-    const stop = going.kind !== 'bluetooth' ? null
-      : emgStreamingActive ? 'EMG_STREAM_STOP' : flexStreaming ? 'FLEX_STREAM_STOP' : null;
-    const stopped = stop && Promise.race([sendCommand(stop), new Promise(done => setTimeout(done, 300))]);
+    const holding = !!recovery && recovery.step === 'holds', stops = [];
+    if(emgStreamingActive || holding) stops.push('EMG_STREAM_STOP');
+    if(flexStreaming || holding) stops.push('FLEX_STREAM_STOP');
+    const stopped = going.kind === 'bluetooth' && stops.length && Promise.race([
+      stops.reduce((sent, stop) => sent.then(() => going.send(stop)), Promise.resolve()).catch(() => {}),
+      new Promise(done => setTimeout(done, 300))]);
     if(bleDevice){ try{ bleDevice.removeEventListener('gattserverdisconnected', handleBleDropped); }catch(e){} }
     bleDevice = null;
     if(!stopped) close();
@@ -822,6 +826,7 @@ window.Neurova.home = (function(){
     let baseline = null;         // Ω, null until calibrated
     let emgTimer = null, flexTimer = null, flexPhase = 0;
     let flat = 0, bent = 0;      // the two ends of the flex range, 0 until captured
+    let acting = null;           // { cue, hand } while the recovery test is telling the hand what to do
     const timers = new Set();
 
     const emit = (line) => handleIncomingLine(line);
@@ -878,7 +883,8 @@ window.Neurova.home = (function(){
         // does. Quiet for the first 12 seconds, so the resting capture has rest to measure.
         emgTimer = setInterval(() => {
           t += 1;
-          const burst = t > 480 && (t % 120) < 25 ? 520 + Math.random() * 60 : 0;
+          const burst = acting ? (acting.cue === 'clench' ? (acting.hand === 'healthy' ? 540 : 240) + (Math.random() - 0.5) * 60 : 0)
+            : t > 480 && (t % 120) < 25 ? 520 + Math.random() * 60 : 0;
           emit('EMG_LIVE:' + Math.round(350 + (Math.random() - 0.5) * 6 + burst) + ',4');
         }, 25);
         return;
@@ -888,7 +894,8 @@ window.Neurova.home = (function(){
         if(flexTimer) return;
         flexTimer = setInterval(() => {
           flexPhase += 0.09;
-          const raw = 715 - 125 * Math.sin(flexPhase);
+          const raw = acting ? jitter(acting.cue === 'rest' ? 820 : acting.cue !== 'clench' ? 860 : acting.hand === 'healthy' ? 570 : 660, 0.01)
+            : 715 - 125 * Math.sin(flexPhase);
           const pct = flat && bent ? Math.round((flat - raw) * 100 / (flat - bent)) : -1;
           emit('FLEX_LIVE:' + pct + ',' + raw.toFixed(1));
         }, 60);
@@ -916,7 +923,9 @@ window.Neurova.home = (function(){
       clearInterval(flexTimer); flexTimer = null;
     }
 
-    link = { kind: 'simulated', send: (l) => { receive(l); return Promise.resolve(); }, close };
+    // A hand takes a moment to do what the screen says.
+    const act = (cue, hand) => after(300, () => { acting = cue && { cue, hand }; });
+    link = { kind: 'simulated', send: (l) => { receive(l); return Promise.resolve(); }, close, act };
     setConnectedUI(true);
     // A real board announces itself on boot; so does this one.
     after(150, () => emit('CONFIG:100000:5.00'));
@@ -1052,6 +1061,8 @@ window.Neurova.home = (function(){
       if(result) finishContactTest(result);
     }
 
+    if(recovery || strayTest) recoveryLine(line);
+
     const emg = parseEmgLive(line);
     if(emg !== null) feedEmgSample(emg);
 
@@ -1130,6 +1141,8 @@ window.Neurova.home = (function(){
   let calibProblem = null;   // { title, text } of a calibration that failed and has not been seen
   let testRun = 0;           // numbers the contact tests, for the same reason
   let testUnseen = false;    // a test finished while its screen was closed
+  let recovery = null;       // the recovery test that is running
+  let strayTest = false;     // one was stopped during its contact check, which the glove is still doing
   // Two separate facts the screen has to tell apart.
   //
   // boardBaseline is what the board itself is holding right now — {ohms, source}, where
@@ -1162,10 +1175,15 @@ window.Neurova.home = (function(){
   const goTestBtn = document.getElementById('goTestBtn');
   const testOptionHint = document.getElementById('testOptionHint');
 
+  const recoveryOptionHint = document.getElementById('recoveryOptionHint');
+
   function setTestUnlocked(unlocked){
     calibrationDone = unlocked;
     testOptionHint.textContent = unlocked
       ? 'Check current electrode placement against the baseline.'
+      : 'Run a calibration first to unlock this.';
+    recoveryOptionHint.textContent = unlocked
+      ? 'Your injured hand, measured against your healthy one.'
       : 'Run a calibration first to unlock this.';
     syncControls();
   }
@@ -1736,9 +1754,10 @@ window.Neurova.home = (function(){
     if(appState === 'HOME') return;
     if(appState === 'EMG_DEBUG') stopEmgStream();
     if(appState === 'FLEX') stopFlexStream();
+    if(appState === 'RECOVERY') endRecovery();
     goTo(appState === 'MENU' ? 'HOME' : 'MENU');
   }
-  ['menuBackBtn', 'calibBackBtn', 'testBackBtn', 'emgDebugBackBtn', 'flexBackBtn'].forEach(id => {
+  ['menuBackBtn', 'calibBackBtn', 'testBackBtn', 'emgDebugBackBtn', 'flexBackBtn', 'recoveryBackBtn'].forEach(id => {
     document.getElementById(id).addEventListener('click', goBack);
   });
 
@@ -2022,6 +2041,7 @@ window.Neurova.home = (function(){
   window.Neurova.onAccountChange = function(){
     renderCalibAuthNote();
     renderCalibScreen();
+    renderRecovery();
     const user = window.Neurova.getUser ? window.Neurova.getUser() : null;
     const uid = user ? user.uid : null;
     if(uid === historyUid) return;
@@ -2085,7 +2105,7 @@ window.Neurova.home = (function(){
   // one measured in this session never does. Not during a run: the board would act on it as
   // soon as the run ended, on top of whatever that had just measured.
   function maybePushSavedBaseline(){
-    if(!link || starting || calibrating || testing) return;
+    if(!link || starting || calibrating || testing || recovery || strayTest) return;
     if(!savedAccountCalib || typeof savedAccountCalib.calibrationBaseline !== 'number') return;
     if(boardBaseline && (boardBaseline.source === 'measured' || isSavedBaseline(boardBaseline.ohms))) return;
     sendCommand('SETBASELINE:' + savedAccountCalib.calibrationBaseline);
@@ -2200,6 +2220,10 @@ window.Neurova.home = (function(){
     endTestRun();
     testUnseen = false;
     renderTestIdle();
+    endRecovery();
+    strayTest = false;
+    recoveryShown = null;
+    renderRecovery();
   }
 
   // Attaches the board's own circuit constants to every record. A resistance is only
@@ -2380,6 +2404,336 @@ window.Neurova.home = (function(){
     if(!await sendCommand('TEST') && testing && run === testRun) failTest();
   });
 
+  // ---------------- recovery test ----------------
+  //
+  // Scores the injured hand as a share of the healthy one, which is measured once and kept
+  // with the account. A contact check comes first and only decides whether the rest is worth
+  // measuring. Then five clenches, each held on cue. A fist bends the finger as well as
+  // working the muscle, so both are read from the same five, and the middle one of the five is
+  // the result, so one weak or late try does not set it. The finger is held straight before
+  // and after, because a relaxed hand curls and is no measure of straight.
+  const HOLD_IGNORE_MS = 750;      // reaction time, plus the signal settling
+  const HOLDS = [['ready', 4000], ['straight', 3000], ['rest', 5000],
+    ...Array.from({ length: 5 }, () => [['clench', 3000], ['rest', 3000]]).flat(), ['straight', 3000]];
+  const HOLD_STREAMS = [
+    { key: 'emg', start: 'EMG_STREAM_START', stop: 'EMG_STREAM_STOP', everyMs: 25, read: parseEmgLive },
+    { key: 'flex', start: 'FLEX_STREAM_START', stop: 'FLEX_STREAM_STOP', everyMs: 60,
+      read: line => { const s = parseFlexLive(line); return s && s.raw; } }
+  ];
+  const CUES = { ready: 'Get ready', rest: 'Relax', clench: 'Clench', straight: 'Straighten' };
+  const HAND_NAME = { healthy: 'healthy hand', injured: 'injured hand' };
+
+  const EMG_TOP = 1015;            // the most the glove can read; a clench up here was cut off
+  const EMG_REST_LIMIT = 400;      // the sensor rests low, so more than this is a fault
+  const FLEX_LEAST_SPAN = 60;      // raw counts between straight and bent, as the glove itself asks for
+  const FLEX_TOP = 1023;
+
+  let recoveryShown = null;        // { hand, title, kind, text, result } once one has ended
+
+  const average = list => list.reduce((a, b) => a + b, 0) / list.length;
+  const middle = list => list.slice().sort((a, b) => a - b)[Math.floor(list.length / 2)];
+  function spread(list){
+    const mean = average(list);
+    return Math.sqrt(list.reduce((a, v) => a + (v - mean) * (v - mean), 0) / Math.max(1, list.length - 1));
+  }
+
+  function onSimulator(){ return !!link && link.kind === 'simulated'; }
+  function healthyHand(){ return window.Neurova.getHealthyHand ? window.Neurova.getHealthyHand(onSimulator()) : undefined; }
+
+  // One signal's samples from each hold of one kind.
+  function heldSamples(run, cue, key){
+    return HOLDS.flatMap(([name], i) => name === cue ? [run.samples[i][key]] : []);
+  }
+
+  // Whether the glove kept sending both signals all through a hold.
+  function holdIsWhole(run, i){
+    const [cue, ms] = HOLDS[i];
+    return cue === 'ready' || HOLD_STREAMS.every(({ key, everyMs }) =>
+      run.samples[i][key].length >= (ms - HOLD_IGNORE_MS) / everyMs / 2);
+  }
+
+  // Returns { problem } or the figures. How far each clench rises above rest.
+  function scoreMuscle(run){
+    const clenches = heldSamples(run, 'clench', 'emg');
+    const resting = heldSamples(run, 'rest', 'emg').flat(), rest = average(resting), noise = Math.max(0.5, spread(resting));
+    if(rest > EMG_REST_LIMIT) return { problem: 'The muscle sensor reads too high at rest. Press its pads on firmly and check its wires.' };
+    if(clenches.some(c => Math.max(...c) >= EMG_TOP)){
+      return { problem: run.hand === 'healthy'
+        ? 'The clench was stronger than the sensor can read. Turn its gain down a little and run it again.'
+        : 'The clench was stronger than the sensor can read. Set its gain back to where it was for your healthy hand.' };
+    }
+    const rises = clenches.map(c => average(c) - rest);
+    const seen = rises.filter(r => r >= Math.max(5, 3 * noise)).length;
+    if(run.hand === 'healthy' && seen < 4) return { problem: 'Only ' + seen + ' of 5 clenches stood out from rest. Move the pads onto the middle of the muscle and run it again.' };
+    return { emgRise: Math.max(0, middle(rises)), emgRest: rest, emgNoise: noise, clenchesSeen: seen };
+  }
+
+  // The strip's resistance, not the raw reading, is what follows the bend. The fixed resistor
+  // it is read through is the same for both hands, so it cancels out and is left out here.
+  function scoreFinger(run){
+    const straight = middle(heldSamples(run, 'straight', 'flex').flat());
+    const bent = middle(heldSamples(run, 'clench', 'flex').map(middle));
+    if(![straight, bent].every(raw => raw > 8 && raw < FLEX_TOP - 8)) return { problem: 'The flex strip isn\'t reading. Check its wires and run it again.' };
+    if(run.hand === 'healthy' && straight - bent < FLEX_LEAST_SPAN) return { problem: 'The flex strip barely moved. Lay it along the top of the finger and run it again.' };
+    const resistance = raw => (FLEX_TOP - raw) / raw;
+    return { flexSpan: Math.max(0, resistance(bent) - resistance(straight)), flexStraight: straight, flexBent: bent };
+  }
+
+  async function startRecovery(hand){
+    if(appState !== 'RECOVERY' || !link || recovery || calibrating || testing || strayTest) return;
+    const run = recovery = { hand, step: 'contact', contact: null };
+    recoveryShown = null;
+    limitRecoverySilence();
+    syncControls();
+    renderRecovery();
+    if(!await sendCommand('TEST') && recovery === run) failRecovery('No response from glove', NO_ANSWER);
+  }
+
+  function limitRecoverySilence(){
+    clearTimeout(recovery.silence);
+    recovery.silence = setTimeout(() => failRecovery('No response from glove', NO_ANSWER),
+      recovery.step === 'contact' ? RESPONSE_TIMEOUT_MS : LIVE_SILENCE_MS);
+  }
+
+  function recoveryLine(line){
+    const result = parseTestResult(line);
+    if(strayTest){
+      if(!result) return;
+      strayTest = false;
+      syncControls();
+      maybePushSavedBaseline();
+      return;
+    }
+    if(recovery.step === 'contact'){
+      if(/_LIVE:/i.test(line)) return;
+      limitRecoverySilence();
+      const sample = line.match(/^Sample (\d+)\/(\d+)/i);
+      if(sample) showRecoveryCue('Hold still', false, Number(sample[1]) / Number(sample[2]), sample[1] + '/' + sample[2]);
+      if(!result) return;
+      recovery.contact = result;
+      if(LEVEL_KIND[result.verdict] === 'good'){ startHolds(); return; }
+      recovery.step = 'over';
+      failRecovery('Contact: ' + verdictLabel(result.verdict), 'The electrodes aren\'t sitting well enough to measure. Press them on again, then start over.');
+      return;
+    }
+    const stream = HOLD_STREAMS.find(s => s.read(line) !== null);
+    if(!stream) return;
+    limitRecoverySilence();
+    // The clock starts with the first reading, so a glove slow to begin costs nobody a hold.
+    if(recovery.startedAt === null){
+      recovery.startedAt = performance.now();
+      recovery.timer = setInterval(tickRecovery, 50);
+      tickRecovery();
+    }
+    const at = recoveryPhase();
+    if(at && at.into >= HOLD_IGNORE_MS) recovery.samples[at.index][stream.key].push(stream.read(line));
+  }
+
+  async function startHolds(){
+    const run = recovery;
+    Object.assign(run, { step: 'holds', startedAt: null, phase: 0, samples: HOLDS.map(() => ({ emg: [], flex: [] })) });
+    limitRecoverySilence();
+    renderRecovery();
+    for(const { start } of HOLD_STREAMS){
+      const sent = await sendCommand(start);
+      if(recovery !== run) return;
+      if(!sent){ failRecovery('No response from glove', NO_ANSWER); return; }
+    }
+  }
+
+  async function stopHolds(){
+    for(const { stop } of HOLD_STREAMS) await sendCommand(stop);
+  }
+
+  // Which hold it is now and how far into it, or null once they are all done.
+  function recoveryPhase(){
+    let into = performance.now() - recovery.startedAt;
+    for(let index = 0; index < HOLDS.length; index++){
+      if(into < HOLDS[index][1]) return { index, into };
+      into -= HOLDS[index][1];
+    }
+    return null;
+  }
+
+  function tickRecovery(){
+    const at = recoveryPhase(), index = at ? at.index : HOLDS.length;
+    // Each hold is checked as it ends, so a sensor that has dropped out is not left to the end.
+    for(; recovery.phase < index; recovery.phase++){
+      if(holdIsWhole(recovery, recovery.phase)) continue;
+      failRecovery('Run it again', 'Some readings went missing. Check the connection and run it again.');
+      return;
+    }
+    if(!at){ finishHolds(); return; }
+    const [cue, ms] = HOLDS[index];
+    if(recovery.cued !== index){
+      recovery.cued = index;
+      if(link.act) link.act(cue, recovery.hand);
+      showRecoveryRounds(HOLDS.slice(0, index).filter(([name]) => name === 'clench').length);
+    }
+    showRecoveryCue(CUES[cue], cue === 'clench', at.into / ms, String(Math.ceil((ms - at.into) / 1000)));
+  }
+
+  function finishHolds(){
+    const run = recovery, muscle = scoreMuscle(run), finger = scoreFinger(run);
+    const problem = muscle.problem || finger.problem;
+    if(problem){ failRecovery('Run it again', problem); return; }
+    endRecovery();
+    const measured = Object.assign({}, muscle, finger);
+    if(run.hand === 'healthy') keepHealthyHand(measured);
+    else keepRecovery(run, measured);
+  }
+
+  function keepHealthyHand(measured){
+    const shown = recoveryShown = { hand: 'healthy', kind: 'good', title: 'Healthy hand measured',
+      text: 'That\'s the only time you need to. Move the glove to your injured hand, on the same muscle and finger.' };
+    window.Neurova.saveHealthyHand(Object.assign({ takenAtMs: Date.now() }, measured), onSimulator()).then(saved => {
+      if(saved || recoveryShown !== shown) return;
+      shown.kind = 'warn';
+      shown.text = 'It couldn\'t be saved, so it will be forgotten when you close this page. Check your connection and redo it.';
+      renderRecovery();
+    });
+    renderRecovery();
+  }
+
+  function keepRecovery(run, measured){
+    const healthy = healthyHand();
+    if(!healthy){ renderRecovery(); return; }
+    const percent = (injured, whole) => Math.round(injured / whole * 1000) / 10;
+    const result = {
+      musclePercent: percent(measured.emgRise, healthy.emgRise),
+      movementPercent: percent(measured.flexSpan, healthy.flexSpan),
+      clenchesSeen: measured.clenchesSeen
+    };
+    const shown = recoveryShown = { hand: 'injured', kind: 'good', title: 'Test complete', result,
+      text: 'Each figure is a share of your healthy hand.' };
+    // The healthy figures go with it, so a result can always be worked out again.
+    logSessionIfPossible(Object.assign({ type: 'recovery' }, measured, result, {
+      healthyEmgRise: healthy.emgRise, healthyFlexSpan: healthy.flexSpan, healthyTakenAtMs: healthy.takenAtMs,
+      contactVerdict: run.contact.verdict, avgResistanceOhms: run.contact.avgResistance, simulated: onSimulator()
+    }), () => {
+      shown.text += ' ' + NOT_LOGGED;
+      if(recoveryShown === shown) renderRecovery();
+    });
+    renderRecovery();
+  }
+
+  function failRecovery(title, text){
+    const hand = recovery.hand;
+    endRecovery();
+    recoveryShown = { hand, kind: 'bad', title, text };
+    renderRecovery();
+  }
+
+  // Stops whatever part is running. The glove can't be told to give up on a contact check,
+  // so nothing else is started until it has finished that one.
+  function endRecovery(){
+    if(!recovery) return;
+    const run = recovery;
+    recovery = null;
+    clearInterval(run.timer);
+    clearTimeout(run.silence);
+    if(link && link.act) link.act(null);
+    if(run.step === 'contact'){
+      strayTest = true;
+      setTimeout(() => { if(strayTest){ strayTest = false; syncControls(); } }, RESPONSE_TIMEOUT_MS);
+    } else if(run.step === 'holds') stopHolds();
+    syncControls();
+    renderRecovery();
+    maybePushSavedBaseline();
+  }
+
+  function showRecoveryCue(text, acting, fraction, count){
+    const cue = document.getElementById('recoveryCue');
+    if(cue.textContent !== text) cue.textContent = text;
+    cue.classList.toggle('is-act', acting);
+    document.getElementById('recoveryRun').classList.toggle('is-act', acting);
+    document.getElementById('recoveryRing').style.strokeDashoffset = String(RING_CIRC * (1 - Math.min(1, fraction)));
+    document.getElementById('recoveryCount').textContent = count;
+  }
+  function showRecoveryRounds(done){
+    document.querySelectorAll('#recoveryRounds i').forEach((dot, i) => dot.classList.toggle('is-done', i < done));
+  }
+
+  function renderRecovery(){
+    const healthy = healthyHand(), shown = recoveryShown;
+    const unread = !recovery && healthy === undefined;
+    const unreachable = unread && !!window.Neurova.calibLoadFailed && window.Neurova.calibLoadFailed();
+    const hand = recovery ? recovery.hand : shown ? shown.hand : healthy ? 'injured' : 'healthy';
+    const result = !recovery && shown && shown.result;
+    const set = (id, text) => { document.getElementById(id).textContent = text; };
+
+    let title = 'Ready', kind = 'muted', text;
+    if(recovery){
+      const holding = recovery.step === 'holds';
+      title = holding ? 'Muscle and movement' : 'Contact check';
+      kind = 'warn';
+      text = holding ? 'Step 2 of 2. Make a full fist when it says Clench, then let go completely.' : 'Step 1 of 2. Hold your hand still.';
+    } else if(shown) ({ title, kind, text } = shown);
+    else if(unreachable){ title = 'Couldn\'t reach your account'; kind = 'bad'; text = 'Check your connection, then try again.'; }
+    else if(unread){ title = 'Checking your account…'; text = ''; }
+    else if(!healthy) text = 'Start with the glove on your healthy hand. You only do this once.';
+    else text = 'Healthy hand measured ' + new Date(healthy.takenAtMs).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) + '. Put the glove on your injured hand.';
+
+    set('recoveryHand', HAND_NAME[hand].toUpperCase());
+    const status = document.getElementById('recoveryStatus');
+    if(status.textContent !== title){ status.textContent = title; window.Neurova.replayLanding(status); }
+    status.style.setProperty('--accent', ACCENTS[kind] || 'var(--muted)');
+    set('recoverySummary', text);
+
+    const pills = [];
+    if(recovery && recovery.contact) pills.push(['Contact', verdictLabel(recovery.contact.verdict)]);
+    if(result) pills.push(['Clenches seen', result.clenchesSeen + ' of 5']);
+    document.getElementById('recoveryPills').innerHTML =
+      pills.map(([name, value]) => '<span class="stat-pill">' + name + ' <b>' + value + '</b></span>').join('');
+
+    document.getElementById('recoverySetup').hidden = !!recovery || !!result;
+    document.getElementById('recoveryRun').hidden = !!result;
+    document.getElementById('recoveryBars').hidden = !result;
+    if(result) [['Muscle', result.musclePercent], ['Movement', result.movementPercent]].forEach(([name, value]) => {
+      set('recovery' + name, fmtPercent(value));
+      document.getElementById('recovery' + name + 'Fill').style.width = Math.min(100, value) + '%';
+    });
+    if(!recovery || recovery.step === 'contact'){
+      showRecoveryCue(recovery ? 'Hold still' : 'Ready', false, 0, '—');
+      showRecoveryRounds(0);
+    } else if(recovery.startedAt === null){
+      showRecoveryCue(CUES.ready, false, 0, '—');
+      showRecoveryRounds(0);
+    }
+
+    const run = document.getElementById('runRecoveryBtn');
+    run.textContent = recovery ? 'Stop' : unreachable ? 'Try again'
+      : healthy ? 'Test injured hand' : 'Measure healthy hand';
+    run.setAttribute('aria-disabled', String(unread && !unreachable));
+    document.getElementById('redoHealthyBtn').hidden = !!recovery || !healthy;
+  }
+
+  document.getElementById('goRecoveryBtn').addEventListener('click', () => {
+    goTo('RECOVERY');
+    recoveryShown = null;
+    renderRecovery();
+  });
+  document.getElementById('runRecoveryBtn').addEventListener('click', () => {
+    if(recovery){ endRecovery(); return; }
+    const healthy = healthyHand();
+    if(healthy !== undefined){ startRecovery(healthy ? 'injured' : 'healthy'); return; }
+    if(!window.Neurova.calibLoadFailed()) return;
+    window.Neurova.retryLoadCalibration();
+    document.getElementById('recoveryStatus').textContent = 'Checking your account…';
+  });
+  document.getElementById('redoHealthyBtn').addEventListener('click', () => {
+    // It is hidden while the test runs, and would take the focus with it.
+    document.getElementById('runRecoveryBtn').focus();
+    startRecovery('healthy');
+  });
+
+  // Nobody can follow the cues from another page or tab, so the holds would be wrong.
+  function leaveRecovery(){
+    if(recovery) failRecovery('Test stopped', 'You left the page while it was running. Start again when you\'re ready.');
+  }
+  document.addEventListener('visibilitychange', () => { if(document.hidden) leaveRecovery(); });
+  window.addEventListener('neurova:page', e => { if(e.detail.page !== 'test-menu') leaveRecovery(); });
+
   // Esc goes back, Space runs. A control that has the focus keeps its own keys.
   document.addEventListener('keydown', (e) => {
     if(!document.getElementById('page-test-menu').classList.contains('page-active')) return;
@@ -2389,7 +2743,8 @@ window.Neurova.home = (function(){
       if(!e.target.closest('input, select, textarea')) goBack();
     } else if(e.code === 'Space'){
       if(e.target.closest('button, a, summary, input, select, textarea, [role="button"], [contenteditable]')) return;
-      const run = appState === 'CALIBRATE' ? 'runCalibrateBtn' : appState === 'CONTACT_TEST' ? 'runTestBtn' : null;
+      const run = appState === 'CALIBRATE' ? 'runCalibrateBtn' : appState === 'CONTACT_TEST' ? 'runTestBtn'
+        : appState === 'RECOVERY' ? 'runRecoveryBtn' : null;
       if(!run) return;
       e.preventDefault();
       document.getElementById(run).click();
@@ -2403,6 +2758,7 @@ window.Neurova.home = (function(){
   // is only for an account that was read and is empty, never a stand-in for history that
   // is late or could not be reached.
 
+  function fmtPercent(v){ return (v === null || v === undefined) ? '—' : Math.round(v) + '%'; }
   function fmtMultiple(v){ return (v === null || v === undefined) ? '—' : v.toFixed(2) + '×'; }
 
   // Contact quality used to lead this list, plotted as a share of good samples. It was
@@ -2411,6 +2767,12 @@ window.Neurova.home = (function(){
   // line that can slope. What replaces it is the same measurement judged against the
   // baseline it was taken under, which does carry information across sessions.
   const DATA_METRICS = [
+    { key: 'muscle', label: 'Muscle', from: 'recovery', fmt: fmtPercent,
+      blurb: 'How strongly the muscle fires when you clench, as a share of your healthy hand.',
+      value: s => (typeof s.musclePercent === 'number' ? s.musclePercent : null) },
+    { key: 'movement', label: 'Movement', from: 'recovery', fmt: fmtPercent,
+      blurb: 'How far the finger bends, as a share of the same finger on your healthy hand.',
+      value: s => (typeof s.movementPercent === 'number' ? s.movementPercent : null) },
     { key: 'resistance', label: 'Contact resistance', from: 'contact', fmt: fmtOhms,
       blurb: 'Average skin resistance measured during the test. Lower usually means firmer contact.',
       value: s => (typeof s.avgResistanceOhms === 'number' ? s.avgResistanceOhms : null) },
@@ -2429,10 +2791,14 @@ window.Neurova.home = (function(){
   let dataOwner = null;         // whose they are
   let dataBusy = false;         // a read is in flight
   let dataFailed = false;       // the last read did not come back
-  let dataMetricKey = 'resistance';   // 'contact' was removed; this is the first tab now
+  let dataMetricKey = null;     // the tab that was chosen, if one has been
   let chartPoints = [];         // { value, label, year, full }
 
-  function activeMetric(){ return DATA_METRICS.find(m => m.key === dataMetricKey) || DATA_METRICS[0]; }
+  // Until a tab is chosen it is the first one with something to show.
+  function activeMetric(){
+    const has = m => dataView() !== 'history' || dataSessions.some(s => s.type === m.from);
+    return DATA_METRICS.find(m => m.key === dataMetricKey) || DATA_METRICS.find(has) || DATA_METRICS[0];
+  }
 
   // padLeft and padRight leave room for half a date under the first and last points. The
   // value labels have their own column beside the plot, so they stay put when it scrolls.
@@ -2467,7 +2833,7 @@ window.Neurova.home = (function(){
   // One unit and one number of decimals for the whole axis.
   function axisLabels(){
     const top = Math.max(...chartPoints.map(p => p.value));
-    const [size, unit] = activeMetric().fmt === fmtMultiple ? [1, '×']
+    const [size, unit] = activeMetric().fmt === fmtMultiple ? [1, '×'] : activeMetric().fmt === fmtPercent ? [1, '%']
       : top >= 1e6 ? [1e6, ' MΩ'] : top >= 1e3 ? [1e3, ' kΩ'] : [1, ' Ω'];
     const step = chartScale.step / size;
     let places = 0;
@@ -2663,6 +3029,11 @@ window.Neurova.home = (function(){
   })();
 
   const SAMPLE_SESSIONS = [
+    { type:'recovery', musclePercent: 28, movementPercent: 41 },
+    { type:'recovery', musclePercent: 31, movementPercent: 45 },
+    { type:'recovery', musclePercent: 36, movementPercent: 52 },
+    { type:'recovery', musclePercent: 43, movementPercent: 58 },
+    { type:'recovery', musclePercent: 51, movementPercent: 66 },
     { type:'contact', goodCount:6, poorCount:3, noneCount:1, avgResistanceOhms: 140000, baselineOhms: 109000 },
     { type:'contact', goodCount:7, poorCount:3, noneCount:0, avgResistanceOhms: 130000, baselineOhms: 109000 },
     { type:'contact', goodCount:7, poorCount:2, noneCount:1, avgResistanceOhms: 124000, baselineOhms: 109000 },
@@ -2686,6 +3057,37 @@ window.Neurova.home = (function(){
     const view = dataView();
     const source = view === 'history' ? dataSessions : view === 'sample' ? SAMPLE_SESSIONS : [];
     return source.filter(s => s.type === activeMetric().from);
+  }
+
+  // Whether a recovery figure has really moved. Three tests on different days inside one week
+  // show how much it varies by itself, and a change only counts once two test days in a row
+  // are further than that from those three. Several tests on one day are averaged.
+  const WEEK_MS = 7 * 864e5;
+  const MIN_CHANGE = 10;        // points; three days can agree by luck, so never claim less
+  function recoveryChange(){
+    const metric = activeMetric();
+    if(metric.from !== 'recovery' || dataView() !== 'history') return '';
+    const days = [];
+    sessionsForChart().forEach(s => {
+      const value = metric.value(s);
+      if(value === null || !s.atMs) return;
+      const day = new Date(s.atMs).toDateString(), last = days[days.length - 1];
+      if(last && last.day === day) last.values.push(value);
+      else days.push({ day, atMs: s.atMs, values: [value] });
+    });
+    if(!days.length) return '';
+    const values = days.map(d => average(d.values));
+    const first = days.findIndex((d, i) => days[i + 2] && days[i + 2].atMs - d.atMs <= WEEK_MS);
+    if(first < 0) return 'Test on three different days in one week to learn your normal variation.';
+    const start = average(values.slice(first, first + 3));
+    // 1.96 × √2 × the standard deviation: the smallest difference that is unlikely to be chance.
+    const limit = Math.max(MIN_CHANGE, 2.77 * spread(values.slice(first, first + 3)));
+    const normal = Math.ceil(limit) + ' points';
+    if(values.length < first + 5) return 'Your normal variation is ' + normal + '. A change needs two test days in a row past that.';
+    const moved = values.slice(-2).map(v => v - start);
+    const up = moved.every(m => m > limit), down = moved.every(m => m < -limit);
+    if(!up && !down) return 'Within your normal variation of ' + normal + '.';
+    return (up ? 'Up ' : 'Down ') + Math.round(Math.abs(moved[1])) + ' points since your first week, more than your normal variation of ' + normal + '.';
   }
 
   // The year is left out while it is the current one.
@@ -2739,7 +3141,7 @@ window.Neurova.home = (function(){
       b.type = 'button';
       b.textContent = m.label;
       b.addEventListener('click', () => {
-        if(dataMetricKey === m.key) return;
+        if(activeMetric() === m){ dataMetricKey = m.key; return; }
         dataMetricKey = m.key;
         renderMetricTabs();
         renderDataChart(true);
@@ -2747,7 +3149,7 @@ window.Neurova.home = (function(){
       wrap.appendChild(b);
     });
     DATA_METRICS.forEach((m, i) => {
-      const on = m.key === dataMetricKey;
+      const on = m === activeMetric();
       wrap.children[i].className = 'btn ' + (on ? 'btn-primary' : 'btn-ghost');
       wrap.children[i].setAttribute('aria-pressed', String(on));
     });
@@ -2772,15 +3174,12 @@ window.Neurova.home = (function(){
       : ' · ' + dataSessions.length + ' session' + (dataSessions.length === 1 ? '' : 's');
     if(view !== 'history') return;
     dataSessions.slice().reverse().forEach(s => {
-      const calibration = s.type === 'calibration';
+      const said = s.type === 'calibration' ? ['calibration', '', 'baseline ' + fmtOhms(s.baselineOhms)]
+        : s.type === 'recovery' ? ['recovery', 'muscle ' + fmtPercent(s.musclePercent), 'movement ' + fmtPercent(s.movementPercent)]
+        : ['contact', s.verdict ? verdictLabel(s.verdict).toLowerCase() : '—', 'avg ' + fmtOhms(s.avgResistanceOhms)];
       const row = document.createElement('div');
       row.className = 'log-row';
-      [
-        s.atMs ? fmtWhen(s.atMs, true) : '—',
-        calibration ? 'calibration' : 'contact',
-        calibration ? '' : s.verdict ? verdictLabel(s.verdict).toLowerCase() : '—',
-        calibration ? 'baseline ' + fmtOhms(s.baselineOhms) : 'avg ' + fmtOhms(s.avgResistanceOhms)
-      ].forEach(text => {
+      [s.atMs ? fmtWhen(s.atMs, true) : '—', ...said].forEach(text => {
         const part = document.createElement('span');
         part.textContent = text;
         row.appendChild(part);
@@ -2790,6 +3189,8 @@ window.Neurova.home = (function(){
     el.scrollTop = 0;
   }
 
+  const SESSION_KIND = { calibration: 'calibration', contact: 'contact test', recovery: 'recovery test' };
+
   // The line above the chart and the Refresh button: everything that can change without
   // the chart itself changing.
   function renderDataStatus(){
@@ -2797,7 +3198,7 @@ window.Neurova.home = (function(){
     const src = document.getElementById('dataSourceLabel');
     if(src){
       const total = sessionsForChart().length;
-      const kind = (activeMetric().from === 'calibration' ? 'calibration' : 'contact test') + (total === 1 ? '' : 's');
+      const kind = SESSION_KIND[activeMetric().from] + (total === 1 ? '' : 's');
       src.textContent = view === 'loading' ? 'loading your sessions…'
         : view === 'failed' ? 'your sessions could not be loaded'
         : view === 'sample' ? 'sample data — nothing logged yet'
@@ -2822,6 +3223,9 @@ window.Neurova.home = (function(){
     renderDataStatus();
     const blurb = document.getElementById('dataMetricBlurb');
     if(blurb) blurb.textContent = activeMetric().blurb;
+    const change = document.getElementById('dataChange');
+    change.textContent = recoveryChange();
+    change.hidden = !change.textContent;
 
     // The note stands exactly where the chart would, so nothing below it moves.
     const view = dataView();
@@ -2832,7 +3236,7 @@ window.Neurova.home = (function(){
       note.hidden = chartPoints.length > 0;
       note.textContent = view === 'failed' ? "Couldn't reach the server — check your connection and try again."
         : view !== 'history' ? ''
-        : sessionsForChart().length ? 'There are no readings to plot from your contact tests yet.'
+        : sessionsForChart().length ? 'There are no readings to plot from your ' + SESSION_KIND[activeMetric().from] + 's yet.'
         : 'No sessions of this kind yet — run one from the Test menu and it will appear here.';
     }
     renderChart(animate);
@@ -2872,7 +3276,7 @@ window.Neurova.home = (function(){
     dataFailed = failed;
     if(!failed) dataSessions = rows;
     if(unchanged) renderDataStatus();
-    else { renderDataChart(true); renderSessionLog(); }
+    else { renderMetricTabs(); renderDataChart(true); renderSessionLog(); }
   }
   window.Neurova.refreshDataPage = () => { if(dataChartReady) initDataChart(); };
 
@@ -2898,7 +3302,7 @@ window.Neurova.home = (function(){
       isConnected: () => !!link,
       linkKind: () => link && link.kind,
       disconnect: () => disconnectSerial(),
-      running: () => calibrating ? 'calibration' : testing ? 'contact test' : null,
+      running: () => calibrating ? 'calibration' : testing ? 'contact test' : recovery ? 'recovery test' : null,
       getBoardConfig: () => boardConfig && Object.assign({}, boardConfig),
       setBoardConfig: (fixed, ref) => {
         boardConfig = { fixedResistorOhms: Number(fixed), adcReferenceV: Number(ref) };
@@ -3041,6 +3445,26 @@ window.Neurova.home = (function(){
       return true;
     }catch(e){
       console.error('Saving calibration baseline failed:', e);
+      return false;
+    }
+  };
+
+  // The healthy hand is measured once and kept with the account. One from the simulated
+  // glove is kept apart, so it is never what a real hand is compared with.
+  const healthyKey = simulated => simulated ? 'healthyHandSimulated' : 'healthyHand';
+
+  // undefined until the account has been read, null when no healthy hand has been measured.
+  window.Neurova.getHealthyHand = simulated => cachedProfile ? cachedProfile[healthyKey(simulated)] || null : undefined;
+
+  window.Neurova.saveHealthyHand = async function(hand, simulated){
+    if(!firebaseReady || !currentUser || !db) return false;
+    const change = { [healthyKey(simulated)]: hand };
+    cachedProfile = Object.assign({}, cachedProfile, change);
+    try{
+      await withTimeout(db.collection('users').doc(currentUser.uid).set(change, { merge: true }), NETWORK_TIMEOUT_MS);
+      return true;
+    }catch(e){
+      console.error('Saving the healthy hand failed:', e);
       return false;
     }
   };
@@ -3739,6 +4163,7 @@ window.Neurova.home = (function(){
       name: currentUser.displayName || (cachedProfile && cachedProfile.name) || null,
       memberSince: memberSinceText() || null,
       calibrationBaselineOhms: (cachedProfile && typeof cachedProfile.calibrationBaseline === 'number') ? cachedProfile.calibrationBaseline : null,
+      healthyHand: (cachedProfile && cachedProfile.healthyHand) || null,
       termsVersion: (cachedProfile && cachedProfile.termsVersion) || null,
       privacyVersion: (cachedProfile && cachedProfile.privacyVersion) || null,
       // The session history is the part of the account anyone would actually want back.

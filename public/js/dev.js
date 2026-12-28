@@ -181,8 +181,12 @@
             <option value="flat">flat</option>
             <option value="noisy">noisy</option>
           </select>
+          <select data-f="seed-kind">
+            <option value="contact">contact</option>
+            <option value="recovery">recovery</option>
+          </select>
         </div>
-        <div class="devbar-hint">Count, weeks back, shape.</div>
+        <div class="devbar-hint">Count, weeks back, shape, kind.</div>
         <div class="devbar-field">
           <button class="devbar-btn" data-act="seed">SEED</button>
           <button class="devbar-btn danger" data-act="unseed">WIPE SEEDED</button>
@@ -665,7 +669,10 @@
                         : ratio <= 1.9 ? 'MARGINAL' : 'POOR';
           const [good, poor, none] = counts(verdict);
           const at = start + span * t + (Math.random() - 0.5) * 36e5;
-          const row = {
+          const share = Math.max(0, 0.3 + (shape === 'improving' ? t * 0.4 : 0) + (Math.random() - 0.5) * spread / 2);
+          const row = f('seed-kind').value === 'recovery' ? {
+            type: 'recovery', musclePercent: Math.round(share * 100), movementPercent: Math.round(share * 120)
+          } : {
             type: 'contact', verdict: verdict,
             avgResistanceOhms: Math.round(avg), baselineOhms: baseline,
             goodCount: good, poorCount: poor, noneCount: none

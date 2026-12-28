@@ -2,9 +2,9 @@ import SpotlightCard from '../reactbits/SpotlightCard.jsx';
 
 // On white, a pale green light disappears, so light cards are lit in the brand green.
 const TONES = {
-  light: { spotlightColor: '#2f6e63', intensity: 0.11, borderGlow: 0.8 },
-  mid: { spotlightColor: '#d6f4e6', intensity: 0.2, borderGlow: 0.75 },
-  dark: { spotlightColor: '#8ed8b7', intensity: 0.16, borderGlow: 0.75 }
+  light: { spotlightColor: '#2f6e63', intensity: 0.075, borderGlow: 0.42 },
+  mid: { spotlightColor: '#d6f4e6', intensity: 0.12, borderGlow: 0.4 },
+  dark: { spotlightColor: '#8ed8b7', intensity: 0.095, borderGlow: 0.4 }
 };
 const PLAIN = { '--spotlight-card-border': 'transparent', '--spotlight-card-shadow': 'none' };
 

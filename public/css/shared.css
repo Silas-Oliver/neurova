@@ -294,7 +294,7 @@
   .auth-sent-hint{
     margin:0 0 14px; font-size:12.5px; line-height:1.55; color:var(--muted); text-align:center;
   }
-  .auth-sent-hint .mono{font-family:'IBM Plex Mono', monospace; font-size:11.5px; word-break:break-all;}
+  .auth-sent-hint .mono{font-family:'IBM Plex Mono', monospace; font-size:11.5px; overflow-wrap:anywhere;}
   .auth-split .auth-actions .btn-ghost{width:100%;}
 
   /* A button that reads as a link — used for the escape hatches (change email, skip,
@@ -307,6 +307,20 @@
   .auth-linkish:hover{opacity:0.75;}
   .auth-guest-terms{margin:4px 0 0; font-size:12px; line-height:1.5; color:var(--muted); text-align:center;}
   .auth-guest-terms a{color:var(--primary);}
+
+  /* The forgotten password pages. Their line of instructions stays on a phone too, and their
+     text is short, so the card keeps to the middle of the column. */
+  .auth-reset .auth-tagline b{color:var(--ink); font-weight:600; overflow-wrap:anywhere;}
+  .auth-reset .auth-headline, .auth-reset .auth-tagline{text-wrap:balance;}
+  .visually-hidden{position:absolute; width:1px; height:1px; margin:-1px; padding:0; border:0; overflow:hidden; clip-path:inset(50%); white-space:nowrap;}
+  .field-with-button{position:relative; display:flex;}
+  .field-with-button input{flex:1; width:100%; padding-right:64px !important;}
+  .field-with-button button{
+    position:absolute; right:4px; top:50%; transform:translateY(-50%); padding:8px 10px;
+    background:none; border:0; border-radius:var(--radius); cursor:pointer;
+    font:inherit; font-size:13px; font-weight:600; color:var(--primary);
+  }
+  .field-with-button button:hover{opacity:0.75;}
 
   .onboard-dots{display:flex; gap:6px; justify-content:center; margin-bottom:26px;}
   .onboard-dot{
@@ -369,6 +383,10 @@
        the password is optional. */
     .auth-split:not(.auth-minimal) .auth-tagline{display:none;}
     .auth-minimal .auth-tagline{font-size:13px; margin:0 0 18px;}
+    .auth-split.auth-reset .auth-tagline{display:block; font-size:15px; margin:0 0 18px;}
+    .auth-reset .auth-card{padding:20px;}
+    .field-with-button input{padding-left:64px !important;}   /* so the text stays centred */
+    .field-with-button button{right:8px;}
 
     /* The card stops being a card on the sign-in form, where the controls should sit
        directly on the page. The standalone screens keep theirs — on those the card IS
@@ -1236,8 +1254,10 @@
   }
   .btn-pill:hover:not(:disabled, [aria-disabled="true"]){ background:#265a51; }
   .btn-pill:disabled, .btn-pill[aria-disabled="true"]{ background:#1d3f38; color:rgba(244,246,244,0.6); cursor:default; }
-  .btn-arrow{ transition:transform .18s ease; }
-  .btn-pill:hover .btn-arrow{ transform:translateX(4px); }
+  /* Moved with left, not a transform: Firefox draws a transformed glyph up to a pixel lower
+     while it moves, which bent the arrow's path. */
+  .btn-arrow{ position:relative; left:0; transition:left .18s ease; }
+  .btn-pill:hover .btn-arrow{ left:4px; }
 
   /* The hero's trace draws itself on a loop, so the panel reads as an instrument
      that is running rather than a picture of one. The line counts as one unit long. */

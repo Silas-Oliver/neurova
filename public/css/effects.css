@@ -3,7 +3,7 @@
 
 /* ---- light on the test menu cards (js/effects.js) ----
    Two layers: a soft wash inside, and the same light catching the edge. */
-.fx-card{ --lo:0; --lx:50%; --ly:50%; --light:142,216,183; --wash:0.16; --rim:0.75; position:relative; }
+.fx-card{ --lo:0; --lx:50%; --ly:50%; --light:142,216,183; --wash:0.095; --rim:0.4; position:relative; }
 .fx-card::before, .fx-card::after{
   content:''; display:block; position:absolute; inset:0; height:auto; border-radius:inherit; pointer-events:none;
   opacity:var(--lo); transition:opacity .28s var(--ease);
@@ -19,7 +19,7 @@
   mask:linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
 }
 /* On white, the pale green disappears, so light cards are lit in the brand green. */
-.menu-option.fx-card{ --light:47,110,99; --wash:0.11; --rim:0.8; }
+.menu-option.fx-card{ --light:47,110,99; --wash:0.075; --rim:0.42; }
 
 /* ---- reading a session off the chart ---- */
 #dataChartSvg{ cursor:crosshair; touch-action:manipulation; }

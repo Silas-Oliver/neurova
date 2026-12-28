@@ -33,7 +33,9 @@ window.Neurova.home = (function(){
     'data': 'Neurova | Data',
     'specs': 'Neurova | Specs / About',
     'contact': 'Neurova | Contact',
-    'account': 'Neurova | Account'
+    'account': 'Neurova | Account',
+    'forgot-password': 'Neurova | Forgot Password',
+    'reset-password': 'Neurova | New Password'
   };
   const PAGES = Object.keys(TITLES);
   let dataChartReady = false;
@@ -44,7 +46,9 @@ window.Neurova.home = (function(){
   // stored records. Nothing on the other pages reads anyone's data, and a search engine has
   // to be able to reach them. A signed-out visitor who asks for a locked page gets the
   // sign-in screen in its place, and goes on to that page once they are in.
-  const OPEN_PAGES = ['home', 'specs', 'contact', 'account'];
+  const OPEN_PAGES = ['home', 'specs', 'contact', 'account', 'forgot-password', 'reset-password'];
+  // Pages with an address of their own that the account module draws in its panel.
+  const IN_ACCOUNT = ['account', 'forgot-password', 'reset-password'];
 
   // ---------------- build identifier ----------------
   //
@@ -135,6 +139,32 @@ window.Neurova.home = (function(){
     return PAGES.includes(name) ? name : 'home';
   }
 
+  // The links in Firebase's emails can be pointed at this site, and then arrive as
+  // /?mode=resetPassword&oobCode=... The code is good for one new password, so it is taken
+  // out of the address at once and kept for this tab only, where a reload still finds it.
+  // Neurova has a page for the reset; the other kinds go on to Firebase's own.
+  const RESET_CODE_KEY = 'neurovaResetCode';
+  let resetCode = '';
+  try{ resetCode = sessionStorage.getItem(RESET_CODE_KEY) || ''; }catch(e){ /* storage unavailable */ }
+  window.Neurova.resetCode = () => resetCode;
+  window.Neurova.forgetResetCode = () => {
+    resetCode = '';
+    try{ sessionStorage.removeItem(RESET_CODE_KEY); }catch(e){ /* storage unavailable */ }
+  };
+  (function readEmailLink(){
+    const link = new URLSearchParams(location.search);
+    const mode = link.get('mode'), code = link.get('oobCode');
+    if(!code) return;
+    if(mode === 'resetPassword'){
+      resetCode = code;
+      try{ sessionStorage.setItem(RESET_CODE_KEY, code); }catch(e){ /* storage unavailable */ }
+      history.replaceState(null, '', location.pathname + '#reset-password');
+    } else if(mode && mode !== 'signIn'){
+      const config = window.NEUROVA_FIREBASE_CONFIG;
+      if(config) location.replace('https://' + config.authDomain + '/__/auth/action' + location.search);
+    }
+  })();
+
   const PLACES_KEY = 'neurovaPlaces';
   let places = {};
   try{ places = JSON.parse(sessionStorage.getItem(PLACES_KEY)) || {}; }catch(e){ /* storage unavailable */ }
@@ -195,7 +225,8 @@ window.Neurova.home = (function(){
       dest = name;
       name = 'account';
     }
-    const view = !settled && (name === 'account' || !OPEN_PAGES.includes(name)) ? 'wait' : name;
+    const inAccount = IN_ACCOUNT.includes(name);
+    const view = !settled && (inAccount || !OPEN_PAGES.includes(name)) ? 'wait' : inAccount ? 'account' : name;
 
     const leaving = document.querySelector('.page-active');
     const moveFocus = shown !== null
@@ -270,6 +301,7 @@ window.Neurova.home = (function(){
   const goToPage = name => showPage(name, 'push');
   window.Neurova.goToPage = goToPage;
   window.Neurova.navigate = goToPage;
+  window.Neurova.pageName = () => page;
 
   // The account module calls this every time it learns who the visitor is, and once when
   // accounts cannot be reached at all, which counts as signed out. `landOn` is for an
@@ -2972,6 +3004,7 @@ window.Neurova.home = (function(){
       authNotice = '';
       accountError = '';
       if(guestLeave === 'confirm') guestLeave = '';
+      forgotSentTo = '';
       if(!deleteBusy){ confirmingDelete = false; needsReauth = false; deleteError = ''; }
     }
     renderAccountPanel();
@@ -4269,7 +4302,7 @@ window.Neurova.home = (function(){
   function authShell(inner, opts){
     const o = opts || {};
     return `
-      <div class="auth-split${o.minimal ? ' auth-minimal' : ''}">
+      <div class="auth-split${o.minimal ? ' auth-minimal' : ''}${o.extra ? ' ' + o.extra : ''}">
         <div class="auth-split-form">
           <a class="auth-brand" href="#home" data-nav="home" aria-label="Neurova home">
             <svg width="24" height="24" class="brand-mark" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -4631,7 +4664,7 @@ window.Neurova.home = (function(){
     if(nameField) nameField.addEventListener('input', keepAuthDraft);
 
     const forgot = document.getElementById('authForgotBtn');
-    if(forgot) forgot.addEventListener('click', sendPasswordReset);
+    if(forgot) forgot.addEventListener('click', () => { forgotSentTo = ''; window.Neurova.goToPage('forgot-password'); });
 
     // Without this the password form is a dead end: the button that got you here only
     // exists on the link screen, so there was no way back to the passwordless flow.
@@ -4722,24 +4755,230 @@ window.Neurova.home = (function(){
       authBusy ? 'Please wait…' : (authMode === 'signup' ? 'Create account' : 'Log in');
   }
 
-  // The answer is the same whether or not the address has an account, so this form cannot
-  // be used to find out who has one.
-  async function sendPasswordReset(){
-    const field = document.getElementById('authEmail');
-    if(!field.reportValidity()) return;
-    startAuthAttempt();
+  // ---------------- forgotten password ----------------
+  //
+  // Two pages with addresses of their own. The first asks for the email and sends the link;
+  // the second is where the link lands. Both use the sign-in screen's frame.
+  let forgotSentTo = '';   // the address the last link went to, once it has gone
+
+  // What went wrong with a link in the reset email. The shared messages are about signing in.
+  function resetError(where, err){
+    const text = reportAuthError(where, err);
+    return ['auth/operation-not-allowed', 'auth/quota-exceeded', 'auth/admin-restricted-operation'].includes(lastAuthErrorCode)
+      ? 'Something went wrong. Please try again.' : text;
+  }
+
+  // bare is for a screen with nothing but a button on it, which needs no card.
+  function resetShell(title, tagline, inner, bare){
+    return authShell(`
+        <h2 class="auth-headline">${title}</h2>
+        <p class="auth-tagline">${tagline}</p>
+        ${bare ? inner : `<div class="auth-card auth-card-standalone">${inner}</div>`}`, { extra: 'auth-reset' });
+  }
+
+  function goToLogIn(email){
+    if(email) authDraft.email = email;
+    authMode = 'login';
+    usePasswordFallback = true;
+    window.Neurova.goToPage('account');
+  }
+
+  function renderForgotPassword(){
+    // Reached again while it is open, which would empty the field and drop the focus.
+    if(accountPanel.querySelector(forgotSentTo ? '#forgotSent' : '#forgotForm')) return;
+    if(forgotSentTo){
+      accountPanel.innerHTML = resetShell('Check your email', 'If that email has an account, a link to reset the password is on its way.', `
+        <div id="forgotSent">
+          <div class="auth-sent-box">
+            <p class="auth-sent-email">${esc(forgotSentTo)}</p>
+          </div>
+          <p class="auth-sent-hint">
+            It usually arrives within a minute. If you don't see it, check your spam folder —
+            look for <span class="mono">${LINK_SENDER_ADDRESS}</span>.
+          </p>
+          <div id="forgotMessage"></div>
+          <div class="auth-actions">
+            <button type="button" class="btn btn-ghost" id="forgotAgainBtn">Resend the link</button>
+          </div>
+          <button type="button" class="auth-linkish" id="forgotChangeBtn">Change email address</button>
+          <button type="button" class="auth-linkish" id="forgotBackBtn">Back to log in</button>
+        </div>`);
+      document.getElementById('forgotAgainBtn').addEventListener('click', async e => {
+        const btn = e.currentTarget, message = document.getElementById('forgotMessage');
+        btn.disabled = true; btn.textContent = 'Sending…'; message.innerHTML = '';
+        const problem = await sendPasswordReset(forgotSentTo);
+        if(!btn.isConnected) return;
+        btn.disabled = false; btn.textContent = 'Resend the link';
+        message.innerHTML = problem ? errorBlock(problem) : '<div class="auth-note" role="status">A new link is on its way.</div>';
+        btn.focus();
+      });
+      document.getElementById('forgotChangeBtn').addEventListener('click', () => {
+        authDraft.email = forgotSentTo;
+        forgotSentTo = '';
+        renderForgotPassword();
+        focusOn('forgotEmail');
+      });
+    } else {
+      accountPanel.innerHTML = resetShell('Forgot your password?', "Enter your email and we'll send you a link to choose a new one.", `
+        <div id="forgotMessage"></div>
+        <form id="forgotForm">
+          <div class="form-group">
+            <label for="forgotEmail">Email</label>
+            <input type="email" id="forgotEmail" autocomplete="email" placeholder="you@example.com" value="${esc(authDraft.email)}" required>
+          </div>
+          <div class="auth-actions">
+            <button type="submit" class="btn btn-primary" id="forgotSendBtn">Send the link</button>
+          </div>
+        </form>
+        <button type="button" class="auth-linkish" id="forgotBackBtn">Back to log in</button>`);
+      const field = document.getElementById('forgotEmail');
+      field.addEventListener('input', () => { authDraft.email = field.value; });
+      document.getElementById('forgotForm').addEventListener('submit', async e => {
+        e.preventDefault();
+        const email = field.value.trim(), btn = document.getElementById('forgotSendBtn');
+        const message = document.getElementById('forgotMessage');
+        btn.disabled = true; btn.textContent = 'Sending…'; message.innerHTML = '';
+        const problem = await sendPasswordReset(email);
+        if(!btn.isConnected) return;   // they went elsewhere meanwhile
+        if(problem){
+          btn.disabled = false; btn.textContent = 'Send the link';
+          message.innerHTML = errorBlock(problem);
+          field.focus();
+          return;
+        }
+        forgotSentTo = email;
+        renderForgotPassword();
+        focusAccountPanel();
+      });
+    }
+    document.getElementById('forgotBackBtn').addEventListener('click', () => goToLogIn());
+  }
+
+  // Resolves to what went wrong, or to nothing. An address without an account counts as sent,
+  // so this form cannot be used to find out who has one.
+  async function sendPasswordReset(email){
     try{
-      await withTimeout(auth.sendPasswordResetEmail(field.value.trim()), NETWORK_TIMEOUT_MS);
+      await withTimeout(auth.sendPasswordResetEmail(email), NETWORK_TIMEOUT_MS);
     }catch(err){
-      if(!err || err.code !== 'auth/user-not-found'){
-        failAuthAttempt('sendPasswordResetEmail', err, 'authForgotBtn');
+      if(!err || err.code !== 'auth/user-not-found') return resetError('sendPasswordResetEmail', err);
+    }
+    return '';
+  }
+
+  // null until the link has been checked; then { email }, { problem } when the check could
+  // not be made, or { spent } when the link is used, expired or missing; { done } at the end.
+  let reset = null;
+
+  const LINK_IS_SPENT = ['auth/invalid-action-code', 'auth/expired-action-code', 'auth/user-not-found', 'auth/user-disabled'];
+
+  async function checkResetLink(){
+    const code = window.Neurova.resetCode();
+    let found;
+    if(!code) found = { spent: true };
+    else try{
+      found = { email: await withTimeout(auth.verifyPasswordResetCode(code), NETWORK_TIMEOUT_MS) };
+    }catch(err){
+      const problem = resetError('verifyPasswordResetCode', err);
+      found = LINK_IS_SPENT.includes(lastAuthErrorCode) ? { spent: true } : { problem };
+    }
+    if(found.spent) window.Neurova.forgetResetCode();
+    reset = found;
+    if(window.Neurova.pageName() === 'reset-password') drawReset();
+  }
+
+  function renderResetPassword(){
+    if(accountPanel.querySelector('#resetScreen')) return;   // already open, or being checked
+    if(!reset){
+      accountPanel.innerHTML = resetShell('Choose a new password', 'Checking your link…', '<p class="auth-sub" id="resetScreen" role="status">One moment.</p>', true);
+      checkResetLink();
+      return;
+    }
+    drawReset();
+  }
+
+  function drawReset(){
+    const lead = (title, tagline, button, id) => {
+      accountPanel.innerHTML = resetShell(title, tagline, `
+        <div class="auth-actions" id="resetScreen"><button type="button" class="btn btn-primary" id="${id}">${button}</button></div>
+        ${reset.done ? '' : '<button type="button" class="auth-linkish" id="resetBackBtn">Back to log in</button>'}`, true);
+      const back = document.getElementById('resetBackBtn');
+      if(back) back.addEventListener('click', () => goToLogIn());
+      return document.getElementById(id);
+    };
+    if(reset.spent){
+      lead('That link has expired', 'Each link works once, and only for a short time.', 'Send a new link', 'resetNewLinkBtn')
+        .addEventListener('click', () => { reset = null; forgotSentTo = ''; window.Neurova.goToPage('forgot-password'); });
+    } else if(reset.problem){
+      lead('Choose a new password', esc(reset.problem), 'Try again', 'resetRetryBtn')
+        .addEventListener('click', () => { reset = null; accountPanel.innerHTML = ''; renderResetPassword(); });
+    } else if(reset.done){
+      const signedIn = !!currentUser, email = reset.done;
+      lead('Password changed', 'Use the new one from now on.', signedIn ? 'Go to your account' : 'Log in', 'resetDoneBtn')
+        .addEventListener('click', () => {
+          reset = null;
+          if(signedIn) window.Neurova.goToPage('account'); else goToLogIn(email);
+        });
+    } else {
+      // The address is in the form, out of sight, so a password manager files the new password
+      // under the right account.
+      accountPanel.innerHTML = resetShell('Choose a new password', `For <b>${esc(reset.email)}</b>`, `
+        <div id="resetMessage"></div>
+        <form id="resetScreen">
+          <input type="email" class="visually-hidden" autocomplete="username" value="${esc(reset.email)}" tabindex="-1" aria-hidden="true" readonly>
+          <div class="form-group">
+            <label for="resetPassword">New password</label>
+            <div class="field-with-button">
+              <input type="password" id="resetPassword" autocomplete="new-password" placeholder="6+ characters" required minlength="6">
+              <button type="button" id="resetShowBtn" aria-pressed="false" aria-label="Show password">Show</button>
+            </div>
+          </div>
+          <div class="auth-actions">
+            <button type="submit" class="btn btn-primary" id="resetSaveBtn">Save new password</button>
+          </div>
+        </form>`);
+      const field = document.getElementById('resetPassword'), show = document.getElementById('resetShowBtn');
+      show.addEventListener('click', () => {
+        const visible = field.type === 'password';
+        field.type = visible ? 'text' : 'password';
+        show.textContent = visible ? 'Hide' : 'Show';
+        show.setAttribute('aria-pressed', String(visible));
+      });
+      document.getElementById('resetScreen').addEventListener('submit', saveNewPassword);
+    }
+    focusAccountPanel();
+  }
+
+  async function saveNewPassword(e){
+    e.preventDefault();
+    const field = document.getElementById('resetPassword'), btn = document.getElementById('resetSaveBtn');
+    const message = document.getElementById('resetMessage');
+    const email = reset.email, password = field.value;
+    btn.disabled = true; btn.textContent = 'Saving…'; message.innerHTML = '';
+    try{
+      await withTimeout(auth.confirmPasswordReset(window.Neurova.resetCode(), password), NETWORK_TIMEOUT_MS);
+    }catch(err){
+      const problem = resetError('confirmPasswordReset', err);
+      if(LINK_IS_SPENT.includes(lastAuthErrorCode)){
+        window.Neurova.forgetResetCode();
+        reset = { spent: true };
+        if(window.Neurova.pageName() === 'reset-password') drawReset();
         return;
       }
+      if(!btn.isConnected) return;
+      btn.disabled = false; btn.textContent = 'Save new password';
+      message.innerHTML = errorBlock(problem);
+      field.focus();
+      return;
     }
-    authBusy = false;
-    authNotice = 'If that email has an account, a link to reset the password is on its way.';
-    updateAuthForm();
-    focusOn('authForgotBtn');
+    window.Neurova.forgetResetCode();
+    rememberHasAccount();
+    // A new password ends every sign-in to the account. If one of them is this browser, it is
+    // renewed here, so the visitor is not signed out for having changed it.
+    if(currentUser && !isGuest() && emailOf(currentUser) === email){
+      await auth.signInWithEmailAndPassword(email, password).catch(err => reportAuthError('signInAfterReset', err));
+    }
+    reset = { done: email };
+    if(window.Neurova.pageName() === 'reset-password') drawReset();
   }
 
   function renderAccountPanel(){
@@ -4751,13 +4990,16 @@ window.Neurova.home = (function(){
     // signed-out visitors would have left anyone arriving on a phone with no navigation
     // at all.
     const onAccount = document.body.classList.contains('on-account');
+    const where = window.Neurova.pageName();
     const takeover = !!firebaseReady && onAccount
-      && (!currentUser || settingUp || guestUpgrading || needsOnboarding());
+      && (where !== 'account' || !currentUser || settingUp || guestUpgrading || needsOnboarding());
     document.body.classList.toggle('auth-fullscreen', takeover);
     // The line under the title describes an account, which a guest does not have.
     const lead = document.getElementById('accountLead');
     if(lead) lead.hidden = !currentUser || isGuest();
     if(!firebaseReady) return renderUnreachable();
+    if(where === 'forgot-password') return renderForgotPassword();
+    if(where === 'reset-password') return renderResetPassword();
     if(settingUp) return;   // the busy form stays until the account is complete
     if(isGuest()) return guestUpgrading ? renderLoggedOutForm() : renderGuest();
     if(currentUser) return needsOnboarding() ? renderOnboarding() : renderSignedIn();

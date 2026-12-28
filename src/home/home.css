@@ -3,20 +3,30 @@
 @import "../reactbits/SpotlightCard.css" layer(reactbits);
 @import "../reactbits/VariableProximity.css" layer(reactbits);
 
-/* ---- band under the test rows ---- */
+/* ---- band over the test rows ---- */
 .fx-list{ position:relative; isolation:isolate; }
 .fx-band{
-  position:absolute; top:0; left:0; right:0; height:0; z-index:-1;
-  background:var(--primary); border-radius:14px; pointer-events:none;
-  transition:transform .32s var(--ease-rise), height .32s var(--ease-rise);
+  position:absolute; inset:0; z-index:1; pointer-events:none;
+  background:var(--primary); clip-path:inset(0px 0px 100% 0px round 14px);
+  transition:clip-path .32s var(--ease-rise);
 }
-.fx-list .ec-row{ outline-offset:-4px; }
-.fx-list .ec-row:focus-visible{ outline-color:#f4f6f4; border-radius:14px; }
-.fx-list .ec-row b, .fx-list .ec-row span, .fx-list .ec-row i{ transition:color var(--dur-quick) var(--ease), transform .22s var(--ease-rise); }
+.fx-band [data-text]::before{ content:attr(data-text); }
+.fx-band .ec-row{ border-color:transparent; }
+.fx-band .ec-row b, .fx-band .ec-row i{ color:#fff; }
+.fx-band .ec-row span{ color:rgba(244,246,244,0.88); }
+.fx-list .ec-row{ transition:padding-left .22s var(--ease-rise), padding-right .22s var(--ease-rise), border-color .22s var(--ease); }
 .fx-list .ec-row.is-lit{ padding-left:16px; padding-right:4px; border-color:transparent; }
-.fx-list .ec-row.is-lit b{ color:#fff; }
-.fx-list .ec-row.is-lit span{ color:rgba(244,246,244,0.88); }
-.fx-list .ec-row.is-lit i{ color:#fff; transform:translateX(-10px); }
+.fx-list .ec-row i{ position:relative; left:0; transition:left .22s var(--ease-rise); }
+.fx-list .ec-row.is-lit i{ left:-10px; }
+/* The ring belongs to the link, which the band covers, so the band draws it. */
+.fx-list a.ec-row:focus-visible{ outline:none; }
+.fx-list:has(a.ec-row:focus-visible) .fx-band .is-lit{ outline:2px solid #f4f6f4; outline-offset:-4px; border-radius:14px; }
+/* Chosen colours paint over the band's, and paper has no pointer. */
+@media (forced-colors:active){
+  .fx-band{ display:none; }
+  .fx-list a.ec-row:focus-visible{ outline:2px solid Highlight; outline-offset:-4px; }
+}
+@media print{ .fx-band{ display:none; } }
 
 /* ---- counting figures ----
    The final number holds the space and the count is drawn over it, against the unit. */

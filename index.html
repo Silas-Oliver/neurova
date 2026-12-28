@@ -13,8 +13,8 @@
      walks the head in order, and this used to sit fifteenth, behind eight icons, the
      manifest and an external font sheet. It is the one file the page cannot be read
      without; the icons can wait. -->
-<link rel="stylesheet" href="/css/shared.css?v=20261227-125">
-<link rel="stylesheet" href="/css/effects.css?v=20261227-125">
+<link rel="stylesheet" href="/css/shared.css?v=20261227-126">
+<link rel="stylesheet" href="/css/effects.css?v=20261227-126">
 <meta name="description" content="Neurova builds instruments that make nerve recovery visible. The Reach glove measures signal strength and logs every session.">
 <!-- Canonical points at the root. The site also answers at /index.html, and a query on
      either address is one more copy to a search engine. One canonical URL collapses all
@@ -111,7 +111,7 @@
   // Set on <html> because <body> does not exist yet, and via script rather than markup so
   // the page is never left hidden for someone with JavaScript disabled. The timeout is a
   // floor under it, so nothing that goes wrong further down can leave the page blank.
-  if(!/^(#(home)?)?$/i.test(location.hash)){
+  if(!/^(#(home)?)?$/i.test(location.hash) || /[?&]oobCode=/.test(location.search)){
     document.documentElement.classList.add('auth-pending');
     setTimeout(function(){ document.documentElement.classList.remove('auth-pending'); }, 2500);
   }
@@ -589,7 +589,7 @@
     function land(){
       if(window.Neurova && window.Neurova.goToPage) return;
       var name = location.hash.slice(1).toLowerCase();
-      if(/^(test-menu|data|account)$/.test(name)) name = 'wait';
+      if(/^(test-menu|data|account|forgot-password|reset-password)$/.test(name) || /[?&]oobCode=/.test(location.search)) name = 'wait';
       else if(!/^(specs|contact)$/.test(name)) name = 'home';
       document.querySelectorAll('.page').forEach(function(p){
         p.classList.toggle('page-active', p.dataset.page === name);
@@ -603,9 +603,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-<script src="/js/firebase-config.js?v=20261227-125"></script>
-<script src="/js/shared.js?v=20261227-125"></script>
-<script src="/js/effects.js?v=20261227-125"></script>
+<script src="/js/firebase-config.js?v=20261227-126"></script>
+<script src="/js/shared.js?v=20261227-126"></script>
+<script src="/js/effects.js?v=20261227-126"></script>
 <script type="module" src="/src/main.jsx"></script>
 
 </body>

@@ -1,0 +1,6 @@
+; The records Resend needs to send as neurovatech.me.
+; Cloudflare: DNS, Records, Import. Leave "Proxy imported DNS records" off.
+resend._domainkey.neurovatech.me.	1	IN	TXT	"p=MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQDm9XyLCZXwJoV4bgyVhfxzy7gO4rMpX1GtUU3GVpIzJ4nGUUT/wHvr7AnjeZGGge37IMwsdEnWQbtHFSKjQzUjtdFyH444PELSTUlWkhjHEJUQXrulhLnwAafuDtG65g3W5eS0T4eIGxkkaGzL54XjVInXUCQ5Tw2tXuSLP7JofwIDAQAB"
+rsend.neurovatech.me.	1	IN	CNAME	rsend.forge.rmta.net.
+send.neurovatech.me.	1	IN	CNAME	send.forge.rmta.net.
+_dmarc.neurovatech.me.	1	IN	TXT	"v=DMARC1; p=none;"

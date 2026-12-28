@@ -1823,7 +1823,7 @@ window.Neurova.home = (function(){
     if(flexCaptured.flat !== flexCaptured.bent) return;
     setFlexText('flexStatusText', !flexCalibrated ? 'Calibrate the two ends of your range to begin.'
       : flexStreaming ? '0% is flat, 100% is fully closed.'
-      : 'Calibrated. Start the live view to watch the bend angle.');
+      : 'Calibrated. Start the live view to watch your finger bend.');
   }
 
   function handleFlexCal(cal){

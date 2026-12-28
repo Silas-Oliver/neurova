@@ -20,8 +20,8 @@ const SLIDES = [
   },
   {
     pill: 'Flex',
-    title: ['How Far It Actually', 'Moved, In Degrees'],
-    sub: 'Bend angle across the finger, measured against your own open and closed hand.'
+    title: ['Your Bend, Against', 'Your Own Range'],
+    sub: 'How far your finger bends, measured against your own open and closed hand.'
   },
   {
     pill: 'Sessions',

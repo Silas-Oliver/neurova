@@ -9,7 +9,7 @@ import TestList from './TestList.jsx';
 
 const REASONS = [
   { title: 'Personal baseline', text: 'Judged against you, not a fixed number.' },
-  { title: 'Runs in the browser', text: 'No install, nothing leaves the tab.' },
+  { title: 'Runs in the browser', text: 'Open a tab, connect, measure.' },
   { title: 'Session history', text: 'Trend over weeks, not one reading.' }
 ];
 
@@ -125,9 +125,9 @@ export default function Home() {
             <p>Reads the muscle firing as it works.</p>
           </Card>
           <Card className="ec-card ec-card-dark">
-            <h3>Repeatability</h3>
-            <p>Tracks your progress, not your fit.</p>
-            <Stat value={1} unit="%" />
+            <h3>Flex</h3>
+            <p>How far your finger bends, live.</p>
+            <Stat value={100} unit="%" />
             <svg className="ec-bars" viewBox="0 0 180 60" width="180" height="60" preserveAspectRatio="xMinYMax meet" aria-hidden="true">
               {[16, 8, 14, 4, 12].map((y, i) => (
                 <rect key={i} x={i * 38} y={y} width="26" height={60 - y} rx="4" />

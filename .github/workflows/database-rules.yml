@@ -1,0 +1,33 @@
+# Tries the database rules against a pretend database whenever they change. It publishes
+# nothing: server/firestore/README.md says how the rules go live.
+name: Database rules
+
+on:
+  push:
+    paths: ['server/firestore/**', '.github/workflows/database-rules.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: server/firestore
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: server/firestore/package-lock.json
+      # The pretend database runs on Java.
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - run: npm test

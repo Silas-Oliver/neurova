@@ -1,0 +1,172 @@
+// Tries the database rules against a pretend database, with the same saves the site makes.
+// Nothing here touches the real one.
+import { readFile } from 'node:fs/promises';
+import { after, before, beforeEach, test } from 'node:test';
+import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebase/rules-unit-testing';
+import {
+  Timestamp, addDoc, collection, deleteDoc, deleteField, doc, getDoc, getDocs, limit, orderBy, query,
+  runTransaction, serverTimestamp, setDoc, updateDoc
+} from 'firebase/firestore';
+
+let env;
+before(async () => {
+  env = await initializeTestEnvironment({
+    projectId: 'demo-neurova',
+    firestore: { rules: await readFile(new URL('./firestore.rules', import.meta.url), 'utf8') }
+  });
+});
+after(() => env?.cleanup());
+beforeEach(() => env.clearFirestore());
+
+const as = uid => env.authenticatedContext(uid).firestore();
+const guest = () => env.authenticatedContext('guest', { firebase: { sign_in_provider: 'anonymous' } }).firestore();
+const stranger = () => env.unauthenticatedContext().firestore();
+// Puts something in place without asking the rules.
+const given = (path, data) => env.withSecurityRulesDisabled(c => setDoc(doc(c.firestore(), path), data));
+const merge = (db, path, data) => setDoc(doc(db, path), data, { merge: true });
+
+const hand = { takenAtMs: 1798000000000, emgRise: 210.4, emgRest: 88.2, emgNoise: 3.1, clenchesSeen: 5, flexSpan: 0.8, flexStraight: 612, flexBent: 341 };
+const board = { fixedResistorOhms: 100000, adcReferenceV: 5 };
+const calibration = () => ({ type: 'calibration', baselineOhms: 109000, ...board, at: serverTimestamp() });
+const contact = () => ({
+  type: 'contact', verdict: 'GOOD', goodCount: 8, poorCount: 1, noneCount: 1, avgResistanceOhms: 121000.5,
+  baselineOhms: 109000, baselineSource: 'measured', ...board, at: serverTimestamp()
+});
+const recovery = () => ({
+  type: 'recovery', emgRise: 120.2, emgRest: 80, emgNoise: 2, clenchesSeen: 5, flexSpan: 0.4, flexStraight: 610, flexBent: 450,
+  musclePercent: 57.1, movementPercent: 50, healthyEmgRise: 210.4, healthyFlexSpan: 0.8, healthyTakenAtMs: 1798000000000,
+  contactVerdict: 'EXCELLENT', avgResistanceOhms: 101000, simulated: false, ...board, at: serverTimestamp()
+});
+const signUp = () => ({
+  email: 'someone@example.com', name: 'Someone', createdAt: serverTimestamp(),
+  termsVersion: '1.0', privacyVersion: '2026-11-17', termsAcceptedAt: serverTimestamp()
+});
+
+// ---------------- everything the site does still works ----------------
+
+test('signing up, by email, by Google and in two steps', async () => {
+  await assertSucceeds(merge(as('a'), 'users/a', signUp()));
+  await assertSucceeds(merge(as('b'), 'users/b', { email: 'b@example.com', name: 'B', createdAt: serverTimestamp() }));
+  await assertSucceeds(merge(as('b'), 'users/b', { termsVersion: '1.0', privacyVersion: '2026-11-17', termsAcceptedAt: serverTimestamp() }));
+  await assertSucceeds(merge(as('b'), 'users/b', { email: 'b@example.com', name: 'B' }));
+});
+
+test('saving a baseline and a healthy hand, with an account or as a guest', async () => {
+  for (const [db, uid] of [[as('a'), 'a'], [guest(), 'guest']]) {
+    await assertSucceeds(merge(db, `users/${uid}`, { calibrationBaseline: 109000, calibrationSavedAt: serverTimestamp() }));
+    await assertSucceeds(merge(db, `users/${uid}`, { healthyHand: hand }));
+    await assertSucceeds(merge(db, `users/${uid}`, { healthyHand: { ...hand, emgRise: 220 } }));
+    await assertSucceeds(merge(db, `users/${uid}`, { healthyHandSimulated: hand }));
+  }
+});
+
+test('saving and reading back all three kinds of test', async () => {
+  const mine = collection(as('a'), 'users/a/sessions');
+  for (const session of [calibration(), contact(), recovery()]) await assertSucceeds(addDoc(mine, session));
+  await assertSucceeds(addDoc(mine, { ...contact(), verdict: 'NONE', avgResistanceOhms: null, baselineOhms: null, baselineSource: null }));
+  await assertSucceeds(getDocs(query(mine, orderBy('at', 'desc'), limit(200))));
+});
+
+test('sample tests from the developer panel, dated in the past', async () => {
+  await assertSucceeds(addDoc(collection(as('a'), 'users/a/sessions'),
+    { type: 'recovery', musclePercent: 40, movementPercent: 50, devSeed: true, at: Timestamp.fromMillis(Date.now() - 6e9) }));
+});
+
+test('deleting an account, tests first', async () => {
+  await given('users/a', { name: 'A' });
+  await given('users/a/sessions/1', { type: 'contact' });
+  const db = as('a');
+  await assertSucceeds(runTransaction(db, async tx => { tx.delete(doc(db, 'users/a/sessions/1')); }));
+  await assertSucceeds(runTransaction(db, async tx => { tx.delete(doc(db, 'users/a')); }));
+});
+
+test('an account with older, unknown fields can still save', async () => {
+  await given('users/a', { name: 7, somethingOld: 'kept' });
+  await assertSucceeds(merge(as('a'), 'users/a', { calibrationBaseline: 109000, calibrationSavedAt: serverTimestamp() }));
+  await assertSucceeds(updateDoc(doc(as('a'), 'users/a'), { calibrationBaseline: deleteField() }));
+});
+
+test('the same save arriving twice', async () => {
+  const session = doc(as('a'), 'users/a/sessions/1');
+  await assertSucceeds(setDoc(session, contact()));
+  await assertSucceeds(setDoc(session, contact()));
+  const note = { name: 'A', email: 'a@example.com', message: 'Hello there, a question.', at: serverTimestamp() };
+  await assertSucceeds(setDoc(doc(stranger(), 'messages/1'), note));
+  await assertSucceeds(setDoc(doc(stranger(), 'messages/1'), note));
+});
+
+// ---------------- nobody reaches anybody else ----------------
+
+test('other people and signed-out visitors cannot read, write or delete an account', async () => {
+  await given('users/a', { name: 'A' });
+  await given('users/a/sessions/1', { type: 'contact', at: Timestamp.now() });
+  for (const db of [as('b'), guest(), stranger()]) {
+    await assertFails(getDoc(doc(db, 'users/a')));
+    await assertFails(getDocs(collection(db, 'users')));
+    await assertFails(getDocs(collection(db, 'users/a/sessions')));
+    await assertFails(getDoc(doc(db, 'users/a/sessions/1')));
+    await assertFails(merge(db, 'users/a', { name: 'Not A' }));
+    await assertFails(addDoc(collection(db, 'users/a/sessions'), contact()));
+    await assertFails(deleteDoc(doc(db, 'users/a/sessions/1')));
+    await assertFails(deleteDoc(doc(db, 'users/a')));
+  }
+});
+
+test('places the site does not use are closed, even to the account itself', async () => {
+  await assertFails(setDoc(doc(as('a'), 'users/a/files/1'), { any: 'thing' }));
+  await assertFails(setDoc(doc(as('a'), 'elsewhere/1'), { any: 'thing' }));
+  await assertFails(getDoc(doc(as('a'), 'elsewhere/1')));
+});
+
+// ---------------- nothing unsound gets in ----------------
+
+test('an account takes only the fields the site uses, of the right kind', async () => {
+  const wrong = [
+    { role: 'admin' }, { name: 5 }, { name: 'x'.repeat(501) }, { email: 'x'.repeat(321) }, { createdAt: 'today' },
+    { calibrationBaseline: '109000' }, { calibrationBaseline: null }, { termsVersion: 1 },
+    { healthyHand: 'strong' }, { healthyHand: { emgRise: 1 } }, { healthyHand: { ...hand, note: 'x' } },
+    { healthyHand: { ...hand, flexSpan: '0.8' } }, { healthyHandSimulated: { ...hand, emgNoise: 'low' } }
+  ];
+  for (const data of wrong) await assertFails(setDoc(doc(as('a'), 'users/a'), data));
+  await given('users/a', { name: 'A' });
+  for (const data of wrong) await assertFails(merge(as('a'), 'users/a', data));
+});
+
+test('a test takes only the fields the site uses, of the right kind', async () => {
+  const mine = collection(as('a'), 'users/a/sessions');
+  const wrong = [
+    { type: 'other' }, { note: 'x'.repeat(5000) }, { verdict: 'x'.repeat(41) }, { goodCount: '8' }, { avgResistanceOhms: 'low' },
+    { musclePercent: null }, { simulated: 'no' }, { at: 'today' }, { at: Timestamp.fromMillis(Date.now() + 3 * 864e5) }
+  ];
+  for (const change of wrong) await assertFails(addDoc(mine, { ...contact(), ...change }));
+  await assertFails(addDoc(mine, { type: 'contact' }));
+  await assertFails(addDoc(mine, { at: serverTimestamp() }));
+});
+
+test('a saved result cannot be rewritten', async () => {
+  const session = doc(as('a'), 'users/a/sessions/1');
+  await assertSucceeds(setDoc(session, recovery()));
+  await assertFails(updateDoc(session, { musclePercent: 100 }));
+  await assertFails(updateDoc(session, { at: Timestamp.fromMillis(0) }));
+  await assertFails(setDoc(session, { ...recovery(), musclePercent: 100 }));
+});
+
+test('contact messages are write-only and must be whole', async () => {
+  const note = { name: 'A', email: 'a@example.com', message: 'Hello there, a question.', at: serverTimestamp() };
+  const send = data => addDoc(collection(stranger(), 'messages'), data);
+  await assertSucceeds(send(note));
+  await assertSucceeds(addDoc(collection(as('a'), 'messages'), note));
+  for (const change of [{ name: '' }, { name: 'x'.repeat(81) }, { email: 'nobody' }, { email: `${'x'.repeat(120)}@example.com` },
+    { message: 'Short' }, { message: 'x'.repeat(2001) }, { at: Timestamp.fromMillis(0) }, { at: 'now' }, { extra: 1 }]) {
+    await assertFails(send({ ...note, ...change }));
+  }
+  const { at, ...undated } = note;
+  await assertFails(send(undated));
+  await given('messages/1', note);
+  for (const db of [stranger(), as('a')]) {
+    await assertFails(getDoc(doc(db, 'messages/1')));
+    await assertFails(getDocs(collection(db, 'messages')));
+    await assertFails(updateDoc(doc(db, 'messages/1'), { message: 'Something else entirely.' }));
+    await assertFails(deleteDoc(doc(db, 'messages/1')));
+  }
+});

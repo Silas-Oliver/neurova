@@ -1,0 +1,124 @@
+rules_version = '2';
+
+// Who may read and write what in Neurova's database. This file is the source of truth: change
+// it here, let the tests pass, then publish it (see README.md).
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function owns(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    // True when the field is left out. Every other check here is about a field that is there.
+    function numberIfAny(data, field) {
+      return !(field in data) || data[field] is number;
+    }
+    function numberOrNullIfAny(data, field) {
+      return !(field in data) || data[field] == null || data[field] is number;
+    }
+    function textIfAny(data, field, most) {
+      return !(field in data) || (data[field] is string && data[field].size() <= most);
+    }
+    function textOrNullIfAny(data, field, most) {
+      return !(field in data) || data[field] == null || (data[field] is string && data[field].size() <= most);
+    }
+    function timeIfAny(data, field) {
+      return !(field in data) || data[field] is timestamp;
+    }
+
+    // ---------------- a person's account ----------------
+
+    // The healthy hand is what every recovery figure is worked out from, so it is all there
+    // or not there at all.
+    function isHealthyHand(hand) {
+      return hand is map
+        && hand.keys().hasOnly(['takenAtMs', 'emgRise', 'emgRest', 'emgNoise', 'clenchesSeen', 'flexSpan', 'flexStraight', 'flexBent'])
+        && hand.keys().hasAll(['takenAtMs', 'emgRise', 'flexSpan'])
+        && hand.takenAtMs is number && hand.emgRise is number && hand.flexSpan is number
+        && numberIfAny(hand, 'emgRest') && numberIfAny(hand, 'emgNoise') && numberIfAny(hand, 'clenchesSeen')
+        && numberIfAny(hand, 'flexStraight') && numberIfAny(hand, 'flexBent');
+    }
+
+    // Only the fields being written are held to this, so an account with something older in
+    // it can still save.
+    function profileChangeIsSound(data, changed) {
+      return changed.hasOnly(['email', 'name', 'createdAt', 'termsVersion', 'privacyVersion', 'termsAcceptedAt',
+          'calibrationBaseline', 'calibrationSavedAt', 'healthyHand', 'healthyHandSimulated'])
+        && (!changed.hasAny(['email']) || textOrNullIfAny(data, 'email', 320))
+        && (!changed.hasAny(['name']) || textIfAny(data, 'name', 500))
+        && (!changed.hasAny(['createdAt']) || timeIfAny(data, 'createdAt'))
+        && (!changed.hasAny(['termsVersion']) || textIfAny(data, 'termsVersion', 40))
+        && (!changed.hasAny(['privacyVersion']) || textIfAny(data, 'privacyVersion', 40))
+        && (!changed.hasAny(['termsAcceptedAt']) || timeIfAny(data, 'termsAcceptedAt'))
+        && (!changed.hasAny(['calibrationBaseline']) || numberIfAny(data, 'calibrationBaseline'))
+        && (!changed.hasAny(['calibrationSavedAt']) || timeIfAny(data, 'calibrationSavedAt'))
+        && (!changed.hasAny(['healthyHand']) || !('healthyHand' in data) || isHealthyHand(data.healthyHand))
+        && (!changed.hasAny(['healthyHandSimulated']) || !('healthyHandSimulated' in data) || isHealthyHand(data.healthyHandSimulated));
+    }
+
+    // ---------------- one saved test ----------------
+
+    // A day's grace, because the developer panel dates its sample tests by this computer's clock.
+    function isSession(data) {
+      return data.keys().hasOnly(['type', 'at', 'fixedResistorOhms', 'adcReferenceV',
+          'baselineOhms', 'baselineSource', 'verdict', 'goodCount', 'poorCount', 'noneCount', 'avgResistanceOhms',
+          'emgRise', 'emgRest', 'emgNoise', 'clenchesSeen', 'flexSpan', 'flexStraight', 'flexBent',
+          'musclePercent', 'movementPercent', 'healthyEmgRise', 'healthyFlexSpan', 'healthyTakenAtMs',
+          'contactVerdict', 'simulated', 'devSeed'])
+        && data.type in ['calibration', 'contact', 'recovery']
+        && data.at is timestamp && data.at <= request.time + duration.value(1, 'd')
+        && textOrNullIfAny(data, 'baselineSource', 40)
+        && textIfAny(data, 'verdict', 40) && textIfAny(data, 'contactVerdict', 40)
+        && (!('simulated' in data) || data.simulated is bool)
+        && (!('devSeed' in data) || data.devSeed is bool)
+        && numberOrNullIfAny(data, 'baselineOhms') && numberOrNullIfAny(data, 'avgResistanceOhms')
+        && numberIfAny(data, 'fixedResistorOhms') && numberIfAny(data, 'adcReferenceV')
+        && numberIfAny(data, 'goodCount') && numberIfAny(data, 'poorCount') && numberIfAny(data, 'noneCount')
+        && numberIfAny(data, 'emgRise') && numberIfAny(data, 'emgRest') && numberIfAny(data, 'emgNoise')
+        && numberIfAny(data, 'clenchesSeen') && numberIfAny(data, 'flexSpan')
+        && numberIfAny(data, 'flexStraight') && numberIfAny(data, 'flexBent')
+        && numberIfAny(data, 'musclePercent') && numberIfAny(data, 'movementPercent')
+        && numberIfAny(data, 'healthyEmgRise') && numberIfAny(data, 'healthyFlexSpan')
+        && numberIfAny(data, 'healthyTakenAtMs');
+    }
+
+    // The database can be sent the same save twice when a connection drops at the wrong
+    // moment. The second one differs only in its time, and is let through.
+    function sameButForTime() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['at'])
+        && request.resource.data.at == request.time;
+    }
+
+    match /users/{uid} {
+      allow read, delete: if owns(uid);
+      allow create: if owns(uid)
+        && profileChangeIsSound(request.resource.data, request.resource.data.keys().toSet());
+      allow update: if owns(uid)
+        && profileChangeIsSound(request.resource.data, request.resource.data.diff(resource.data).affectedKeys());
+
+      // A result cannot be rewritten once it is saved.
+      match /sessions/{id} {
+        allow read, delete: if owns(uid);
+        allow create: if owns(uid) && isSession(request.resource.data);
+        allow update: if owns(uid) && sameButForTime();
+      }
+    }
+
+    // ---------------- the contact form ----------------
+
+    // Anyone may leave a message, signed in or not. Nobody can read them through the site.
+    match /messages/{id} {
+      allow create: if request.resource.data.keys().hasOnly(['name', 'email', 'message', 'at'])
+        && request.resource.data.keys().hasAll(['name', 'email', 'message', 'at'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 80
+        && request.resource.data.email is string && request.resource.data.email.size() <= 120
+        && request.resource.data.email.matches('[^\\s@]+@[^\\s@]+[.][^\\s@]+')
+        && request.resource.data.message is string
+        && request.resource.data.message.size() >= 10 && request.resource.data.message.size() <= 2000
+        && request.resource.data.at == request.time;
+      allow update: if sameButForTime();
+      allow read, delete: if false;
+    }
+  }
+}

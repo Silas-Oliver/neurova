@@ -1,7 +1,7 @@
 import { fmtOhms, verdictLabel } from '../format.js';
-import { average, spread } from '../tests/recovery.js';
 import { loadSharedSessions } from '../sharing/store.js';
 import { viewing } from '../sharing/viewing.js';
+import { measureChange } from './change.js';
 import { DATA_METRICS, activeMetric, chart, computeScale, fmtPercent, renderChart } from './chart.js';
 
 export const dataPage = {
@@ -46,37 +46,19 @@ function sessionsForChart(){
   return source.filter(s => s.type === activeMetric().from);
 }
 
-// Whether a recovery figure has really moved. Three tests on different days inside one week
-// show how much it varies by itself, and a change only counts once two test days in a row
-// are further than that from those three. Several tests on one day are averaged.
-const WEEK_MS = 7 * 864e5;
-const MIN_CHANGE = 10;        // points; three days can agree by luck, so never claim less
+// The sentence above the chart: whether the figure has really moved.
 function recoveryChange(){
   const metric = activeMetric();
   if(metric.from !== 'recovery' || dataView() !== 'history') return '';
-  const days = [];
-  sessionsForChart().forEach(s => {
-    const value = metric.value(s);
-    if(value === null || !s.atMs) return;
-    const day = new Date(s.atMs).toDateString(), last = days[days.length - 1];
-    if(last && last.day === day) last.values.push(value);
-    else days.push({ day, atMs: s.atMs, values: [value] });
-  });
-  if(!days.length) return '';
-  const values = days.map(d => average(d.values));
-  const first = days.findIndex((d, i) => days[i + 2] && days[i + 2].atMs - d.atMs <= WEEK_MS);
+  const change = measureChange(sessionsForChart().map(s => ({ atMs: s.atMs, value: metric.value(s) })));
+  if(!change) return '';
   const whose = viewing.uid ? viewing.name + "'s" : 'your';
-  if(first < 0) return viewing.uid ? 'Three tests on different days in one week will show ' + whose + ' normal variation.'
+  if(change.state === 'learning') return viewing.uid ? 'Three tests on different days in one week will show ' + whose + ' normal variation.'
     : 'Test on three different days in one week to learn your normal variation.';
-  const start = average(values.slice(first, first + 3));
-  // 1.96 × √2 × the standard deviation: the smallest difference that is unlikely to be chance.
-  const limit = Math.max(MIN_CHANGE, 2.77 * spread(values.slice(first, first + 3)));
-  const normal = Math.ceil(limit) + ' points';
-  if(values.length < first + 5) return (viewing.uid ? whose[0].toUpperCase() + whose.slice(1) : 'Your') + ' normal variation is ' + normal + '. A change needs two test days in a row past that.';
-  const moved = values.slice(-2).map(v => v - start);
-  const up = moved.every(m => m > limit), down = moved.every(m => m < -limit);
-  if(!up && !down) return 'Within ' + whose + ' normal variation of ' + normal + '.';
-  return (up ? 'Up ' : 'Down ') + Math.round(Math.abs(moved[1])) + ' points since ' + (viewing.uid ? 'the' : 'your') + ' first week, more than ' + whose + ' normal variation of ' + normal + '.';
+  const normal = change.normal + ' points';
+  if(change.state === 'known') return (viewing.uid ? whose[0].toUpperCase() + whose.slice(1) : 'Your') + ' normal variation is ' + normal + '. A change needs two test days in a row past that.';
+  if(change.state === 'within') return 'Within ' + whose + ' normal variation of ' + normal + '.';
+  return (change.state === 'up' ? 'Up ' : 'Down ') + change.points + ' points since ' + (viewing.uid ? 'the' : 'your') + ' first week, more than ' + whose + ' normal variation of ' + normal + '.';
 }
 
 // The year is left out while it is the current one.

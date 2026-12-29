@@ -1,6 +1,7 @@
 import { glove } from '../glove/state.js';
 import { syncControls } from '../glove/status.js';
 import { verdictLabel } from '../format.js';
+import { average, spread } from '../statistics.js';
 import { sendCommand } from '../glove/connect.js';
 import { parseTestResult } from '../glove/lines.js';
 import { LIVE_SILENCE_MS, NO_ANSWER, RESPONSE_TIMEOUT_MS, tests } from './state.js';
@@ -21,12 +22,7 @@ export const recoveryTest = {
   recoveryShown: null   // { title, kind, text, trace, result, tries } once one has ended
 };
 
-export const average = list => list.reduce((a, b) => a + b, 0) / list.length;
 const middle = list => list.slice().sort((a, b) => a - b)[Math.floor(list.length / 2)];
-export function spread(list){
-  const mean = average(list);
-  return Math.sqrt(list.reduce((a, v) => a + (v - mean) * (v - mean), 0) / Math.max(1, list.length - 1));
-}
 
 function onSimulator(){ return !!glove.link && glove.link.kind === 'simulated'; }
 export function healthyHand(){ return window.Neurova.getHealthyHand ? window.Neurova.getHealthyHand(onSimulator()) : undefined; }

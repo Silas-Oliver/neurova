@@ -202,6 +202,22 @@ service cloud.firestore {
         && request.resource.data.email == request.auth.token.email
         && request.resource.data.status == 'waiting'
         && request.resource.data.at == request.time;
+
+      // A therapist's own notes on a patient. Nobody else can open them, the patient included.
+      // A note is started while the patient shares with them, and stays theirs after that.
+      match /notes/{id} {
+        allow read, delete: if owns(uid);
+        allow create: if owns(uid) && isTherapist(uid)
+          && request.resource.data.keys().hasOnly(['patient', 'patientName', 'text', 'at'])
+          && isText(request.resource.data.text, 5000)
+          && request.resource.data.at == request.time
+          && isLetInBy(request.resource.data.patient)
+          && request.resource.data.patientName == get(shareOf(request.resource.data.patient, uid)).data.ownerName;
+        allow update: if owns(uid) && isTherapist(uid) && (sameButForTime()
+          || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'editedAt'])
+            && isText(request.resource.data.text, 5000)
+            && request.resource.data.editedAt == request.time));
+      }
     }
 
     // ---------------- old contact messages ----------------

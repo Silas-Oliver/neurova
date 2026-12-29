@@ -304,6 +304,43 @@ test('the verified label follows the approval', async () => {
   await assertSucceeds(updateDoc(mine, { therapist: false }));
 });
 
+test("a therapist's notes are theirs alone", async () => {
+  const note = more => ({ patient: 'a', patientName: 'A', text: 'Grip is steadier.', at: serverTimestamp(), ...more });
+  const mine = doc(as('b'), 'therapists/b/notes/1');
+  await given('therapists/b', license({ status: 'approved', at: Timestamp.now() }));
+  await assertFails(setDoc(mine, note()));                     // nobody has let them in
+  await given('shares/a_b', share('b', { at: Timestamp.now() }));
+  await assertFails(setDoc(mine, note()));                     // still waiting
+  await letIn('b');
+  for (const change of [{ text: '' }, { text: 'x'.repeat(5001) }, { patient: 'c' }, { patientName: 'Not A' }, { extra: 1 }, { at: Timestamp.fromMillis(0) }, { editedAt: serverTimestamp() }]) await assertFails(setDoc(mine, note(change)));
+  await assertSucceeds(setDoc(mine, note()));
+  await assertSucceeds(setDoc(mine, note()));                  // the same save sent twice
+  await assertSucceeds(getDocs(collection(as('b'), 'therapists/b/notes')));
+  await assertSucceeds(updateDoc(mine, { text: 'Grip is steady.', editedAt: serverTimestamp() }));
+  await assertFails(updateDoc(mine, { text: 'No date.', editedAt: Timestamp.fromMillis(0) }));
+  await assertFails(updateDoc(mine, { patientName: 'C' }));
+
+  // The patient, another approved therapist they also let in, and everyone else.
+  await given('therapists/c', license({ email: 'c@example.com', status: 'approved', at: Timestamp.now() }));
+  await letIn('c');
+  for (const db of [as('a'), as('c'), guest(), stranger()]) {
+    await assertFails(getDoc(doc(db, 'therapists/b/notes/1')));
+    await assertFails(getDocs(collection(db, 'therapists/b/notes')));
+    await assertFails(setDoc(doc(db, 'therapists/b/notes/2'), note()));
+    await assertFails(updateDoc(doc(db, 'therapists/b/notes/1'), { text: 'x', editedAt: serverTimestamp() }));
+    await assertFails(deleteDoc(doc(db, 'therapists/b/notes/1')));
+  }
+
+  // Once the patient stops sharing, the notes can be read and deleted, and none can be added.
+  await assertSucceeds(deleteDoc(doc(as('a'), 'shares/a_b')));
+  await assertSucceeds(getDoc(mine));
+  await assertFails(setDoc(doc(as('b'), 'therapists/b/notes/3'), note()));
+  // Without a verified license there is no writing, only reading and deleting.
+  await given('therapists/b', license({ at: Timestamp.now() }));
+  await assertFails(updateDoc(mine, { text: 'x', editedAt: serverTimestamp() }));
+  await assertSucceeds(deleteDoc(mine));
+});
+
 test('old contact messages are closed to everyone', async () => {
   const note = { name: 'A', email: 'a@example.com', message: 'Hello there, a question.', at: serverTimestamp() };
   await given('messages/1', note);

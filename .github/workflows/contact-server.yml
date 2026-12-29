@@ -1,0 +1,28 @@
+# Tries the contact form's server whenever it changes. It publishes nothing:
+# server/contact/README.md says how it goes live.
+name: Contact server
+
+on:
+  push:
+    paths: ['server/contact/**', '.github/workflows/contact-server.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: server/contact
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: server/contact/package-lock.json
+      - run: npm ci
+      - run: npm test

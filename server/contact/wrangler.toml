@@ -1,0 +1,33 @@
+name = "neurova-contact"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+# The addresses the form may be sent from.
+SITES = "https://neurovatech.me"
+# In any 24 hours.
+MOST_PER_VISITOR = 5
+MOST_IN_ALL = 100
+
+[observability]
+enabled = true
+
+# Goes over the emails that did not get through, and wipes what is only kept for a day.
+[triggers]
+crons = ["7 * * * *"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "neurova-contact"
+database_id = "00000000-0000-0000-0000-000000000000"
+
+# Cloudflare's own sending. It costs nothing to an address verified under Email Routing.
+[[send_email]]
+name = "EMAIL"
+allowed_sender_addresses = ["noreply@neurovatech.me"]
+
+# Requests a minute from one visitor, to turn a flood away before it reaches the database.
+[[ratelimits]]
+name = "PER_MINUTE"
+namespace_id = "7003"
+simple = { limit = 10, period = 60 }

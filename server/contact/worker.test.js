@@ -71,7 +71,7 @@ test('what comes from the clinic site says so in the subject', async () => {
   for (const [i, message] of messages.entries()) await post(note({ id: `00000000-0000-4000-8000-00000000000${i}`, message }));
   await until(async () => (await sent()).length === 3);
   const subjects = (await sent()).map(mail => mail.subject).sort();
-  assert.deepEqual(subjects, ['Neurova for Clinics | New Message', 'Neurova for Clinics | New Message', 'Neurova | New Message']);
+  assert.deepEqual(subjects, ['Neurova for Clinics | New Message', 'Neurova | New Message', 'Neurova | Therapist License to Check']);
 });
 
 test('nothing typed in the form can add to the page of the email', async () => {

@@ -7,8 +7,14 @@ const when = at => new Date(at).toLocaleString('en-US', { timeZone: 'America/New
 
 // The clinic site heads what it sends with one of these lines (clinics/src). They are read here,
 // and not the address it came from, because the hourly run has only the saved message to go by.
-const FROM_CLINICS = /^(Clinician message|Therapist license to check)\r?\n/;
-export const subject = ({ message }) => `${FROM_CLINICS.test(message) ? 'Neurova for Clinics' : 'Neurova'} | New Message`;
+const HEADED = {
+  'Clinician message': 'Neurova for Clinics | New Message',
+  'Therapist license to check': 'Neurova | Therapist License to Check'
+};
+export const subject = ({ message }) => {
+  const [first, ...rest] = message.split(/\r?\n/);
+  return (rest.length && Object.hasOwn(HEADED, first) && HEADED[first]) || 'Neurova | New Message';
+};
 
 // The name and the message go first and unseen, so the inbox shows them beside the subject.
 export const html = ({ name, email, message, at }) => `<!DOCTYPE html>

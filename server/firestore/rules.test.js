@@ -90,9 +90,6 @@ test('the same save arriving twice', async () => {
   const session = doc(as('a'), 'users/a/sessions/1');
   await assertSucceeds(setDoc(session, contact()));
   await assertSucceeds(setDoc(session, contact()));
-  const note = { name: 'A', email: 'a@example.com', message: 'Hello there, a question.', at: serverTimestamp() };
-  await assertSucceeds(setDoc(doc(stranger(), 'messages/1'), note));
-  await assertSucceeds(setDoc(doc(stranger(), 'messages/1'), note));
 });
 
 // ---------------- nobody reaches anybody else ----------------
@@ -151,19 +148,11 @@ test('a saved result cannot be rewritten', async () => {
   await assertFails(setDoc(session, { ...recovery(), musclePercent: 100 }));
 });
 
-test('contact messages are write-only and must be whole', async () => {
+test('old contact messages are closed to everyone', async () => {
   const note = { name: 'A', email: 'a@example.com', message: 'Hello there, a question.', at: serverTimestamp() };
-  const send = data => addDoc(collection(stranger(), 'messages'), data);
-  await assertSucceeds(send(note));
-  await assertSucceeds(addDoc(collection(as('a'), 'messages'), note));
-  for (const change of [{ name: '' }, { name: 'x'.repeat(81) }, { email: 'nobody' }, { email: `${'x'.repeat(120)}@example.com` },
-    { message: 'Short' }, { message: 'x'.repeat(2001) }, { at: Timestamp.fromMillis(0) }, { at: 'now' }, { extra: 1 }]) {
-    await assertFails(send({ ...note, ...change }));
-  }
-  const { at, ...undated } = note;
-  await assertFails(send(undated));
   await given('messages/1', note);
   for (const db of [stranger(), as('a')]) {
+    await assertFails(addDoc(collection(db, 'messages'), note));
     await assertFails(getDoc(doc(db, 'messages/1')));
     await assertFails(getDocs(collection(db, 'messages')));
     await assertFails(updateDoc(doc(db, 'messages/1'), { message: 'Something else entirely.' }));

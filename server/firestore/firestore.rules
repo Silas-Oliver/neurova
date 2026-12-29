@@ -104,21 +104,12 @@ service cloud.firestore {
       }
     }
 
-    // ---------------- the contact form ----------------
+    // ---------------- old contact messages ----------------
 
-    // Anyone may leave a message, signed in or not. Nobody can read them through the site.
+    // The contact form has its own server now, server/contact. What was sent before that is
+    // kept here, and can only be opened from the Firebase console.
     match /messages/{id} {
-      allow create: if request.resource.data.keys().hasOnly(['name', 'email', 'message', 'at'])
-        && request.resource.data.keys().hasAll(['name', 'email', 'message', 'at'])
-        && request.resource.data.name is string
-        && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 80
-        && request.resource.data.email is string && request.resource.data.email.size() <= 120
-        && request.resource.data.email.matches('[^\\s@]+@[^\\s@]+[.][^\\s@]+')
-        && request.resource.data.message is string
-        && request.resource.data.message.size() >= 10 && request.resource.data.message.size() <= 2000
-        && request.resource.data.at == request.time;
-      allow update: if sameButForTime();
-      allow read, delete: if false;
+      allow read, write: if false;
     }
   }
 }

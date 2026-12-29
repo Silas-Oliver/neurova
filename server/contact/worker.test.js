@@ -27,7 +27,8 @@ export default {
 let mf, db;
 before(async () => {
   mf = new Miniflare(convertV4MiniflareOptions({
-    modules: [{ type: 'ESModule', path: 'test.js', contents: mailbox }, { type: 'ESModule', path: 'worker.js', contents: await file('worker.js') }],
+    modules: [{ type: 'ESModule', path: 'test.js', contents: mailbox }, { type: 'ESModule', path: 'worker.js', contents: await file('worker.js') },
+      { type: 'ESModule', path: 'email.js', contents: await file('email.js') }],
     compatibilityDate: '2026-12-01',
     bindings: { SITES: SITE, MOST_PER_VISITOR: 5, MOST_IN_ALL: 12, CONTACT_TO: 'us@example.com' },
     d1Databases: ['DB'],
@@ -59,8 +60,16 @@ test('a message is saved and emailed, ready to reply to', async () => {
   assert.equal(mail.to, 'us@example.com');
   assert.equal(mail.replyTo, 'ada@example.com');
   assert.equal(mail.subject, 'Message from Ada Lovelace');
-  assert.match(mail.text, /^Hëllo 👋\n\nTwo lines\.\n\nAda Lovelace\nada@example\.com/);
+  assert.match(mail.text, /^Ada Lovelace\nada@example\.com\n\nHëllo 👋\n\nTwo lines\.\n\nSent \w+, \w+ \d+/);
+  assert.ok(mail.html.includes('Hëllo 👋<br><br>Two lines.'));
   assert.ok(!(await saved())[0].visitor.includes('203.0.113'));
+});
+
+test('nothing typed in the form can add to the page of the email', async () => {
+  await post(note({ name: '<b>Ada</b>', message: 'A <script>alert(1)</script> & a "quote" <img src=x>' }));
+  await until(async () => (await sent()).length);
+  const [mail] = await sent();
+  assert.ok(!/<script|<b>|<img src=x/.test(mail.html));
 });
 
 test('sending the same message twice keeps one', async () => {

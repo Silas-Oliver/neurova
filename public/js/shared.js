@@ -5684,34 +5684,15 @@ window.Neurova.home = (function(){
   }
 
   // ---------------- contact form ----------------
-  // Lives in this IIFE because it needs db, withTimeout and NETWORK_TIMEOUT_MS, which
-  // are all scoped here. Writes to a top-level 'messages' collection, not under a user,
-  // because the whole point is that someone without an account can reach us.
-  // Public by design -- it identifies the form, not the inbox. The destination address
-  // lives in the Web3Forms dashboard, so it can be changed without touching this file,
-  // and there is still no address on the page for a scraper to take.
-  const WEB3FORMS_KEY = 'a970554d-9d63-47de-8dac-36da1bac54e0';
-
-  async function emailContactMessage(name, email, message){
-    const res = await fetch('https://api.web3forms.com/submit', {
+  // Our own server takes the message, saves it and emails it to us: server/contact. It also
+  // limits how many one visitor may send, which nothing in this file could.
+  async function sendContactMessage(note){
+    const res = await fetch(window.NEUROVA_CONTACT_URL, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-      // Deliberately no subject or from_name here. Web3Forms lets the request override
-      // the dashboard, so sending them from code silently wins over whatever is set
-      // under Email Configuration and makes those fields look broken. Leaving them out
-      // keeps the subject and sender name editable in the dashboard, with no deploy.
-      body: JSON.stringify({
-        access_key: WEB3FORMS_KEY,
-        name: name,
-        email: email,
-        message: message
-      })
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(note)
     });
-    // A 200 with success:false is still a failure -- the key could be wrong or the
-    // monthly quota spent, and neither shows up as a bad status code.
-    const data = await res.json().catch(() => ({}));
-    if(!res.ok || data.success === false) throw new Error(data.message || ('HTTP ' + res.status));
-    return data;
+    if(!res.ok) throw Object.assign(new Error('Contact server answered ' + res.status), { status: res.status });
   }
 
   const contactForm = document.getElementById('contactForm');
@@ -5724,8 +5705,8 @@ window.Neurova.home = (function(){
     const submitBtn = document.getElementById('contactSubmit');
     const MAX_MESSAGE = 2000;
     let sending = false;
-    // The record for the message last tried. A write that timed out may still be queued and
-    // arrive later, so trying the same message again has to land on the same record.
+    // The message last tried and the id it went under. One that timed out may still have
+    // arrived, so trying the same message again has to count as the same one.
     let draft = null;
 
     function setStatus(text, kind){
@@ -5776,7 +5757,7 @@ window.Neurova.home = (function(){
 
       if(!name) return fail('Add your name, so it is clear who this is from.', nameEl);
       // The browser's own check catches the slips, such as two dots; the pattern asks for a full domain.
-      if(!emailEl.checkValidity() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fail('That email address does not look right, and a reply would not reach you.', emailEl);
+      if(!emailEl.checkValidity() || !/^[^\s@<>",;]+@[^\s@<>",;]+\.[^\s@<>",;]+$/.test(email)) return fail('That email address does not look right, and a reply would not reach you.', emailEl);
       if(!message) return fail('Write a message first.', msgEl);
       if(message.length > MAX_MESSAGE) return fail(`Keep it under ${MAX_MESSAGE.toLocaleString()} characters. This one is ${message.length.toLocaleString()}.`, msgEl);
       if(message.length < 10) return fail('Add a bit more than that — a sentence or two is plenty.', msgEl);
@@ -5787,33 +5768,17 @@ window.Neurova.home = (function(){
       submitBtn.setAttribute('aria-disabled', 'true');
       submitBtn.textContent = 'Sending…';
 
-      // Two independent routes, tried together rather than one after the other.
-      // Firestore is the durable copy -- it survives a spent email quota or an outage
-      // at Web3Forms. The email is the part that actually gets noticed. Either one
-      // landing means the message is not lost, so this only reports failure when both
-      // fail. Running them in parallel also means one slow route cannot delay the other.
       const text = JSON.stringify([name, email, message]);
-      if(db && (!draft || draft.text !== text)) draft = { text, ref: db.collection('messages').doc() };
-      const store = db
-        ? withTimeout(draft.ref.set({
-            name: name,
-            email: email,
-            message: message,
-            at: firebase.firestore.FieldValue.serverTimestamp()
-          }), NETWORK_TIMEOUT_MS)
-        : Promise.reject(new Error('Firestore unavailable'));
-      const mail = withTimeout(emailContactMessage(name, email, message), NETWORK_TIMEOUT_MS);
-
-      const [storeResult, mailResult] = await Promise.allSettled([store, mail]);
-      if(storeResult.status === 'rejected') console.error('Contact message not saved:', storeResult.reason);
-      if(mailResult.status === 'rejected') console.error('Contact message not emailed:', mailResult.reason);
-
-      if(storeResult.status === 'rejected' && mailResult.status === 'rejected'){
-        setStatus('That did not send. Check your connection and try again.', 'err');
-      } else {
+      try{
+        if(!draft || draft.text !== text) draft = { text, id: crypto.randomUUID() };
+        await withTimeout(sendContactMessage({ id: draft.id, name, email, message }), NETWORK_TIMEOUT_MS);
         contactForm.reset();
         draft = null;
         setStatus('Sent. Every message is read directly, and a reply will go to the address you gave.', 'ok');
+      }catch(err){
+        console.error('Contact message not sent:', err);
+        setStatus(err.status === 429 ? 'You have reached today\'s message limit. Try again tomorrow.'
+          : 'That did not send. Check your connection and try again.', 'err');
       }
 
       sending = false;

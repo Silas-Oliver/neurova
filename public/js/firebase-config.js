@@ -14,3 +14,6 @@ window.NEUROVA_FIREBASE_CONFIG = {
 // The address of our own password reset email sender, server/reset-email. If it is
 // empty or cannot be reached, Firebase sends its standard email.
 window.NEUROVA_RESET_URL = 'https://neurova-reset-email.silastian522.workers.dev';
+
+// The address of our own contact form server, server/contact.
+window.NEUROVA_CONTACT_URL = 'https://neurova-contact.silastian522.workers.dev';

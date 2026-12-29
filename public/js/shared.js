@@ -584,6 +584,7 @@ window.Neurova.home = (function(){
   function syncControls(){
     const on = !!link && !starting, busy = calibrating || testing || !!recovery || strayTest;
     const enable = (ids, ok) => ids.forEach(id => { document.getElementById(id).disabled = !ok; });
+    if(on) loadHand();   // well before the recovery test can be opened
     enable(['enterMenuBtn', 'goCalibrateBtn', 'goFlexBtn', 'goEmgDebugBtn'], on);
     enable(['goTestBtn', 'goRecoveryBtn'], on && calibrationDone);
     enable(['runCalibrateBtn'], on && !testing && !strayTest);
@@ -2693,41 +2694,45 @@ window.Neurova.home = (function(){
   function loadHand(){
     if(handLoading) return;
     handLoading = true;
-    const sheet = new Image();
-    sheet.src = HAND.src;
-    // Cut up once, beforehand, so that nothing is decoded or scaled while the hand moves.
-    sheet.decode().then(() => Promise.all(Array.from({ length: HAND.last + 1 }, (_, i) =>
-      createImageBitmap(sheet, (i % HAND.perRow) * HAND.w, Math.floor(i / HAND.perRow) * HAND.h, HAND.w, HAND.h)))).then(pictures => {
-      handPictures = pictures;
-      handAt.forEach((closed, el) => drawHand(el, closed));
-    }).catch(() => { handLoading = false; });
+    // The sheet is opened once and then cut from that. Cutting from an <img> opens the whole
+    // sheet again for every picture, which froze the page for seconds.
+    fetch(HAND.src).then(r => r.blob()).then(file => createImageBitmap(file)).then(sheet =>
+      Promise.all(Array.from({ length: HAND.last + 1 }, (_, i) =>
+        createImageBitmap(sheet, (i % HAND.perRow) * HAND.w, Math.floor(i / HAND.perRow) * HAND.h, HAND.w, HAND.h))).then(pictures => {
+        sheet.close();
+        handPictures = pictures;
+        handAt.forEach((closed, el) => drawHand(el, closed));
+        if(appState === 'RECOVERY') enterHand();
+      })).catch(() => { handLoading = false; });
   }
-  // Between two pictures it shows a mix of both, so a movement has no steps in it.
+  // One whole picture at a time. Mixing two leaves a ghost of a finger beside each finger.
   function drawHand(el, closed){
     handAt.set(el, closed);
     if(!handPictures){ if(appState === 'RECOVERY') loadHand(); return; }
-    const at = closed * HAND.last, i = Math.min(HAND.last, Math.floor(at + 0.01)), mix = Math.max(0, at - i), pen = el.getContext('2d');
+    const pen = el.getContext('2d');
     pen.clearRect(0, 0, el.width, el.height);
     pen.imageSmoothingQuality = 'high';
-    pen.globalCompositeOperation = 'lighter';
-    [[i, 1 - mix], [i + 1, mix]].forEach(([n, share]) => {
-      if(share < 0.01) return;
-      pen.globalAlpha = share;
-      pen.drawImage(handPictures[n], 0, 0, el.width, el.height);
-    });
+    pen.drawImage(handPictures[Math.round(closed * HAND.last)], 0, 0, el.width, el.height);
   }
-  // Speeds up and slows down as a real hand does, and always stops on a whole picture.
+  // As quick as a real hand answering the cue: under half a second from resting to a fist.
   function moveHand(el, closed){
     const to = Math.round(Math.max(0, Math.min(1, closed)) * HAND.last) / HAND.last;
-    const from = handAt.has(el) ? handAt.get(el) : to, start = performance.now(), ms = 450 + 650 * Math.abs(to - from);
+    const from = handAt.has(el) ? handAt.get(el) : to, start = performance.now(), ms = 200 + 300 * Math.abs(to - from);
     cancelAnimationFrame(handMove.get(el));
     if(prefersReducedMotion || from === to){ drawHand(el, to); return; }
     const step = now => {
       const t = Math.min(1, Math.max(0, now - start) / ms);
-      drawHand(el, t < 1 ? from + (to - from) * t * t * t * (10 - 15 * t + 6 * t * t) : to);
+      drawHand(el, t < 1 ? from + (to - from) * t * t * (3 - 2 * t) : to);
       if(t < 1) handMove.set(el, requestAnimationFrame(step));
     };
     handMove.set(el, requestAnimationFrame(step));
+  }
+  // Rises into place as its screen opens, landing as the page finishes scrolling to it.
+  function enterHand(){
+    if(!handPictures) return;
+    document.getElementById('recoveryPose').animate(prefersReducedMotion ? [{ opacity: 0 }, { opacity: 1 }]
+      : [{ opacity: 0, transform: 'translateY(44px)' }, { opacity: 1, offset: 0.4 }, { opacity: 1, transform: 'none' }],
+      { duration: prefersReducedMotion ? 200 : 420, delay: 80, fill: 'backwards', easing: 'cubic-bezier(0.2, 0.8, 0.3, 1)' });
   }
 
   // The healthy hand sits at four fifths of the height, which leaves room for a better try.
@@ -2835,6 +2840,7 @@ window.Neurova.home = (function(){
     goTo('RECOVERY');
     recoveryShown = null;
     renderRecovery();
+    enterHand();
     showRecoveryStage();
   });
   document.getElementById('runRecoveryBtn').addEventListener('click', () => {

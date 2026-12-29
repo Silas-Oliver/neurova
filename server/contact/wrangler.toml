@@ -19,7 +19,7 @@ crons = ["7 * * * *"]
 [[d1_databases]]
 binding = "DB"
 database_name = "neurova-contact"
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "a1dfb81d-01e1-4cdf-8962-3746e85bec3c"
 
 # Cloudflare's own sending. It costs nothing to an address verified under Email Routing.
 [[send_email]]

@@ -59,10 +59,19 @@ test('a message is saved and emailed, ready to reply to', async () => {
   const [mail] = await sent();
   assert.equal(mail.to, 'us@example.com');
   assert.equal(mail.replyTo, 'ada@example.com');
-  assert.equal(mail.subject, 'Message from Ada Lovelace');
+  assert.equal(mail.subject, 'Neurova | New Message');
+  assert.ok(mail.html.includes('>Ada Lovelace</h1>'));
   assert.match(mail.text, /^Ada Lovelace\nada@example\.com\n\nHëllo 👋\n\nTwo lines\.\n\nSent \w+, \w+ \d+/);
   assert.ok(mail.html.includes('Hëllo 👋<br><br>Two lines.'));
   assert.ok(!(await saved())[0].visitor.includes('203.0.113'));
+});
+
+test('what comes from the clinic site says so in the subject', async () => {
+  const messages = ['Clinician message\n\nRole: Hand therapist\nClinic: Riverside\n\nHello there.', 'Therapist license to check\n\nName: Ada Lovelace', 'A question about the Clinician message form.'];
+  for (const [i, message] of messages.entries()) await post(note({ id: `00000000-0000-4000-8000-00000000000${i}`, message }));
+  await until(async () => (await sent()).length === 3);
+  const subjects = (await sent()).map(mail => mail.subject).sort();
+  assert.deepEqual(subjects, ['Neurova for Clinics | New Message', 'Neurova for Clinics | New Message', 'Neurova | New Message']);
 });
 
 test('nothing typed in the form can add to the page of the email', async () => {

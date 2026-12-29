@@ -5,19 +5,22 @@ const safe = value => value.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const FONT = "font-family:'IBM Plex Sans',-apple-system,'Segoe UI',Helvetica,Arial,sans-serif;";
 const when = at => new Date(at).toLocaleString('en-US', { timeZone: 'America/New_York', weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
-export const subject = ({ name }) => `Message from ${name}`;
+// The clinic site heads what it sends with one of these lines (clinics/src). They are read here,
+// and not the address it came from, because the hourly run has only the saved message to go by.
+const FROM_CLINICS = /^(Clinician message|Therapist license to check)\r?\n/;
+export const subject = ({ message }) => `${FROM_CLINICS.test(message) ? 'Neurova for Clinics' : 'Neurova'} | New Message`;
 
-// The message goes first and unseen, so the inbox shows it beside the subject.
+// The name and the message go first and unseen, so the inbox shows them beside the subject.
 export const html = ({ name, email, message, at }) => `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width">
 <meta name="color-scheme" content="light">
-<title>${safe(subject({ name }))}</title>
+<title>${safe(subject({ message }))}</title>
 </head>
 <body style="margin:0;padding:0;background:#f4f6f4;">
-<div style="display:none;max-height:0;overflow:hidden;">${safe(message.slice(0, 140))}</div>
+<div style="display:none;max-height:0;overflow:hidden;">${safe(`${name}: ${message.slice(0, 140)}`)}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f4f6f4;">
 <tr><td align="center" style="padding:40px 16px;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">

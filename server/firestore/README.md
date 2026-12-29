@@ -5,7 +5,7 @@ record may look like. The browser talks to the database directly, so these rules
 protects it.
 
 `rules.test.js` tries them against a pretend database, with the same saves the site makes. GitHub
-runs it whenever something in this folder changes. To run it here (needs Java 21):
+runs it whenever something in this folder changes. To run it here (needs Java 25):
 
 ```bash
 npm ci && npm test

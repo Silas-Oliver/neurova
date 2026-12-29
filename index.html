@@ -13,7 +13,7 @@
      walks the head in order, and this used to sit fifteenth, behind eight icons, the
      manifest and an external font sheet. It is the one file the page cannot be read
      without; the icons can wait. -->
-<link rel="stylesheet" href="/css/shared.css?v=20261228-133">
+<link rel="stylesheet" href="/css/shared.css?v=20261228-135">
 <meta name="description" content="Neurova builds instruments that make nerve recovery visible. The Reach glove measures signal strength and logs every session.">
 <!-- Canonical points at the root. The site also answers at /index.html, and a query on
      either address is one more copy to a search engine. One canonical URL collapses all
@@ -256,7 +256,7 @@
           <!-- CALIBRATE -->
           <div class="screen" data-screen="CALIBRATE">
             <h2 class="screen-title" tabindex="-1">Calibrate</h2>
-            <p class="screen-sub">Place the electrodes using your best, firmest contact, then run the calibration. This captures <em>your</em> personal baseline — skin conductivity varies from person to person, so the contact test judges you against your own skin, not a fixed number.</p>
+            <p class="screen-sub">Sets what good contact looks like on <em>your</em> skin. Every contact test is judged against it.</p>
             <div class="placement-steps">
               <div><b>01</b> Clean the skin — wipe away oil or sweat</div>
               <div><b>02</b> Place along the muscle, not a tendon or bone</div>
@@ -299,7 +299,12 @@
           <!-- CONTACT_TEST -->
           <div class="screen" data-screen="CONTACT_TEST">
             <h2 class="screen-title" tabindex="-1">Contact test</h2>
-            <p class="screen-sub">Place the electrodes, then run the test to get a verdict on this placement.</p>
+            <p class="screen-sub">Shows how well the electrodes are sitting right now.</p>
+            <div class="placement-steps is-three">
+              <div><b>01</b> Seat the electrodes on bare skin</div>
+              <div><b>02</b> Press Run test</div>
+              <div><b>03</b> Hold still until it finishes</div>
+            </div>
             <div class="meter-row">
               <div class="meter-panel">
                 <div class="result-icon" id="testIcon">—</div>
@@ -339,40 +344,48 @@
           <div class="screen" data-screen="RECOVERY">
             <h2 class="screen-title" tabindex="-1">Recovery test</h2>
             <p class="screen-sub">Clench and bend on cue for about a minute. Your injured hand is scored against your healthy one, which you only measure once.</p>
-            <div class="placement-steps" id="recoverySetup">
-              <div><b>01</b> Use the same muscle on both hands</div>
-              <div><b>02</b> Use the same finger for the flex strip</div>
-              <div><b>03</b> Use the same pads and sensor gain every time</div>
-              <div><b>04</b> Squeeze and bend as far as is comfortable</div>
-            </div>
-            <div class="meter-row">
-              <div class="meter-panel">
-                <div class="recovery-run" id="recoveryRun">
-                  <div class="meter-ring">
-                    <svg viewBox="0 0 120 120" width="120" height="120" aria-hidden="true">
-                      <circle cx="60" cy="60" r="52" class="ring-track"/>
-                      <circle cx="60" cy="60" r="52" class="ring-progress" id="recoveryRing"/>
-                    </svg>
-                    <div class="meter-ring-label"><div class="meter-value mono" id="recoveryCount" aria-hidden="true">—</div></div>
+            <ol class="rec-hands">
+              <li id="recoveryHealthy"><b>Healthy hand</b><span id="recoveryHealthyNote">Once</span></li>
+              <li id="recoveryInjured"><b>Injured hand</b><span>Every test</span></li>
+            </ol>
+            <div class="rec-stage">
+              <div class="rec-now">
+                <canvas class="rec-hand" id="recoveryPose" width="430" height="559" aria-hidden="true"></canvas>
+                <div class="rec-say" role="status">
+                  <p class="rec-cue" id="recoveryCue">Ready</p>
+                  <p class="rec-do" id="recoveryDo"></p>
+                </div>
+                <div class="rec-count" id="recoveryCount" aria-hidden="true"></div>
+                <div class="rec-results" id="recoveryResults" hidden>
+                  <div class="rec-result is-muscle"><span>Muscle</span><b id="recoveryMuscle"></b></div>
+                  <div class="rec-result is-bend"><span>Movement</span><b id="recoveryMovement"></b></div>
+                </div>
+              </div>
+              <div class="rec-views" id="recoveryViews" hidden>
+                <figure class="rec-view">
+                  <figcaption>How far it closes</figcaption>
+                  <div class="rec-pair">
+                    <div><canvas class="rec-hand" id="recoveryHandHealthy" width="272" height="354" aria-hidden="true"></canvas><span>Healthy</span></div>
+                    <div><canvas class="rec-hand" id="recoveryHandInjured" width="272" height="354" aria-hidden="true"></canvas><span>Injured</span></div>
                   </div>
-                  <div class="recovery-cue" id="recoveryCue" role="status">Ready</div>
-                  <div class="recovery-rounds" id="recoveryRounds" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
-                </div>
-                <div class="recovery-bars" id="recoveryBars" hidden>
-                  <div class="recovery-bar"><span>Muscle</span><b id="recoveryMuscle">—</b><div class="recovery-track"><i id="recoveryMuscleFill"></i></div></div>
-                  <div class="recovery-bar"><span>Movement</span><b id="recoveryMovement">—</b><div class="recovery-track"><i id="recoveryMovementFill"></i></div></div>
-                  <p class="recovery-scale mono">Full bar = healthy hand</p>
-                </div>
+                </figure>
+                <figure class="rec-view">
+                  <figcaption>Each clench</figcaption>
+                  <div class="rec-tries" id="recoveryTries"></div>
+                </figure>
+                <figure class="rec-view">
+                  <figcaption>Over time</figcaption>
+                  <svg class="rec-time" id="recoveryTime" viewBox="0 0 320 190"></svg>
+                </figure>
               </div>
-              <div class="meter-side">
-                <div class="verdict-label" id="recoveryHand">HEALTHY HAND</div>
-                <div role="status">
-                  <div class="verdict-text" id="recoveryStatus" style="--accent: var(--muted);">Idle</div>
-                  <div class="summary-text" id="recoverySummary"></div>
-                </div>
-                <div class="stat-pills" id="recoveryPills"></div>
+              <div class="rec-strip" aria-hidden="true">
+                <div class="rec-zones" id="recoveryZones"></div>
+                <span class="rec-lane is-muscle">Muscle</span><span class="rec-lane is-bend">Bend</span>
+                <svg viewBox="0 0 1000 100" preserveAspectRatio="none"><path class="is-muscle" id="recoveryEmgTrace"/><path class="is-bend" id="recoveryFlexTrace"/></svg>
+                <i class="rec-head" id="recoveryHead" hidden></i>
               </div>
             </div>
+            <p class="rec-same" id="recoverySetup"><b>Same on both hands:</b> muscle, finger, pads and sensor gain.</p>
             <div class="screen-actions">
               <button class="btn btn-primary" id="runRecoveryBtn">Start</button>
               <button class="btn btn-ghost" id="redoHealthyBtn" hidden>Redo healthy hand</button>
@@ -383,7 +396,12 @@
           <!-- EMG_DEBUG (no verdict, nothing logged) -->
           <div class="screen" data-screen="EMG_DEBUG">
             <h2 class="screen-title" tabindex="-1">EMG live view</h2>
-            <p class="screen-sub">Stay relaxed for a 10-second baseline capture first, then the plot switches to a fixed scale and watches for the moment the signal starts climbing sharply — the onset of a movement, not how high it gets. Faint line is raw; bright line is smoothed; dashed line is your baseline. The smoothed line turns green for as long as the glove judges you to be contracting. Nothing here is saved or scored.</p>
+            <p class="screen-sub">Watch the muscle work. Nothing here is saved or scored.</p>
+            <div class="placement-steps is-three">
+              <div><b>01</b> Relax and capture a baseline</div>
+              <div><b>02</b> Clench, then let go</div>
+              <div><b>03</b> Green means it sees you contract</div>
+            </div>
             <div class="scope emg-scope">
               <div class="scope-head">
                 <span class="scope-label">EMG LIVE</span>
@@ -407,7 +425,12 @@
 
           <div class="screen" data-screen="FLEX">
             <h2 class="screen-title" tabindex="-1">Flex sensor</h2>
-            <p class="screen-sub">The strip's resistance changes as the joint bends, but the raw number depends entirely on how it is sitting on the finger that day — so it means nothing until it is calibrated against your own range. Capture your hand open, then your hand closed, and everything after is reported as a percentage of that range. 0% is flat, 100% is fully closed.</p>
+            <p class="screen-sub">Shows how far the finger bends, from 0% flat to 100% closed.</p>
+            <div class="placement-steps is-three">
+              <div><b>01</b> Open your hand and capture it</div>
+              <div><b>02</b> Make a fist and capture it</div>
+              <div><b>03</b> Start the live view and bend</div>
+            </div>
             <div class="scope emg-scope">
               <div class="scope-head">
                 <span class="scope-label">FLEX LIVE</span>
@@ -656,8 +679,8 @@
 <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-<script defer src="/js/firebase-config.js?v=20261228-133"></script>
-<script defer src="/js/shared.js?v=20261228-133"></script>
+<script defer src="/js/firebase-config.js?v=20261228-135"></script>
+<script defer src="/js/shared.js?v=20261228-135"></script>
 
 </body>
 </html>

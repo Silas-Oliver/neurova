@@ -172,3 +172,27 @@ thrown away. Line art reads better at that size than any render would.
 The electrode standoff found on 3 October changes the glove's surface -- the
 electrodes have to stand proud of the fabric rather than sit flush, which is
 visible geometry. Settle the mounting first, or expect to rebuild the shell.
+
+## The hand on the recovery test
+
+`hand/` is separate from the scripts above. It holds everything needed to make the left hand
+that opens and closes on the recovery test: palm up, in a green sleeve that runs up the
+forearm and stops at the second knuckle of each finger.
+
+| File | What it is |
+|---|---|
+| `base.json.gz` | the left hand and forearm of the MakeHuman base mesh, with its joints and bone weights (CC0) |
+| `hand.npz` | that mesh fitted to published adult averages, with its thumb and finger joints modelled, and how skin and muscle move in each of the 51 poses |
+| `motion.py` | the joint angles of the 51 poses, one for every 2 % of bend, from open (1) to a fist (51) |
+| `look.py` | the sleeve, skin, nails and light; renders one pose |
+| `frames.sh` | renders all 51 |
+| `pack.html` | joins them into the file the site uses |
+
+The proportions come from hand surveys (Greiner 1991, Garrett 1970) and X-ray bone lengths
+(Buryanov and Kotiuk 2010). The fist lies between a tight grip measured by CT (Shimawaki 2019)
+and the full bend of a finger. The three joints of every finger add up to exactly the share of
+bend a pose stands for, so pose 26 is a finger half bent.
+
+To render it again, run `hand/frames.sh` with a folder for the pictures, open `hand/pack.html` in
+Chrome, choose the 51 pictures, and move the download into `public/img`. The site uses
+`hand-poses.webp` everywhere the hand appears. It holds the frames eight to a row.

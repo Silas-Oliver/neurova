@@ -461,7 +461,7 @@
     letter-spacing:0.08em; color:var(--primary); margin-bottom:7px;
   }
 
-  .placement-steps[hidden]{display:none;}
+  .rec-same[hidden]{visibility:hidden; display:block;}
   .menu-option-wide{grid-column:1 / -1;}
   .menu-option-aside{
     width:100%; margin-top:14px;
@@ -486,8 +486,10 @@
     background:#fbfcfb; border:1px solid var(--line); border-radius:var(--radius);
     padding:16px 20px; margin-top:20px; font-size:13px; color:var(--muted);
   }
+  .placement-steps + .scope{margin-top:20px;}
+  .placement-steps.is-three{grid-template-columns:repeat(3,1fr);}
   .placement-steps b{color:var(--primary); font-family:'IBM Plex Mono', monospace; margin-right:8px;}
-  @media (max-width: 640px){ .placement-steps{grid-template-columns:1fr;} }
+  @media (max-width: 860px){ .placement-steps, .placement-steps.is-three{grid-template-columns:1fr;} }
 
   /* calibration ring */
   .meter-ring{position:relative; width:120px; height:120px;}
@@ -525,25 +527,128 @@
     text-align:center; line-height:1.3; white-space:nowrap;
   }
 
-  /* recovery test: what to do now, then both results against the healthy hand */
-  .recovery-run{display:flex; flex-direction:column; align-items:center; gap:14px;}
-  .recovery-cue{
-    font-family:'Space Grotesk', sans-serif; font-size:30px; font-weight:700; letter-spacing:-0.02em;
-    line-height:1.15; min-height:35px; color:#a9c4ba; text-align:center;
+  /* ---------- recovery test ----------
+     One dark stage that answers three questions from arm's length: what the hand should be
+     doing (drawn), for how long (counted), and what comes next (the strip, which is the whole
+     routine laid out in time, with both signals drawn over it as they come in). Green is the
+     muscle and amber is the bend everywhere on it, including the strip on the finger. */
+  .rec-hands{list-style:none; display:grid; grid-template-columns:1fr 1fr; margin:0 0 14px; padding:0; gap:14px;}
+  .rec-hands li{
+    display:flex; align-items:center; gap:10px; padding:13px 18px; font-size:15px;
+    border:1px solid var(--line); border-radius:14px; color:var(--muted);
+    transition:border-color var(--dur-page) var(--ease), background var(--dur-page) var(--ease);
   }
-  .recovery-cue.is-act{color:#8fe0b4;}
-  .recovery-run .ring-progress{stroke:#5f7f75; transition:none;}
-  .recovery-run.is-act .ring-progress{stroke:#5fbf8f;}
-  .recovery-rounds{display:flex; gap:8px;}
-  .recovery-rounds i{width:9px; height:9px; border-radius:50%; background:rgba(255,255,255,0.14);}
-  .recovery-rounds i.is-done{background:#5fbf8f;}
-  .recovery-bars{width:100%; max-width:264px; display:flex; flex-direction:column; gap:20px;}
-  .recovery-run[hidden], .recovery-bars[hidden]{display:none;}
-  .recovery-bar{display:grid; grid-template-columns:1fr auto; align-items:baseline; row-gap:8px; color:#a9c4ba; font-size:14px;}
-  .recovery-bar b{font-family:'Space Grotesk', sans-serif; font-size:30px; line-height:1; color:#f3faf7; font-variant-numeric:tabular-nums;}
-  .recovery-track{grid-column:1 / -1; height:10px; border-radius:5px; background:rgba(255,255,255,0.12); overflow:hidden;}
-  .recovery-track i{display:block; height:100%; width:0; border-radius:5px; background:#5fbf8f; transition:width var(--dur-land) var(--ease);}
-  .recovery-scale{margin:0; font-size:11px; color:#a9c4ba;}
+  .rec-hands li::before{
+    content:""; flex:none; width:12px; height:12px; border-radius:50%; border:2px solid var(--line-strong);
+    transition:border-color var(--dur-page) var(--ease), background var(--dur-page) var(--ease);
+  }
+  .rec-hands b{font-weight:600;}
+  .rec-hands span{margin-left:auto; font-size:13px;}
+  .rec-hands .is-current{border-color:var(--primary); background:#f1f7f4; color:var(--ink);}
+  .rec-hands .is-current::before{border-color:var(--primary);}
+  .rec-hands .is-done::before{
+    width:18px; height:18px; margin:-3px; border:0;
+    background:var(--primary) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 9.4l2.7 2.6L13 6.6'/%3E%3C/svg%3E") center/18px;
+  }
+
+  .rec-stage{--rec-muscle:#5fcf98; --rec-bend:#e9b872; background:#10211d; color:#eaf6f1; border-radius:22px; overflow:hidden; scroll-margin:84px 0 110px;}
+  .rec-now{display:flex; align-items:center; gap:36px; min-height:300px; padding:10px 36px 10px 28px;}
+  .rec-stage.is-result .rec-now{min-height:0; padding:28px 36px 26px;}
+  .rec-hand[hidden], .rec-views[hidden], .rec-results[hidden], .rec-count[hidden]{display:none;}
+  .rec-say{flex:1; min-width:0;}
+  .rec-cue{
+    margin:0; font-family:'Space Grotesk', sans-serif; font-size:50px; font-weight:700; line-height:1.04;
+    letter-spacing:-0.035em; text-wrap:balance; transition:color var(--dur-press) var(--ease);
+  }
+  .rec-cue.is-said{font-size:32px; line-height:1.15; letter-spacing:-0.025em;}   /* a sentence, not an order */
+  .rec-cue.is-act{color:var(--rec-muscle);}
+  .rec-cue.is-bad{color:#f3a99e;}
+  .rec-do{margin:10px 0 0; font-size:17px; line-height:1.45; color:#b4cdc3; max-width:44ch; text-wrap:pretty;}
+  .rec-count{
+    flex:none; min-width:1.3ch; text-align:right; font-family:'Space Grotesk', sans-serif; font-size:96px; font-weight:500;
+    line-height:1; letter-spacing:-0.04em; font-variant-numeric:tabular-nums; color:#7fa396;
+  }
+  .rec-count.is-small{font-size:32px; letter-spacing:0;}
+
+  /* The hand, palm up. The script draws it. */
+  .rec-hand{display:block; flex:none; width:215px; aspect-ratio:10/13;}
+
+  .rec-strip{position:relative; height:172px; background:#0c1a17;}
+  .rec-zones{position:absolute; inset:0; display:flex;}
+  .rec-zone{min-width:0; padding-top:11px; display:flex; justify-content:center; font-size:12px; color:#8fafa3; white-space:nowrap;}
+  /* The word at each end is wider than its hold on a narrow window, so it spreads inwards. */
+  .rec-zone:first-child{justify-content:flex-start; padding-left:16px;}
+  .rec-zone:last-child{justify-content:flex-end; padding-right:16px;}
+  .rec-zone.is-clench{background:rgba(95,207,152,0.09);}
+  .rec-zone.is-now{color:#fff; font-weight:600;}
+  .rec-zone.is-clench.is-now{background:rgba(95,207,152,0.2);}
+  .rec-strip svg{position:absolute; left:0; right:0; top:38px; width:100%; height:122px;}
+  .rec-strip path{fill:none; stroke-width:2; stroke-linejoin:round; vector-effect:non-scaling-stroke;}
+  .rec-strip path.is-muscle{stroke:var(--rec-muscle);} .rec-strip path.is-bend{stroke:var(--rec-bend);}
+  .rec-lane{position:absolute; left:16px; font-size:12px; font-weight:600;}
+  .rec-lane.is-muscle{top:46px; color:var(--rec-muscle);} .rec-lane.is-bend{top:108px; color:var(--rec-bend);}
+  .rec-head{position:absolute; top:0; bottom:0; width:2px; margin-left:-1px; background:#eaf6f1;}
+  .rec-head[hidden]{display:none;}
+
+  .rec-results{flex:none; display:flex; gap:44px;}
+  .rec-result span{font-size:15px; font-weight:600;}
+  .rec-result.is-muscle{color:var(--rec-muscle);} .rec-result.is-bend{color:var(--rec-bend);}
+  .rec-result b{display:block; margin-top:2px; font-family:'Space Grotesk', sans-serif; font-size:60px; line-height:1.05; letter-spacing:-0.035em; color:#fff; font-variant-numeric:tabular-nums;}
+
+  .rec-views{display:grid; grid-template-columns:repeat(3,1fr); border-top:1px solid #20362f;}
+  .rec-view{margin:0; padding:20px 28px 22px; min-width:0; display:flex; flex-direction:column;}
+  .rec-view + .rec-view{border-left:1px solid #20362f;}
+  .rec-view figcaption{font-size:15px; font-weight:600; margin-bottom:14px;}
+  .rec-pair{display:flex; justify-content:space-around; gap:10px; margin:auto 0 0;}
+  .rec-pair > div{text-align:center; font-size:13px; color:#b4cdc3;}
+  .rec-pair .rec-hand{width:136px; margin:0 auto 4px;}
+  /* A pair of bars for each clench. The dashed line is the healthy hand, at 100%. */
+  .rec-tries{position:relative; flex:1; min-height:176px; display:flex; align-items:flex-end; gap:12px; padding:0 0 22px;}
+  .rec-try{flex:1; height:100%; display:flex; align-items:flex-end; gap:3px; position:relative; font-size:12px; color:#8fafa3;}
+  .rec-try i{flex:1; min-height:2px; border-radius:3px 3px 0 0;}
+  .rec-try i.is-muscle{background:var(--rec-muscle);} .rec-try i.is-bend{background:var(--rec-bend);}
+  .rec-try span{position:absolute; top:100%; left:0; right:0; margin-top:5px; text-align:center;}
+  .rec-whole{position:absolute; left:0; right:0; bottom:calc(22px + (100% - 22px) * 0.8); border-top:1px dashed rgba(234,246,241,0.5); font-size:12px; color:#b4cdc3;}
+  .rec-whole span{position:absolute; right:0; bottom:3px;}
+  .rec-time{display:block; width:100%; height:auto; margin-top:auto; overflow:visible;}
+  .rec-time text{font-size:12px; fill:#8fafa3;}
+  .rec-time path{fill:none; stroke-width:2.2; stroke-linejoin:round; stroke-linecap:round;}
+  .rec-time .is-muscle{stroke:var(--rec-muscle);} .rec-time .is-bend{stroke:var(--rec-bend);}
+  .rec-time circle{fill:#10211d; stroke-width:2.2;} .rec-time circle.is-muscle.is-now{fill:var(--rec-muscle);} .rec-time circle.is-bend.is-now{fill:var(--rec-bend);}
+  .rec-same{margin:16px 0 0; font-size:14px; color:var(--muted);}
+  .rec-same b{color:var(--ink); font-weight:600;}
+
+  @media (max-width: 1000px){
+    .rec-now{gap:24px; padding:10px 24px; min-height:256px;}
+    .rec-stage.is-result .rec-now{padding:22px 24px;}
+    .rec-hand{width:180px;}
+    .rec-view{padding:18px 16px 18px;} .rec-pair{gap:4px;} .rec-pair .rec-hand{width:104px;} .rec-tries{gap:8px;}
+    .rec-zone:first-child{padding-left:10px;} .rec-zone:last-child{padding-right:8px;} .rec-lane{left:10px;}
+    .rec-cue{font-size:38px;}
+    .rec-cue.is-said{font-size:26px;}
+    .rec-do{font-size:16px;}
+    .rec-count{font-size:68px;}
+    .rec-results{gap:26px;}
+    .rec-result b{font-size:46px;}
+    .rec-time text{font-size:16px;}
+  }
+  @media (max-width: 760px){
+    /* the words go under the hand, where a whole instruction fits on a line or two */
+    .rec-now{position:relative; flex-direction:column; align-items:stretch; gap:2px; padding:10px 20px 14px;}
+    .rec-hand{width:122px;}
+    .rec-now > .rec-hand{align-self:center;}
+    .rec-say{flex:none; min-height:74px;}
+    .rec-count{position:absolute; top:22px; right:20px;}
+    .rec-stage.is-result .rec-now{gap:16px;} .is-result .rec-say{min-height:0;}
+    .rec-views{grid-template-columns:1fr 1fr;}
+    .rec-view:last-child{grid-column:1 / -1; border-left:0; border-top:1px solid #20362f;}
+    .rec-time{max-width:420px;} .rec-time text{font-size:12px;}
+    .rec-zone span{display:none;}
+    .rec-hands{gap:8px;}
+    .rec-hands li{padding:11px 12px; flex-wrap:wrap; gap:4px 8px; font-size:14px;}
+    .rec-hands span{margin-left:20px; flex-basis:100%;}
+  }
+  @media (max-width: 350px){ .rec-say{min-height:97px;} }   /* the longest instruction takes two lines here */
 
   /* result stat pills, replaces raw serial text as the primary readout */
   .stat-pills{display:flex; gap:8px; flex-wrap:wrap; margin-top:16px;}
@@ -2001,11 +2106,11 @@
   /* Windows contrast themes drop every background colour. These are the marks that were
      drawn with nothing else. */
   @media (forced-colors:active){
-    .data-toolbar .btn[aria-pressed="true"], .quality-seg.active, .recovery-rounds i.is-done, .recovery-track i,
+    .data-toolbar .btn[aria-pressed="true"], .quality-seg.active, .rec-hands .is-done::before, .rec-try i,
     .ec-dot.active::before, .onboard-dot.is-current{
       forced-color-adjust:none; background:Highlight !important; color:HighlightText !important;
     }
-    .quality-seg, .ec-dot::before, .onboard-dot, .recovery-rounds i, .recovery-track{border:1px solid ButtonText;}
+    .quality-seg, .ec-dot::before, .onboard-dot, .rec-zone{border:1px solid ButtonText;}
     .btn{border:1px solid ButtonText !important;}
     /* The browser paints a plate behind each line of text, and in the tightly set headings
        the plate of one line covers the tails of the letters above it. */

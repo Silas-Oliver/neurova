@@ -1,0 +1,18 @@
+<!doctype html><meta charset="utf-8"><title>Pack the hand</title>
+<!-- Open in Chrome and choose the 51 pictures from frames.sh. Downloads the file for public/img. -->
+<input type="file" multiple accept="image/png"><script>
+document.querySelector('input').onchange = async e => {
+  const files = [...e.target.files].sort((a, b) => a.name.localeCompare(b.name)), w = 430, h = 559, perRow = 8;
+  if(files.length !== 51) return alert('Choose all 51 pictures.');
+  const pics = await Promise.all(files.map(f => createImageBitmap(f)));
+  const all = Object.assign(document.createElement('canvas'), { width: w * perRow, height: h * Math.ceil(files.length / perRow) });
+  pics.forEach((pic, i) => {
+    const one = Object.assign(document.createElement('canvas'), { width: w, height: h }), c = one.getContext('2d');
+    c.imageSmoothingQuality = 'high'; c.drawImage(pic, 0, 0, 860, 1118, 0, 0, w, h);
+    all.getContext('2d').drawImage(one, (i % perRow) * w, Math.floor(i / perRow) * h);
+  });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(await new Promise(done => all.toBlob(done, 'image/webp', 0.84)));
+  a.download = 'hand-poses.webp'; a.click();
+};
+</script>

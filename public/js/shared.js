@@ -2420,15 +2420,23 @@ window.Neurova.home = (function(){
     { key: 'flex', start: 'FLEX_STREAM_START', stop: 'FLEX_STREAM_STOP', everyMs: 60,
       read: line => { const s = parseFlexLive(line); return s && s.raw; } }
   ];
-  const CUES = { ready: 'Get ready', rest: 'Relax', clench: 'Clench', straight: 'Straighten' };
-  const HAND_NAME = { healthy: 'healthy hand', injured: 'injured hand' };
+  // What each hold is called, how to do it, and how far the drawn hand is closed.
+  const CUES = {
+    ready: ['Get ready', 'Palm up, hand open.', 0],
+    straight: ['Straighten', 'Open your hand completely.', 0],
+    rest: ['Relax', 'Let your hand go loose.', 0.22],
+    clench: ['Clench', 'Make as firm a fist as is comfortable.', 1]
+  };
+  // The strip under the cues leaves out the getting ready, which is not part of the routine.
+  const STRIP_FROM_MS = HOLDS[0][1];
+  const STRIP_MS = HOLDS.reduce((sum, [, ms]) => sum + ms, 0) - STRIP_FROM_MS;
 
   const EMG_TOP = 1015;            // the most the glove can read; a clench up here was cut off
   const EMG_REST_LIMIT = 400;      // the sensor rests low, so more than this is a fault
   const FLEX_LEAST_SPAN = 60;      // raw counts between straight and bent, as the glove itself asks for
   const FLEX_TOP = 1023;
 
-  let recoveryShown = null;        // { hand, title, kind, text, result } once one has ended
+  let recoveryShown = null;        // { title, kind, text, trace, result, tries } once one has ended
 
   const average = list => list.reduce((a, b) => a + b, 0) / list.length;
   const middle = list => list.slice().sort((a, b) => a - b)[Math.floor(list.length / 2)];
@@ -2462,7 +2470,7 @@ window.Neurova.home = (function(){
         ? 'The clench was stronger than the sensor can read. Turn its gain down a little and run it again.'
         : 'The clench was stronger than the sensor can read. Set its gain back to where it was for your healthy hand.' };
     }
-    const rises = clenches.map(c => average(c) - rest);
+    const rises = run.rises = clenches.map(c => average(c) - rest);
     const seen = rises.filter(r => r >= Math.max(5, 3 * noise)).length;
     if(run.hand === 'healthy' && seen < 4) return { problem: 'Only ' + seen + ' of 5 clenches stood out from rest. Move the pads onto the middle of the muscle and run it again.' };
     return { emgRise: Math.max(0, middle(rises)), emgRest: rest, emgNoise: noise, clenchesSeen: seen };
@@ -2472,10 +2480,11 @@ window.Neurova.home = (function(){
   // it is read through is the same for both hands, so it cancels out and is left out here.
   function scoreFinger(run){
     const straight = middle(heldSamples(run, 'straight', 'flex').flat());
-    const bent = middle(heldSamples(run, 'clench', 'flex').map(middle));
+    const bends = heldSamples(run, 'clench', 'flex').map(middle), bent = middle(bends);
     if(![straight, bent].every(raw => raw > 8 && raw < FLEX_TOP - 8)) return { problem: 'The flex strip isn\'t reading. Check its wires and run it again.' };
     if(run.hand === 'healthy' && straight - bent < FLEX_LEAST_SPAN) return { problem: 'The flex strip barely moved. Lay it along the top of the finger and run it again.' };
     const resistance = raw => (FLEX_TOP - raw) / raw;
+    run.spans = bends.map(raw => resistance(raw) - resistance(straight));
     return { flexSpan: Math.max(0, resistance(bent) - resistance(straight)), flexStraight: straight, flexBent: bent };
   }
 
@@ -2486,6 +2495,7 @@ window.Neurova.home = (function(){
     limitRecoverySilence();
     syncControls();
     renderRecovery();
+    showRecoveryStage();
     if(!await sendCommand('TEST') && recovery === run) failRecovery('No response from glove', NO_ANSWER);
   }
 
@@ -2508,7 +2518,7 @@ window.Neurova.home = (function(){
       if(/_LIVE:/i.test(line)) return;
       limitRecoverySilence();
       const sample = line.match(/^Sample (\d+)\/(\d+)/i);
-      if(sample) showRecoveryCue('Hold still', false, Number(sample[1]) / Number(sample[2]), sample[1] + '/' + sample[2]);
+      if(sample) document.getElementById('recoveryCount').textContent = sample[1] + '/' + sample[2];
       if(!result) return;
       recovery.contact = result;
       if(LEVEL_KIND[result.verdict] === 'good'){ startHolds(); return; }
@@ -2525,13 +2535,15 @@ window.Neurova.home = (function(){
       recovery.timer = setInterval(tickRecovery, 50);
       tickRecovery();
     }
+    recovery.trace[stream.key].push([performance.now() - recovery.startedAt - STRIP_FROM_MS, stream.read(line)]);
     const at = recoveryPhase();
     if(at && at.into >= HOLD_IGNORE_MS) recovery.samples[at.index][stream.key].push(stream.read(line));
   }
 
   async function startHolds(){
     const run = recovery;
-    Object.assign(run, { step: 'holds', startedAt: null, phase: 0, samples: HOLDS.map(() => ({ emg: [], flex: [] })) });
+    Object.assign(run, { step: 'holds', startedAt: null, phase: 0, samples: HOLDS.map(() => ({ emg: [], flex: [] })),
+      trace: { emg: [], flex: [] } });
     limitRecoverySilence();
     renderRecovery();
     for(const { start } of HOLD_STREAMS){
@@ -2568,9 +2580,15 @@ window.Neurova.home = (function(){
     if(recovery.cued !== index){
       recovery.cued = index;
       if(link.act) link.act(cue, recovery.hand);
-      showRecoveryRounds(HOLDS.slice(0, index).filter(([name]) => name === 'clench').length);
+      sayRecovery(CUES[cue][0], CUES[cue][1], cue === 'clench' ? 'is-act' : '');
+      moveHand(document.getElementById('recoveryPose'), CUES[cue][2]);
+      document.querySelectorAll('.rec-zone').forEach((zone, i) => zone.classList.toggle('is-now', i === index - 1));
     }
-    showRecoveryCue(CUES[cue], cue === 'clench', at.into / ms, String(Math.ceil((ms - at.into) / 1000)));
+    document.getElementById('recoveryCount').textContent = Math.ceil((ms - at.into) / 1000);
+    const head = document.getElementById('recoveryHead'), gone = performance.now() - recovery.startedAt - STRIP_FROM_MS;
+    head.hidden = gone < 0;
+    head.style.left = gone / STRIP_MS * 100 + '%';
+    drawRecoveryTraces(recovery.trace);
   }
 
   function finishHolds(){
@@ -2579,13 +2597,13 @@ window.Neurova.home = (function(){
     if(problem){ failRecovery('Run it again', problem); return; }
     endRecovery();
     const measured = Object.assign({}, muscle, finger);
-    if(run.hand === 'healthy') keepHealthyHand(measured);
+    if(run.hand === 'healthy') keepHealthyHand(run, measured);
     else keepRecovery(run, measured);
   }
 
-  function keepHealthyHand(measured){
-    const shown = recoveryShown = { hand: 'healthy', kind: 'good', title: 'Healthy hand measured',
-      text: 'That\'s the only time you need to. Move the glove to your injured hand, on the same muscle and finger.' };
+  function keepHealthyHand(run, measured){
+    const shown = recoveryShown = { kind: 'good', title: 'Healthy hand measured', trace: run.trace,
+      text: 'You won\'t need to do that again. Now put the glove on your injured hand, palm up.' };
     window.Neurova.saveHealthyHand(Object.assign({ takenAtMs: Date.now() }, measured), onSimulator()).then(saved => {
       if(saved || recoveryShown !== shown) return;
       shown.kind = 'warn';
@@ -2604,23 +2622,33 @@ window.Neurova.home = (function(){
       movementPercent: percent(measured.flexSpan, healthy.flexSpan),
       clenchesSeen: measured.clenchesSeen
     };
-    const shown = recoveryShown = { hand: 'injured', kind: 'good', title: 'Test complete', result,
-      text: 'Each figure is a share of your healthy hand.' };
+    const from = Date.now() - 1000, simulated = onSimulator();
+    const shown = recoveryShown = { kind: 'good', title: 'Test complete', trace: run.trace, result,
+      tries: { muscle: run.rises.map(r => percent(r, healthy.emgRise)), movement: run.spans.map(v => percent(v, healthy.flexSpan)) },
+      text: result.clenchesSeen < 5 ? 'Each figure is a share of your healthy hand. ' + result.clenchesSeen + ' of 5 clenches stood out from rest.'
+        : 'Each figure is a share of your healthy hand.' };
     // The healthy figures go with it, so a result can always be worked out again.
     logSessionIfPossible(Object.assign({ type: 'recovery' }, measured, result, {
       healthyEmgRise: healthy.emgRise, healthyFlexSpan: healthy.flexSpan, healthyTakenAtMs: healthy.takenAtMs,
-      contactVerdict: run.contact.verdict, avgResistanceOhms: run.contact.avgResistance, simulated: onSimulator()
+      contactVerdict: run.contact.verdict, avgResistanceOhms: run.contact.avgResistance, simulated
     }), () => {
       shown.text += ' ' + NOT_LOGGED;
       if(recoveryShown === shown) renderRecovery();
     });
     renderRecovery();
+    showRecoveryStage();
+    // The chart opens with this test on it, and the earlier ones join once they are read.
+    window.Neurova.loadSessions(200).then(rows => {
+      shown.past = (rows || []).filter(s => s.type === 'recovery' && s.atMs < from && !!s.simulated === simulated
+        && typeof s.musclePercent === 'number' && typeof s.movementPercent === 'number');
+      if(recoveryShown === shown) drawRecoveryTime(shown.past, result);
+    }, () => {});
   }
 
   function failRecovery(title, text){
-    const hand = recovery.hand;
+    const trace = recovery.trace;
     endRecovery();
-    recoveryShown = { hand, kind: 'bad', title, text };
+    recoveryShown = { kind: 'bad', title, text, trace };
     renderRecovery();
   }
 
@@ -2642,76 +2670,172 @@ window.Neurova.home = (function(){
     maybePushSavedBaseline();
   }
 
-  function showRecoveryCue(text, acting, fraction, count){
-    const cue = document.getElementById('recoveryCue');
-    if(cue.textContent !== text) cue.textContent = text;
-    cue.classList.toggle('is-act', acting);
-    document.getElementById('recoveryRun').classList.toggle('is-act', acting);
-    document.getElementById('recoveryRing').style.strokeDashoffset = String(RING_CIRC * (1 - Math.min(1, fraction)));
-    document.getElementById('recoveryCount').textContent = count;
+  // The cues and the button under them both have to be in view, before it starts and during it.
+  function showRecoveryStage(){
+    document.querySelector('.rec-stage').scrollIntoView({ block: 'nearest', behavior: prefersReducedMotion ? 'auto' : 'smooth' });
   }
-  function showRecoveryRounds(done){
-    document.querySelectorAll('#recoveryRounds i').forEach((dot, i) => dot.classList.toggle('is-done', i < done));
+
+  // The big line, the one under it, and what kind of thing is being said: an order to follow,
+  // an order to clench, or a sentence, which may be bad news.
+  function sayRecovery(cue, detail, kind){
+    const el = document.getElementById('recoveryCue'), text = document.getElementById('recoveryDo');
+    if(el.textContent !== cue) el.textContent = cue;
+    if(text.textContent !== detail) text.textContent = detail;
+    el.className = 'rec-cue ' + kind;
   }
+
+  // The hand, palm up. There is a picture for every fiftieth of the way from flat to a fist,
+  // counted as the strip on the finger counts it: the bend of all three joints together. So
+  // half way is a hand that is half bent, and a score of 60% is shown as 60%.
+  const HAND = { src: 'img/hand-poses.webp', last: 50, perRow: 8, w: 430, h: 559 };
+  const handAt = new Map(), handMove = new Map();
+  let handPictures = null, handLoading = false;
+  function loadHand(){
+    if(handLoading) return;
+    handLoading = true;
+    const sheet = new Image();
+    sheet.src = HAND.src;
+    // Cut up once, beforehand, so that nothing is decoded or scaled while the hand moves.
+    sheet.decode().then(() => Promise.all(Array.from({ length: HAND.last + 1 }, (_, i) =>
+      createImageBitmap(sheet, (i % HAND.perRow) * HAND.w, Math.floor(i / HAND.perRow) * HAND.h, HAND.w, HAND.h)))).then(pictures => {
+      handPictures = pictures;
+      handAt.forEach((closed, el) => drawHand(el, closed));
+    }).catch(() => { handLoading = false; });
+  }
+  // Between two pictures it shows a mix of both, so a movement has no steps in it.
+  function drawHand(el, closed){
+    handAt.set(el, closed);
+    if(!handPictures){ if(appState === 'RECOVERY') loadHand(); return; }
+    const at = closed * HAND.last, i = Math.min(HAND.last, Math.floor(at + 0.01)), mix = Math.max(0, at - i), pen = el.getContext('2d');
+    pen.clearRect(0, 0, el.width, el.height);
+    pen.imageSmoothingQuality = 'high';
+    pen.globalCompositeOperation = 'lighter';
+    [[i, 1 - mix], [i + 1, mix]].forEach(([n, share]) => {
+      if(share < 0.01) return;
+      pen.globalAlpha = share;
+      pen.drawImage(handPictures[n], 0, 0, el.width, el.height);
+    });
+  }
+  // Speeds up and slows down as a real hand does, and always stops on a whole picture.
+  function moveHand(el, closed){
+    const to = Math.round(Math.max(0, Math.min(1, closed)) * HAND.last) / HAND.last;
+    const from = handAt.has(el) ? handAt.get(el) : to, start = performance.now(), ms = 450 + 650 * Math.abs(to - from);
+    cancelAnimationFrame(handMove.get(el));
+    if(prefersReducedMotion || from === to){ drawHand(el, to); return; }
+    const step = now => {
+      const t = Math.min(1, Math.max(0, now - start) / ms);
+      drawHand(el, t < 1 ? from + (to - from) * t * t * t * (10 - 15 * t + 6 * t * t) : to);
+      if(t < 1) handMove.set(el, requestAnimationFrame(step));
+    };
+    handMove.set(el, requestAnimationFrame(step));
+  }
+
+  // The healthy hand sits at four fifths of the height, which leaves room for a better try.
+  function drawTries(tries){
+    const bar = (kind, percent) => '<i class="' + kind + '" style="height:' + Math.max(0, Math.min(100, percent * 0.8)) + '%"></i>';
+    document.getElementById('recoveryTries').innerHTML = '<div class="rec-whole"><span>Healthy hand</span></div>'
+      + tries.muscle.map((v, i) => '<div class="rec-try">' + bar('is-muscle', v) + bar('is-bend', tries.movement[i]) + '<span>' + (i + 1) + '</span></div>').join('');
+  }
+
+  // The last eight recovery tests with this one at the end.
+  function drawRecoveryTime(past, now){
+    const rows = past.slice(-7).concat({ musclePercent: now.musclePercent, movementPercent: now.movementPercent, atMs: Date.now() });
+    const top = Math.max(100, ...rows.flatMap(r => [r.musclePercent, r.movementPercent]));
+    const x = i => rows.length === 1 ? 176 : 48 + i * 256 / (rows.length - 1), y = v => 160 - v / top * 142;
+    const day = ms => new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+    const line = (key, kind) => (rows.length > 1 ? '<path class="' + kind + '" d="M' + rows.map((r, i) => x(i).toFixed(1) + ' ' + y(r[key]).toFixed(1)).join('L') + '"/>' : '')
+      + rows.map((r, i) => '<circle class="' + kind + (i === rows.length - 1 ? ' is-now' : '') + '" cx="' + x(i).toFixed(1) + '" cy="' + y(r[key]).toFixed(1) + '" r="4.5"/>').join('');
+    const svg = document.getElementById('recoveryTime');
+    svg.innerHTML = [0, 50, 100].map(v => '<line x1="38" x2="320" y1="' + y(v) + '" y2="' + y(v) + '" stroke="#eaf6f1" stroke-opacity="' + (v === 100 ? '.5" stroke-dasharray="4 3' : '.12') + '"/>'
+      + '<text x="30" y="' + (y(v) + 4) + '" text-anchor="end">' + v + '%</text>').join('')
+      + line('musclePercent', 'is-muscle') + line('movementPercent', 'is-bend')
+      + (rows.length > 1 ? '<text x="48" y="184" text-anchor="middle">' + day(rows[0].atMs) + '</text>' : '')
+      + '<text x="' + x(rows.length - 1) + '" y="184" text-anchor="middle">Today</text>';
+  }
+
+  // Both signals over the strip, muscle in the upper lane and bend in the lower. Each lane
+  // fits what has been seen so far, but never so tightly that resting noise fills it.
+  function drawRecoveryTraces(trace){
+    const path = (points, top, bottom, least, flip) => {
+      const inStrip = points.filter(([ms]) => ms >= 0);
+      if(inStrip.length < 2) return '';
+      const values = inStrip.map(([, v]) => flip ? -v : v);
+      const low = Math.min(...values), high = Math.max(...values, low + least);
+      let smooth = values[0];
+      return 'M' + inStrip.map(([ms], i) => {
+        smooth += (values[i] - smooth) * 0.4;
+        return (ms / STRIP_MS * 1000).toFixed(1) + ' ' + (bottom - (smooth - low) / (high - low) * (bottom - top)).toFixed(1);
+      }).join('L');
+    };
+    document.getElementById('recoveryEmgTrace').setAttribute('d', trace ? path(trace.emg, 4, 46, 60, false) : '');
+    document.getElementById('recoveryFlexTrace').setAttribute('d', trace ? path(trace.flex, 56, 98, FLEX_LEAST_SPAN, true) : '');
+  }
+
+  document.getElementById('recoveryZones').innerHTML = HOLDS.slice(1).map(([cue, ms]) =>
+    '<div class="rec-zone' + (cue === 'clench' ? ' is-clench' : '') + '" style="flex:' + ms + ' 0 0"><span>' + CUES[cue][0] + '</span></div>').join('');
 
   function renderRecovery(){
     const healthy = healthyHand(), shown = recoveryShown;
     const unread = !recovery && healthy === undefined;
     const unreachable = unread && !!window.Neurova.calibLoadFailed && window.Neurova.calibLoadFailed();
-    const hand = recovery ? recovery.hand : shown ? shown.hand : healthy ? 'injured' : 'healthy';
+    const hand = recovery ? recovery.hand : healthy ? 'injured' : 'healthy';
     const result = !recovery && shown && shown.result;
-    const set = (id, text) => { document.getElementById(id).textContent = text; };
+    const byId = id => document.getElementById(id);
 
-    let title = 'Ready', kind = 'muted', text;
-    if(recovery){
-      const holding = recovery.step === 'holds';
-      title = holding ? 'Muscle and movement' : 'Contact check';
-      kind = 'warn';
-      text = holding ? 'Step 2 of 2. Make a full fist when it says Clench, then let go completely.' : 'Step 1 of 2. Hold your hand still.';
-    } else if(shown) ({ title, kind, text } = shown);
-    else if(unreachable){ title = 'Couldn\'t reach your account'; kind = 'bad'; text = 'Check your connection, then try again.'; }
-    else if(unread){ title = 'Checking your account…'; text = ''; }
-    else if(!healthy) text = 'Start with the glove on your healthy hand. You only do this once.';
-    else text = 'Healthy hand measured ' + new Date(healthy.takenAtMs).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) + '. Put the glove on your injured hand.';
+    if(recovery) sayRecovery(...(recovery.step === 'contact' ? ['Hold still', 'Checking the electrodes.', ''] : [CUES.ready[0], CUES.ready[1], '']));
+    else if(shown) sayRecovery(shown.title, shown.text, shown.kind === 'good' ? 'is-said' : 'is-said is-bad');
+    else if(unreachable) sayRecovery('Couldn\'t reach your account', 'Check your connection, then try again.', 'is-said is-bad');
+    else if(unread) sayRecovery('Checking your account…', '', 'is-said');
+    else if(!healthy) sayRecovery('Start with your healthy hand', 'Put the glove on it and rest it palm up. You only do this once.', 'is-said');
+    else sayRecovery('Now your injured hand', 'Put the glove on it and rest it palm up.', 'is-said');
 
-    set('recoveryHand', HAND_NAME[hand].toUpperCase());
-    const status = document.getElementById('recoveryStatus');
-    if(status.textContent !== title){ status.textContent = title; window.Neurova.replayLanding(status); }
-    status.style.setProperty('--accent', ACCENTS[kind] || 'var(--muted)');
-    set('recoverySummary', text);
-
-    const pills = [];
-    if(recovery && recovery.contact) pills.push(['Contact', verdictLabel(recovery.contact.verdict)]);
-    if(result) pills.push(['Clenches seen', result.clenchesSeen + ' of 5']);
-    document.getElementById('recoveryPills').innerHTML =
-      pills.map(([name, value]) => '<span class="stat-pill">' + name + ' <b>' + value + '</b></span>').join('');
-
-    document.getElementById('recoverySetup').hidden = !!recovery || !!result;
-    document.getElementById('recoveryRun').hidden = !!result;
-    document.getElementById('recoveryBars').hidden = !result;
-    if(result) [['Muscle', result.musclePercent], ['Movement', result.movementPercent]].forEach(([name, value]) => {
-      set('recovery' + name, fmtPercent(value));
-      document.getElementById('recovery' + name + 'Fill').style.width = Math.min(100, value) + '%';
+    [['recoveryHealthy', 'healthy'], ['recoveryInjured', 'injured']].forEach(([id, name]) => {
+      byId(id).classList.toggle('is-current', !unread && hand === name);
+      if(!unread && hand === name) byId(id).setAttribute('aria-current', 'step');
+      else byId(id).removeAttribute('aria-current');
     });
-    if(!recovery || recovery.step === 'contact'){
-      showRecoveryCue(recovery ? 'Hold still' : 'Ready', false, 0, '—');
-      showRecoveryRounds(0);
-    } else if(recovery.startedAt === null){
-      showRecoveryCue(CUES.ready, false, 0, '—');
-      showRecoveryRounds(0);
+    byId('recoveryHealthy').classList.toggle('is-done', !!healthy);
+    byId('recoveryHealthyNote').textContent = healthy ? 'Measured ' + new Date(healthy.takenAtMs).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : 'Once';
+
+    byId('recoveryPose').hidden = !!result;
+    moveHand(byId('recoveryPose'), recovery ? 0 : CUES.rest[2]);
+    document.querySelector('.rec-stage').classList.toggle('is-result', !!result);
+    byId('recoveryViews').hidden = !result;
+    byId('recoveryCount').hidden = !recovery;
+    byId('recoveryCount').textContent = '';
+    byId('recoveryCount').classList.toggle('is-small', !!recovery && recovery.step === 'contact');
+    byId('recoveryResults').hidden = !result;
+    if(result){
+      byId('recoveryMuscle').textContent = fmtPercent(result.musclePercent);
+      byId('recoveryMovement').textContent = fmtPercent(result.movementPercent);
+      // Both close from flat, each as far as it really did.
+      if(!shown.handsClosed) [['recoveryHandHealthy', 1], ['recoveryHandInjured', result.movementPercent / 100]].forEach(([id, closed]) => {
+        drawHand(byId(id), 0);
+        moveHand(byId(id), closed);
+      });
+      shown.handsClosed = true;
+      drawTries(shown.tries);
+      drawRecoveryTime(shown.past || [], result);
     }
 
-    const run = document.getElementById('runRecoveryBtn');
+    // What was recorded stays under its result until the next run.
+    byId('recoveryHead').hidden = true;
+    document.querySelectorAll('.rec-zone.is-now').forEach(zone => zone.classList.remove('is-now'));
+    drawRecoveryTraces(recovery ? recovery.trace : shown && shown.trace);
+    byId('recoverySetup').hidden = !!recovery || !!result;
+
+    const run = byId('runRecoveryBtn');
     run.textContent = recovery ? 'Stop' : unreachable ? 'Try again'
-      : healthy ? 'Test injured hand' : 'Measure healthy hand';
+      : result ? 'Test again' : healthy ? 'Test injured hand' : 'Measure healthy hand';
     run.setAttribute('aria-disabled', String(unread && !unreachable));
-    document.getElementById('redoHealthyBtn').hidden = !!recovery || !healthy;
+    byId('redoHealthyBtn').hidden = !!recovery || !healthy;
   }
 
   document.getElementById('goRecoveryBtn').addEventListener('click', () => {
     goTo('RECOVERY');
     recoveryShown = null;
     renderRecovery();
+    showRecoveryStage();
   });
   document.getElementById('runRecoveryBtn').addEventListener('click', () => {
     if(recovery){ endRecovery(); return; }
@@ -2719,7 +2843,7 @@ window.Neurova.home = (function(){
     if(healthy !== undefined){ startRecovery(healthy ? 'injured' : 'healthy'); return; }
     if(!window.Neurova.calibLoadFailed()) return;
     window.Neurova.retryLoadCalibration();
-    document.getElementById('recoveryStatus').textContent = 'Checking your account…';
+    sayRecovery('Checking your account…', '', 'is-said');
   });
   document.getElementById('redoHealthyBtn').addEventListener('click', () => {
     // It is hidden while the test runs, and would take the focus with it.

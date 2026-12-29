@@ -61,6 +61,12 @@ for (const file of await files('css', '.css')) {
   await write(file, text.replace(/\/\*(?!!)[\s\S]*?\*\//g, '').replace(/^\s+/gm, ''));
 }
 
+// The hand's pictures carry a stamp of their contents, so new ones are never hidden by a copy
+// the browser has kept.
+const HAND = 'img/hand-poses.webp';
+const stamp = createHash('sha256').update(await readFile(resolve('dist', HAND))).digest('hex').slice(0, 8);
+await write('js/shared.js', swap(await read('js/shared.js'), HAND, `${HAND}?v=${stamp}`, 'shared.js'));
+
 // The release. The number typed in the pages stays in front, for people to read.
 const assets = await files('assets', '');
 const parts = [...PAGES, ...await files('js', '.js'), ...await files('css', '.css'), ...assets, SIGN_IN_ART, 'sw.js'];

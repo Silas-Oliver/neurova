@@ -26,6 +26,17 @@ service cloud.firestore {
       return !(field in data) || data[field] is timestamp;
     }
 
+    // Someone with a real account. A guest has no name to be recognised by.
+    function hasAccount() {
+      return request.auth != null && request.auth.token.firebase.sign_in_provider != 'anonymous';
+    }
+    function hasConfirmedEmail() {
+      return hasAccount() && request.auth.token.email_verified == true;
+    }
+    function isText(value, most) {
+      return value is string && value.size() > 0 && value.size() <= most;
+    }
+
     // ---------------- a person's account ----------------
 
     // The healthy hand is what every recovery figure is worked out from, so it is all there
@@ -97,11 +108,100 @@ service cloud.firestore {
         && profileChangeIsSound(request.resource.data, request.resource.data.diff(resource.data).affectedKeys());
 
       // A result cannot be rewritten once it is saved.
+      // People the owner has let in see the recovery tests, and nothing else of the account.
       match /sessions/{id} {
-        allow read, delete: if owns(uid);
+        allow read: if owns(uid) || (resource.data.type == 'recovery' && isLetInBy(uid));
+        allow delete: if owns(uid);
         allow create: if owns(uid) && isSession(request.resource.data);
         allow update: if owns(uid) && sameButForTime();
       }
+    }
+
+    // ---------------- sharing results ----------------
+
+    // An invite is a link that works once, within a week. Opening it makes a share that waits
+    // for the owner, who sees who it is before letting them in. A share is named after the two
+    // accounts, so a session can be checked against it.
+
+    function shareOf(owner, viewer) {
+      return /databases/$(database)/documents/shares/$(owner + '_' + viewer);
+    }
+    function isLetInBy(owner) {
+      return hasAccount() && get(shareOf(owner, request.auth.uid)).data.status == 'allowed';
+    }
+    function isFresh(invite) {
+      return request.time < invite.at + duration.value(7, 'd');
+    }
+
+    match /invites/{code} {
+      // Whoever holds the link may see whose it is, signed in or not. The code cannot be guessed.
+      allow get: if isFresh(resource.data) || owns(resource.data.owner);
+      allow list: if owns(resource.data.owner);
+      allow create: if hasAccount() && owns(request.resource.data.owner)
+        && code.size() >= 24
+        && request.resource.data.keys().hasOnly(['owner', 'ownerName', 'at'])
+        && isText(request.resource.data.ownerName, 100)
+        && request.resource.data.at == request.time;
+      // Using it up is only possible in the same step as making the share.
+      allow delete: if owns(resource.data.owner)
+        || (hasAccount() && getAfter(shareOf(resource.data.owner, request.auth.uid)).data.invite == code);
+    }
+
+    match /shares/{id} {
+      function inviteFor(data) {
+        return /databases/$(database)/documents/invites/$(data.invite);
+      }
+      function comesFromInvite(data) {
+        let invite = get(inviteFor(data)).data;
+        return isFresh(invite) && invite.owner == data.owner && invite.ownerName == data.ownerName
+          && !existsAfter(inviteFor(data));
+      }
+      // The verified label, and the name beside it, are the ones we checked.
+      function labelIsTrue(data) {
+        return data.therapist == isTherapist(request.auth.uid)
+          && (!data.therapist || data.viewerName == get(therapistRecord(request.auth.uid)).data.name);
+      }
+
+      allow read, delete: if owns(resource.data.owner) || owns(resource.data.viewer);
+      allow create: if hasConfirmedEmail() && owns(request.resource.data.viewer)
+        && !owns(request.resource.data.owner)
+        && id == request.resource.data.owner + '_' + request.auth.uid
+        && request.resource.data.keys().hasOnly(['owner', 'ownerName', 'viewer', 'viewerName', 'viewerEmail', 'therapist', 'invite', 'status', 'at'])
+        && isText(request.resource.data.viewerName, 100)
+        && request.resource.data.viewerEmail == request.auth.token.email
+        && request.resource.data.status == 'waiting'
+        && request.resource.data.at == request.time
+        && labelIsTrue(request.resource.data)
+        && comesFromInvite(request.resource.data);
+      allow update: if (owns(resource.data.owner)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+          && request.resource.data.status == 'allowed')
+        || (owns(resource.data.viewer)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['therapist', 'viewerName'])
+          && isText(request.resource.data.viewerName, 100)
+          && labelIsTrue(request.resource.data));
+    }
+
+    // ---------------- therapists ----------------
+
+    // A therapist sends their license, and it waits here. Only we can approve it, by setting
+    // status to 'approved' in the Firebase console (see README.md).
+    function therapistRecord(uid) {
+      return /databases/$(database)/documents/therapists/$(uid);
+    }
+    function isTherapist(uid) {
+      return exists(therapistRecord(uid)) && get(therapistRecord(uid)).data.status == 'approved';
+    }
+
+    match /therapists/{uid} {
+      allow read, delete: if owns(uid);
+      allow create: if owns(uid) && hasConfirmedEmail()
+        && request.resource.data.keys().hasOnly(['name', 'clinic', 'state', 'license', 'email', 'status', 'at'])
+        && isText(request.resource.data.name, 80) && isText(request.resource.data.clinic, 120)
+        && isText(request.resource.data.state, 40) && isText(request.resource.data.license, 40)
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.status == 'waiting'
+        && request.resource.data.at == request.time;
     }
 
     // ---------------- old contact messages ----------------

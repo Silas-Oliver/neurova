@@ -42,7 +42,7 @@ export default function SignIn({ invited }) {
   return (
     <main className="front">
       <div>
-        <Title>Your patients’ recovery, charted between visits</Title>
+        <Title>Home recovery tests, ready for your next visit</Title>
         <p className="lead">{invited ? 'Your invite is ready. Sign in to open it.' : 'See the recovery tests your patients take at home, and what has changed since you saw them.'}</p>
         <div className="signin">
           <button type="button" className="button is-google" disabled={!!busy} onClick={google}>{GOOGLE}{busy === 'google' ? 'Opening Google…' : 'Continue with Google'}</button>

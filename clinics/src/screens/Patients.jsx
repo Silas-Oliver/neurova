@@ -48,7 +48,7 @@ export default function Patients({ user, license, desk, tests, setShares, busy, 
       {open.length > 0 && (
         <table className="register">
           <thead><tr><th scope="col">Patient</th><th scope="col">Muscle</th><th scope="col">Movement</th><th scope="col">Last test</th></tr></thead>
-          {look.length > 0 && <Group name="Needs a look" rows={look} />}
+          {look.length > 0 && <Group name="Follow up" rows={look} />}
           {rest.length > 0 && <Group name={look.length ? 'Everyone else' : ''} rows={rest} />}
         </table>
       )}

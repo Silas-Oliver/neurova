@@ -6,7 +6,7 @@ import { PRIVACY_VERSION, TERMS_VERSION } from '../../src/app/account/versions.j
 // server/firestore/firestore.rules, not here.
 const FROM_SERVER = { source: 'server' };
 const DAY = 864e5;
-const QUIET_DAYS = 14;      // this long without a test puts a patient under "Needs a look"
+const QUIET_DAYS = 14;      // this long without a test puts a patient under "Follow up"
 const shares = () => fire.db.collection('shares');
 const therapist = uid => fire.db.collection('therapists').doc(uid);
 const millis = at => (at && typeof at.toMillis === 'function' ? at.toMillis() : Date.now());

@@ -168,7 +168,7 @@ movement cannot lever an electrode off mid-session.
 
 Readings taken from the glove stay in the browser tab unless an account is made. With
 an account, calibration baselines and session records are stored per user and are
-readable only by that user.
+readable only by that user, and by the people they let in to see their recovery tests.
 
 The application carries no analytics, no advertising and no third-party tracking of any
 kind. A guest mode is available for trying it without creating anything. Export and

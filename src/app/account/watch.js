@@ -5,6 +5,10 @@ import { completeEmailLinkSignIn, emailLink } from './email-link.js';
 import { focusAccountPanel } from './sign-in.js';
 import { renderGuestUpsells } from './guest.js';
 import { summary } from './summary.js';
+import { forgetSharing } from '../sharing/store.js';
+import { forgetTherapistForm } from '../sharing/therapist.js';
+import { forgetEmailStep } from '../sharing/confirm-email.js';
+import { stopViewing } from '../sharing/viewing.js';
 
 export function startAccount(){
   if(account.firebaseReady && account.auth){
@@ -23,6 +27,7 @@ export function startAccount(){
         account.confirmingDelete = false; account.deleteBusy = false; account.deleteError = ''; account.needsReauth = false;
         account.guestUpgrading = false; account.guestLeave = ''; account.exportBusy = false; account.accountError = '';
         profile.cachedProfile = null; account.calibLoadFailed = false;
+        forgetSharing(); forgetTherapistForm(); forgetEmailStep(); stopViewing();
         summary.accountSummary = null; summary.accountSummaryPending = false; summary.summaryRead++;
       }
       if(user){ account.authNotice = ''; account.authDraft = { name: '', email: '' }; }

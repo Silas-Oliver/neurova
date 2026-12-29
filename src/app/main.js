@@ -31,6 +31,9 @@ import { startChart } from './data/chart.js';
 import { startDataPage } from './data/page.js';
 import { startAccount } from './account/watch.js';
 import { startContactForm } from './contact.js';
+import { startInvite } from './sharing/invite.js';
+import { startSharing } from './sharing/panel.js';
+import { startViewing } from './sharing/viewing.js';
 
 showBuild();
 startPages();
@@ -46,6 +49,9 @@ startRecoveryView();
 startRecoveryTest();
 startChart();
 startDataPage();
+startInvite();
+startSharing();
+startViewing();
 startAccount();
 startContactForm();
 

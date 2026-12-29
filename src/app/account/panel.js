@@ -10,6 +10,9 @@ import { ensureAccountSummary, summary } from './summary.js';
 import { renderSignedIn } from './signed-in.js';
 import { renderOnboarding } from './onboarding.js';
 import { renderLoggedOutForm } from './form.js';
+import { viewing } from '../sharing/viewing.js';
+import { showSharing } from '../sharing/panel.js';
+import { sharing } from '../sharing/store.js';
 import { password, renderForgotPassword, renderResetPassword } from './password.js';
 
 // Runs on every page change, so figures that could not be read are asked for again, and
@@ -24,11 +27,13 @@ window.Neurova.refreshAccountPanel = () => {
     account.accountError = '';
     if(account.guestLeave === 'confirm') account.guestLeave = '';
     password.forgotSentTo = '';
+    sharing.asking = sharing.error = sharing.notice = '';
     if(!account.deleteBusy){ account.confirmingDelete = false; account.needsReauth = false; account.deleteError = ''; }
   }
   renderAccountPanel();
   if(document.getElementById('accountSummary')){
     ensureAccountSummary(true);
+    showSharing();
     window.Neurova.rereadProfile();
   }
 };
@@ -77,6 +82,10 @@ export function renderAccountPanel(){
 export function renderDataAuthBanner(){
   if(!dataAuthBanner) return;
   if(!account.firebaseReady){ dataAuthBanner.innerHTML = ''; return; }
+  if(viewing.uid){
+    dataAuthBanner.innerHTML = `<div class="data-auth-banner"><span>Viewing <b style="color:var(--ink);">${esc(viewing.name)}</b></span><button type="button" id="stopViewingBtn">Back to your data</button></div>`;
+    return;
+  }
   if(isGuest()){
     // Worth its own line rather than "Signed in as Guest": a guest's data does not
     // follow them anywhere, which is the thing they need to know on a page about

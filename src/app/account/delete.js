@@ -8,6 +8,7 @@ import { focusAccountPanel } from './sign-in.js';
 import { focusOn } from './shell.js';
 import { forgetAccountSummary } from './summary.js';
 import { renderSignedIn } from './signed-in.js';
+import { deleteSharing } from '../sharing/store.js';
 
 // Firestore does not cascade. Deleting users/{uid} leaves users/{uid}/sessions/* fully
 // intact -- the documents simply stop having a reachable parent, which from the owner's
@@ -36,6 +37,7 @@ export async function deleteSavedData(uid){
     // until empty saves one round trip on the common case of a handful of sessions.
     if(snap.size < 300) break;
   }
+  await deleteSharing(uid);
   await withTimeout(account.db.runTransaction(async tx => { tx.delete(profile); }), NETWORK_TIMEOUT_MS);
 }
 

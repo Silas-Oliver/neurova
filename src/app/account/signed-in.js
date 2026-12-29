@@ -5,6 +5,9 @@ import { exportMyData, showAccountError, showExportState } from './export.js';
 import { deleteAccount, isGoogleAccount, reauthenticate, signedInRecently } from './delete.js';
 import { esc, focusOn } from './shell.js';
 import { accountFigures, ensureAccountSummary } from './summary.js';
+import { drawInvite, inviteSlot } from '../sharing/invite.js';
+import { drawSharing, sharingSlot, showSharing } from '../sharing/panel.js';
+import { sharing } from '../sharing/store.js';
 
 export function renderSignedIn(){
   if(!accountPanel) return;
@@ -59,6 +62,7 @@ export function renderSignedIn(){
         </div>`;
 
   accountPanel.innerHTML = `
+    ${inviteSlot()}
     <div class="auth-card account-card">
       <div class="auth-signed-in-row">
         <div class="auth-avatar">${esc(initials(name))}</div>
@@ -79,8 +83,12 @@ export function renderSignedIn(){
         <button class="btn btn-ghost" id="exportDataBtn"></button>
       </div>
       <div class="danger-zone-wrap">${deleteSection}</div>
-    </div>`;
+    </div>
+    ${sharingSlot()}`;
   showExportState();
+  drawInvite();
+  drawSharing();
+  if(sharing.state === 'idle' && document.body.classList.contains('on-account')) showSharing();
   document.getElementById('logoutBtn').addEventListener('click', logOut);
   document.getElementById('exportDataBtn').addEventListener('click', exportMyData);
 

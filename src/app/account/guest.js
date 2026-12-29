@@ -8,6 +8,7 @@ import { focusAccountPanel, openSignUp } from './sign-in.js';
 import { exportMyData, showExportState } from './export.js';
 import { FROM_SERVER, deleteSavedData, rereadSavedData } from './delete.js';
 import { focusOn } from './shell.js';
+import { drawInvite, inviteSlot } from '../sharing/invite.js';
 
 async function guestHasSavedData(uid){
   const profile = account.db.collection('users').doc(uid);
@@ -80,6 +81,7 @@ export function renderGuest(){
   const busy = account.guestLeave === 'checking' || account.guestLeave === 'deleting';
   const asking = account.guestLeave === 'confirm' || account.guestLeave === 'deleting';
   accountPanel.innerHTML = `
+    ${inviteSlot()}
     <div class="auth-card account-card">
       <div class="auth-signed-in-row">
         <div class="auth-avatar">G</div>
@@ -105,6 +107,7 @@ export function renderGuest(){
         <button class="btn-text-danger" id="guestLeaveBtn" ${busy ? 'disabled' : ''}>${busy ? 'Please wait…' : 'Leave guest mode'}</button>`}
       </div>
     </div>`;
+  drawInvite();
   showExportState();
 
   document.getElementById('guestUpgradeBtn').addEventListener('click', () => {

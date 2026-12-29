@@ -1,10 +1,14 @@
 import { fmtOhms, verdictLabel } from '../format.js';
 import { average, spread } from '../tests/recovery.js';
+import { loadSharedSessions } from '../sharing/store.js';
+import { viewing } from '../sharing/viewing.js';
 import { DATA_METRICS, activeMetric, chart, computeScale, fmtPercent, renderChart } from './chart.js';
 
 export const dataPage = {
   chartReady: false
 };
+
+let dataEnded = false;   // the person being viewed has stopped sharing
 
 // Raised by every load of the Data page, so that only the newest one is drawn.
 let dataLoadToken = 0;
@@ -25,11 +29,13 @@ const SAMPLE_SESSIONS = [
   { type:'calibration', baselineOhms: 107000 }
 ];
 
-/** 'history', 'loading', 'failed' or 'sample'. */
+/** 'history', 'loading', 'failed', 'ended', 'sample' or 'empty'. Someone else's history has no
+    samples, and it can be closed to us. */
 export function dataView(){
   if(chart.dataSessions && chart.dataSessions.length) return 'history';
   if(chart.dataBusy) return 'loading';
-  return chart.dataFailed || !chart.dataSessions ? 'failed' : 'sample';
+  if(chart.dataFailed || !chart.dataSessions) return dataEnded ? 'ended' : 'failed';
+  return viewing.uid ? 'empty' : 'sample';
 }
 
 // Every session of the kind the chosen metric is measured in, whether or not it has a
@@ -59,16 +65,18 @@ function recoveryChange(){
   if(!days.length) return '';
   const values = days.map(d => average(d.values));
   const first = days.findIndex((d, i) => days[i + 2] && days[i + 2].atMs - d.atMs <= WEEK_MS);
-  if(first < 0) return 'Test on three different days in one week to learn your normal variation.';
+  const whose = viewing.uid ? viewing.name + "'s" : 'your';
+  if(first < 0) return viewing.uid ? 'Three tests on different days in one week will show ' + whose + ' normal variation.'
+    : 'Test on three different days in one week to learn your normal variation.';
   const start = average(values.slice(first, first + 3));
   // 1.96 × √2 × the standard deviation: the smallest difference that is unlikely to be chance.
   const limit = Math.max(MIN_CHANGE, 2.77 * spread(values.slice(first, first + 3)));
   const normal = Math.ceil(limit) + ' points';
-  if(values.length < first + 5) return 'Your normal variation is ' + normal + '. A change needs two test days in a row past that.';
+  if(values.length < first + 5) return (viewing.uid ? whose[0].toUpperCase() + whose.slice(1) : 'Your') + ' normal variation is ' + normal + '. A change needs two test days in a row past that.';
   const moved = values.slice(-2).map(v => v - start);
   const up = moved.every(m => m > limit), down = moved.every(m => m < -limit);
-  if(!up && !down) return 'Within your normal variation of ' + normal + '.';
-  return (up ? 'Up ' : 'Down ') + Math.round(Math.abs(moved[1])) + ' points since your first week, more than your normal variation of ' + normal + '.';
+  if(!up && !down) return 'Within ' + whose + ' normal variation of ' + normal + '.';
+  return (up ? 'Up ' : 'Down ') + Math.round(Math.abs(moved[1])) + ' points since ' + (viewing.uid ? 'the' : 'your') + ' first week, more than ' + whose + ' normal variation of ' + normal + '.';
 }
 
 // The year is left out while it is the current one.
@@ -122,6 +130,7 @@ function renderMetricTabs(){
   });
   DATA_METRICS.forEach((m, i) => {
     const on = m === activeMetric();
+    wrap.children[i].hidden = !!viewing.uid && m.from !== 'recovery';
     wrap.children[i].className = 'btn ' + (on ? 'btn-primary' : 'btn-ghost');
     wrap.children[i].setAttribute('aria-pressed', String(on));
   });
@@ -132,7 +141,7 @@ function renderSessionLog(){
   const el = document.getElementById('dataLog');
   if(!block || !el) return;
   const view = dataView();
-  block.hidden = view === 'failed';
+  block.hidden = view === 'failed' || view === 'ended' || view === 'empty';
   el.classList.toggle('is-loading', view === 'loading');
   el.innerHTML = '';
   if(view === 'sample'){
@@ -171,8 +180,10 @@ function renderDataStatus(){
   if(src){
     const total = sessionsForChart().length;
     const kind = SESSION_KIND[activeMetric().from] + (total === 1 ? '' : 's');
-    src.textContent = view === 'loading' ? 'loading your sessions…'
-      : view === 'failed' ? 'your sessions could not be loaded'
+    src.textContent = view === 'loading' ? (viewing.uid ? 'loading…' : 'loading your sessions…')
+      : view === 'failed' ? (viewing.uid ? 'the results could not be loaded' : 'your sessions could not be loaded')
+      : view === 'ended' ? 'no longer shared'
+      : view === 'empty' ? 'no recovery tests saved'
       : view === 'sample' ? 'sample data — nothing logged yet'
       : chart.points.length === total ? total + ' ' + kind
       : chart.points.length + ' of ' + total + ' ' + kind + ' plotted';
@@ -194,7 +205,7 @@ function renderDataChart(animate){
   rebuildChartPoints();
   renderDataStatus();
   const blurb = document.getElementById('dataMetricBlurb');
-  if(blurb) blurb.textContent = activeMetric().blurb;
+  if(blurb) blurb.textContent = viewing.uid ? activeMetric().blurb.replace('your healthy hand', 'the healthy hand') : activeMetric().blurb;
   const change = document.getElementById('dataChange');
   change.textContent = recoveryChange();
   change.hidden = !change.textContent;
@@ -206,9 +217,11 @@ function renderDataChart(animate){
   if(frame) frame.hidden = chart.points.length === 0;
   if(note){
     note.hidden = chart.points.length > 0;
-    note.textContent = view === 'failed' ? "Couldn't reach the server — check your connection and try again."
+    note.textContent = view === 'ended' ? viewing.name + ' has stopped sharing these results.'
+      : view === 'empty' ? 'Recovery tests appear here as ' + viewing.name + ' saves them.'
+      : view === 'failed' ? "Couldn't reach the server — check your connection and try again."
       : view !== 'history' ? ''
-      : sessionsForChart().length ? 'There are no readings to plot from your ' + SESSION_KIND[activeMetric().from] + 's yet.'
+      : sessionsForChart().length ? 'There are no readings to plot from ' + (viewing.uid ? 'the ' : 'your ') + SESSION_KIND[activeMetric().from] + 's yet.'
       : 'No sessions of this kind yet — run one from the Test menu and it will appear here.';
   }
   renderChart(animate);
@@ -221,19 +234,24 @@ let refreshPressed = false;
 export async function initDataChart(pressed){
   const token = ++dataLoadToken;
   const user = window.Neurova.getUser ? window.Neurova.getUser() : null;
-  const owner = user ? user.uid : null;
-  if(owner !== chart.dataOwner){ chart.dataOwner = owner; chart.dataSessions = null; chart.dataFailed = false; }
+  const owner = viewing.uid || (user ? user.uid : null);
+  if(owner !== chart.dataOwner){ chart.dataOwner = owner; chart.dataSessions = null; chart.dataFailed = dataEnded = false; }
   chart.dataBusy = true;
   refreshPressed = !!pressed;
   renderMetricTabs();
   if(pressed && dataView() === 'history') renderDataStatus();
   else { renderDataChart(false); renderSessionLog(); }
 
-  let rows = null, failed = false;
+  let rows = null, failed = false, ended = false;
   try{
     // As many as the account page counts, so the two agree.
-    if(window.Neurova.loadSessions) rows = await window.Neurova.loadSessions(5000);
-  }catch(e){ failed = true; }
+    if(viewing.uid) rows = await loadSharedSessions(viewing.uid);
+    else if(window.Neurova.loadSessions) rows = await window.Neurova.loadSessions(5000);
+  }catch(e){
+    failed = true;
+    ended = !!viewing.uid && !!e && e.code === 'permission-denied';
+    if(viewing.uid) console.error('Loading shared results failed:', e);
+  }
   if(token !== dataLoadToken) return;
 
   if(!failed && rows === null){
@@ -243,9 +261,12 @@ export async function initDataChart(pressed){
     failed = true;
   }
   const key = list => JSON.stringify((list || []).map(s => [s.id, s.atMs]));
-  const unchanged = dataView() === 'history' && (failed || key(rows) === key(chart.dataSessions));
+  const unchanged = !ended && dataView() === 'history' && (failed || key(rows) === key(chart.dataSessions));
   chart.dataBusy = false;
   chart.dataFailed = failed;
+  dataEnded = ended;
+  // What was on screen goes too: it is not ours to show any more.
+  if(ended) chart.dataSessions = null;
   if(!failed) chart.dataSessions = rows;
   if(unchanged) renderDataStatus();
   else { renderMetricTabs(); renderDataChart(true); renderSessionLog(); }

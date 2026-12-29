@@ -3,7 +3,8 @@ import { NETWORK_TIMEOUT_MS, withTimeout } from './account/state.js';
 // ---------------- contact form ----------------
 // Our own server takes the message, saves it and emails it to us: server/contact. It also
 // limits how many one visitor may send, which nothing in the browser could.
-async function sendContactMessage(note){
+// Also carries a therapist's license to us: sharing/therapist.js.
+export async function postMessage(note){
   const res = await fetch(window.NEUROVA_CONTACT_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -90,7 +91,7 @@ export function startContactForm(){
       const text = JSON.stringify([name, email, message]);
       try{
         if(!draft || draft.text !== text) draft = { text, id: crypto.randomUUID() };
-        await withTimeout(sendContactMessage({ id: draft.id, name, email, message }), NETWORK_TIMEOUT_MS);
+        await withTimeout(postMessage({ id: draft.id, name, email, message }), NETWORK_TIMEOUT_MS);
         contactForm.reset();
         draft = null;
         setStatus('Sent. Every message is read directly, and a reply will go to the address you gave.', 'ok');

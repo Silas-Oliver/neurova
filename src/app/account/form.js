@@ -13,6 +13,7 @@ import { PRIVACY_VERSION, TERMS_VERSION, rememberPendingConsent, requireConsent 
 import { authShell, esc, focusOn } from './shell.js';
 import { askToLeaveGuest } from './guest.js';
 import { password } from './password.js';
+import { drawInvite, inviteSlot } from '../sharing/invite.js';
 
 export function renderLoggedOutForm(){
   if(!accountPanel) return;
@@ -23,6 +24,7 @@ export function renderLoggedOutForm(){
   if(useLinkFlow()){
     accountPanel.innerHTML = authShell(`
       <h2 class="auth-headline">Recovery you can see, not just feel</h2>
+      ${inviteSlot()}
       <div class="auth-card">
         ${authErrorBlock()}
         <button type="button" class="btn-google" id="googleSignInBtn" ${account.authBusy ? 'disabled' : ''}>
@@ -43,6 +45,7 @@ export function renderLoggedOutForm(){
         <button type="button" class="auth-linkish" id="usePasswordBtn">Use a password instead</button>
         <button type="button" class="auth-linkish" id="guestSignInBtn" ${account.authBusy ? 'disabled' : ''}>Continue as a guest</button>
       </div>`);
+    drawInvite();
     document.getElementById('guestSignInBtn').addEventListener('click', signInAsGuest);
     // The link screen cannot tell a new account from a returning one -- the same email
     // does both jobs. A browser that has never held an account is treated as a sign-up,
@@ -94,6 +97,7 @@ export function renderLoggedOutForm(){
   accountPanel.innerHTML = authShell(`
       <h2 class="auth-headline">Recovery you can see, not just feel</h2>
       <p class="auth-tagline">A personal record of nerve recovery, session by session</p>
+    ${inviteSlot()}
     <div class="auth-card">
       <p class="auth-sub">${isSignup ? 'All you need is a name, an email and a password.' : 'Log in to the account you set up earlier.'}</p>
       <div id="authMessage"></div>
@@ -131,6 +135,7 @@ export function renderLoggedOutForm(){
       ${isGuest() ? '' : `<p class="auth-guest-terms">Continuing as a guest means you agree to the <a href="terms.html" target="_blank" rel="noopener">Terms</a> and <a href="privacy.html" target="_blank" rel="noopener">Privacy Policy</a>.</p>`}
     </div>`);
   updateAuthForm();
+  drawInvite();
 
   // A guest looking at this form is one already, so for them it only goes back.
   document.getElementById('guestSignInBtn').addEventListener('click', () => {

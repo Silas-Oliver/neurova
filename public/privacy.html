@@ -28,13 +28,13 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/shared.css?v=20261229-138">
+<link rel="stylesheet" href="css/shared.css?v=20261229-139">
 <!-- Standalone, and deliberately so. This page loads no Firebase, no shared.js and no
      service worker: it is the page an app store reviewer, a parent or a teacher opens
      cold, possibly before they trust the site at all, and it should render from HTML and
      CSS alone with nothing phoning home. It is also why this is its own file rather than
      another page inside index.html, which needs all of those to run. -->
-<link rel="stylesheet" href="css/legal.css?v=20261229-138">
+<link rel="stylesheet" href="css/legal.css?v=20261229-139">
 <noscript><style>.legal-version{display:none;}</style></noscript>
 </head>
 <body>
@@ -61,7 +61,8 @@
   <h1>Privacy Policy</h1>
   <p class="legal-date">Last updated 29 December 2026</p>
   <p class="legal-lede">
-    There are no advertisers, no analytics, and nothing here is sold or shared with anyone.
+    There are no advertisers, no analytics, and nothing here is sold. Your results are shared
+    only with people you choose.
     This page says exactly what is collected, where it goes, and how to get it back or
     delete it.
   </p>
@@ -80,7 +81,7 @@
 
   <h2>Readings from the glove</h2>
   <p>
-    The glove connects straight to your browser over USB. Measurements travel
+    The glove connects straight to your browser, over USB or Bluetooth. Measurements travel
     from the board to the page in front of you and go nowhere else. If you are not signed
     in, closing or reloading the tab discards them. The glove itself keeps only its latest
     baseline and flex range, until the next calibration replaces them.
@@ -119,6 +120,20 @@
     by Google's authentication service and stored only as a hash — it is never visible to
     Neurova. If you forget it, Neurova emails you a link to set a new one.
   </p>
+  <h3>Sharing results, if you choose to</h3>
+  <p>
+    An invite is a link that works once and lasts a week. It holds your name, which whoever
+    opens the link can see. When someone accepts, their name and email address are stored so
+    you can see who they are, along with your name, whether you have let them in, and whether
+    they are a verified therapist. Both of you can see that record, and either of you can
+    delete it.
+  </p>
+  <p>
+    A therapist who asks to be verified gives the name on their license, their clinic, state
+    and license number. These are stored with their account, and a copy comes to the project's
+    mailbox the way a contact form message does, to be checked against public license records.
+    Patients see the name and the verified label, not the license.
+  </p>
   <h3>Signing in as a guest</h3>
   <p>
     Guest sign-in creates an account with no email address and no name attached. Sessions
@@ -156,6 +171,7 @@
     <li>A flag noting that an account has been used in this browser, so the sign-in screen opens on the right form</li>
     <li>How far down each page you were, so going back returns you there, until you close the tab</li>
     <li>The code from a password reset link, until it is used or you close the tab</li>
+    <li>The code from an invite you have opened, until you accept it, turn it down or close the tab</li>
     <li>A cached copy of the site's own files, so it still opens without a connection</li>
   </ul>
   <p>
@@ -164,7 +180,7 @@
   </p>
   <p>
     The database keeps a copy of your baseline and sessions in this browser too, so they still
-    open on a poor connection. Signing out does not remove that copy. On a shared computer,
+    open on a poor connection, and of results shared with you that you have opened. Signing out does not remove that copy. On a shared computer,
     clear this site's data in the browser's settings when you are done.
   </p>
 
@@ -178,7 +194,7 @@
     <li><strong>GitHub Pages</strong> — hosts and serves the site's files.</li>
     <li><strong>Google Firebase</strong> — provides sign-in and the database holding accounts, baselines and session records.</li>
     <li><strong>Google Fonts</strong> — serves the typefaces the site is set in.</li>
-    <li><strong>Cloudflare</strong> — stores contact form messages and delivers them to the project's mailbox, and takes your request for a password reset email. Contacted only when you send a message or ask for a reset.</li>
+    <li><strong>Cloudflare</strong> — stores contact form messages and therapists' license details and delivers them to the project's mailbox, and takes your request for a password reset email. Contacted only when you send one of these or ask for a reset.</li>
   </ul>
   <p>
     A fifth, <strong>Resend</strong>, delivers the password reset emails and keeps a record of
@@ -191,9 +207,18 @@
 
   <h2>Who can see your data</h2>
   <p>
-    Database rules restrict every account's records so that only the signed-in owner of an
-    account can read or write them. One person's baseline and history are not readable by
-    another person using the app. Administrator access to the database exists, as it must for the service to run, which
+    Your results are private to your account. If you invite a person and approve them, they
+    can view your results until either of you ends it.
+  </p>
+  <p>
+    What they can view is your name and your recovery tests, each with its date and everything
+    listed for one above. They cannot change anything, and your calibrations, contact tests,
+    email address and the rest of your account stay closed to them. Ending it closes your
+    results to them from then on. It cannot take back what they have already seen or saved.
+  </p>
+  <p>
+    Database rules enforce all of this, and nobody else using the app can read your records.
+    Administrator access to the database exists, as it must for the service to run, which
     means an account's session records can in principle be opened; in practice there is no
     reason to and they are not. Contact form messages are read, since answering them is the
     point.
@@ -210,8 +235,8 @@
     Both live on the Account page, with no need to ask first:
   </p>
   <ul>
-    <li><strong>Export my data</strong> downloads a JSON file holding your account details, your saved calibration baseline, and every session you have logged, each with its date. Guests can use it too.</li>
-    <li><strong>Delete account</strong> removes your session history, then your profile record, then the account itself, and signs you out. If you signed in a while ago, you are asked to confirm it is you first. It cannot be undone.</li>
+    <li><strong>Export my data</strong> downloads a JSON file holding your account details, your saved calibration baseline, every session you have logged, each with its date, and who you share with. Guests can use it too.</li>
+    <li><strong>Delete account</strong> removes your session history, then your invites, everyone's access to your results, your access to theirs and any license details, then your profile record, then the account itself, and signs you out. If you signed in a while ago, you are asked to confirm it is you first. It cannot be undone.</li>
     <li><strong>Leave guest mode</strong> is how a guest does the same. It deletes the sessions and the profile record, baseline included, and closes the guest account.</li>
   </ul>
   <p>

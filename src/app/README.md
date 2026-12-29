@@ -14,6 +14,7 @@ the one script the page loads, `/js/shared.js`. `main.js` is where it starts.
 | `tests/` | The test menu, with a file for each test |
 | `data/` | The Data page and its chart |
 | `account/` | Signing in, consent, guests, saved results, export and deletion |
+| `sharing/` | Invites, who can see whose results, and verifying a therapist |
 | `dev/` | Dev mode |
 
 Three habits keep it easy to follow:

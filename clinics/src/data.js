@@ -34,20 +34,24 @@ async function upToDateToken(user) {
   if (!token.claims?.email_verified) await inTime(user.getIdToken(true));
 }
 
+/** An email to us, through server/contact. */
+export async function postNote(note) {
+  // A page that cannot get through is told so by fetch in words of its own.
+  const answer = await inTime(fetch(window.NEUROVA_CONTACT_URL, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(note)
+  }).catch(() => { throw { code: 'unavailable' }; }));
+  if (!answer.ok) throw { code: answer.status === 429 ? 'limit' : '' };
+}
+
 // The note to us first. If the record then fails, sending again repeats the note under the
 // same id, which the contact server takes for the one it has. The other way round, a license
 // could be waiting that nobody was told about.
 export async function sendLicense(user, license, noteId) {
-  const answer = await inTime(fetch(window.NEUROVA_CONTACT_URL, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      id: noteId, name: license.name, email: user.email,
-      message: ['Therapist license to check', '', 'Name: ' + license.name, 'Clinic: ' + license.clinic, 'State: ' + license.state,
-        'License: ' + license.license, 'Account id: ' + user.uid].join('\n')
-    })
-  }));
-  if (!answer.ok) throw { code: answer.status === 429 ? 'limit' : '' };
+  await postNote({
+    id: noteId, name: license.name, email: user.email,
+    message: ['Therapist license to check', '', 'Name: ' + license.name, 'Clinic: ' + license.clinic, 'State: ' + license.state,
+      'License: ' + license.license, 'Account id: ' + user.uid].join('\n')
+  });
   const saved = { ...license, email: user.email, status: 'waiting' };
   await upToDateToken(user);
   await inTime(therapist(user.uid).set({ ...saved, at: now() }));

@@ -9,6 +9,7 @@ import { Agree, License } from './screens/Joining.jsx';
 import Patients from './screens/Patients.jsx';
 import Patient from './screens/Patient.jsx';
 import Account from './screens/Account.jsx';
+import Contact from './screens/Contact.jsx';
 
 // An invite opened here (/?invite=<code>) is taken out of the address at once, and kept for
 // this tab until the therapist is signed in and verified.
@@ -94,7 +95,9 @@ export default function App() {
   const approved = account?.license?.status === 'approved';
 
   let screen;
-  if (error && !desk) screen = <main className="narrow"><Title>This page didn’t load</Title><Problem>{error}</Problem><Button onClick={user ? load : connect}>Try again</Button></main>;
+  // Open to anybody, signed in or not. It is put up once it is known who to fill in.
+  if (route.place === 'contact' && (error || user === null || account)) screen = <Contact key={user?.uid || ''} user={user} license={account?.license} />;
+  else if (error && !desk) screen = <main className="narrow"><Title>This page didn’t load</Title><Problem>{error}</Problem><Button onClick={user ? load : connect}>Try again</Button></main>;
   else if (user === undefined || (user && (!account || (approved && !desk)))) screen = <main className="narrow"><p className="waiting" role="status">Opening your charts…</p></main>;
   else if (!user) screen = <SignIn invited={!!invite} />;
   else if (!account.agreed) screen = <Agree user={user} onDone={() => setAccount(a => ({ ...a, agreed: true }))} />;
@@ -113,10 +116,11 @@ export default function App() {
             <a href="#/account" aria-current={route.place === 'account' ? 'page' : undefined}>Account</a>
           </nav>
         )}
+        {user === null && route.place === 'contact' && <nav aria-label="Main"><a href="#/patients">Sign in</a></nav>}
       </header>
       {screen}
       <footer>
-        <a href="https://neurovatech.me/privacy.html">Privacy</a><a href="https://neurovatech.me/terms.html">Terms</a><a href="https://neurovatech.me/#contact">Contact</a>
+        <a href="https://neurovatech.me/privacy.html">Privacy</a><a href="https://neurovatech.me/terms.html">Terms</a><a href="#/contact" aria-current={route.place === 'contact' ? 'page' : undefined}>Contact</a>
       </footer>
       {user && <Idle drafts={drafts} />}
     </>

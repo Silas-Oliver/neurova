@@ -9,7 +9,7 @@ decides whether a score has really changed.
 | `src/App.jsx` | Decides which screen is up, and holds what has been loaded |
 | `src/firebase.js` | Connecting, time limits and error messages |
 | `src/data.js` | Everything read from or written to the database |
-| `src/screens/` | One file for each screen |
+| `src/screens/` | One file for each screen, the clinicians' contact form included |
 | `src/parts/` | The chart, notes, adding a patient, and signing out when idle |
 | `src/style.css` | The look, and the printed report at the end |
 | `public/_headers` | What the browser is allowed to load, and keeping the site out of search |

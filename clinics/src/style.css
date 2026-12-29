@@ -59,6 +59,7 @@ main.narrow h1 + *, .front h1 + * { margin-top: 12px; }
 main.narrow form, main.narrow .entries, main.narrow > .row, main.narrow > .button { margin-top: 24px; }
 main.narrow h2 { margin: 48px 0 8px; }
 main.narrow h2 ~ p { margin-top: 8px; }
+main.narrow .after { margin-top: 28px; }
 footer { display: flex; gap: 24px; padding: 16px 0 28px; border-top: 1px solid var(--rule); font-size: 0.875rem; }
 footer a { color: var(--soft); }
 
@@ -79,13 +80,18 @@ footer a { color: var(--soft); }
 .text-button { padding: 4px 0; border: 0; background: none; font: inherit; font-size: 0.9375rem; cursor: pointer; }
 .field { margin-bottom: 18px; }
 .field label { display: block; margin-bottom: 5px; font-size: 0.875rem; font-weight: 600; }
-input:not([type=checkbox]), textarea {
+input:not([type=checkbox]), textarea, select {
   width: 100%; min-height: 42px; padding: 9px 12px; border: 1px solid var(--rule-strong); border-radius: 3px;
   background: var(--sheet); color: var(--ink); caret-color: var(--blue); font: inherit;
 }
 input:not([type=checkbox]):focus-visible, textarea:focus-visible { outline-offset: 0; border-color: var(--blue); }
 ::placeholder { color: var(--soft); opacity: 1; }
 textarea { display: block; resize: vertical; }
+select {
+  appearance: none; padding-right: 36px;
+  background: var(--sheet) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%235f594d' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1.5 6 6.5l5-5'/%3E%3C/svg%3E") no-repeat right 14px center;
+}
+select:focus-visible { outline-offset: 0; border-color: var(--blue); }
 .check { display: flex; align-items: flex-start; gap: 10px; }
 .check + .check { margin-top: 10px; }
 .check + :not(.check) { margin-top: 20px; }
@@ -222,7 +228,7 @@ table { width: 100%; border-collapse: collapse; text-align: left; }
 @media (max-width: 620px) {
   .letterhead, main, footer { width: calc(100% - 32px); }
   main { padding-top: 28px; }
-  input:not([type=checkbox]), textarea { font-size: 1rem !important; }     /* smaller makes an iPhone zoom in */
+  input:not([type=checkbox]), textarea, select { font-size: 1rem !important; }     /* smaller makes an iPhone zoom in */
   .text-button { padding: 8px 0; }
   .sheet { padding: 20px 16px 24px; }
   .folder { --lip: 5px; }

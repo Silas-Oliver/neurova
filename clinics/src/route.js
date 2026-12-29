@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 
-// Three places: #/patients, #/patients/<id> and #/account.
+// Four places: #/patients, #/patients/<id>, #/account and #/contact.
 const read = () => {
   const [, place, id] = location.hash.split('/');
-  return place === 'account' ? { place } : { place: 'patients', id: id ? decodeURIComponent(id) : '' };
+  return place === 'account' || place === 'contact' ? { place } : { place: 'patients', id: id ? decodeURIComponent(id) : '' };
 };
 export function useRoute() {
   const [route, set] = useState(read);

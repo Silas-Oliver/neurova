@@ -28,13 +28,13 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/shared.css?v=20261229-139">
+<link rel="stylesheet" href="css/shared.css?v=20261229-140">
 <!-- Standalone, and deliberately so. This page loads no Firebase, no shared.js and no
      service worker: it is the page an app store reviewer, a parent or a teacher opens
      cold, possibly before they trust the site at all, and it should render from HTML and
      CSS alone with nothing phoning home. It is also why this is its own file rather than
      another page inside index.html, which needs all of those to run. -->
-<link rel="stylesheet" href="css/legal.css?v=20261229-139">
+<link rel="stylesheet" href="css/legal.css?v=20261229-140">
 <noscript><style>.legal-version{display:none;}</style></noscript>
 </head>
 <body>
@@ -134,6 +134,13 @@
     mailbox the way a contact form message does, to be checked against public license records.
     Patients see the name and the verified label, not the license.
   </p>
+  <p>
+    A verified therapist you let in sees your results at clinics.neurovatech.me, and can print
+    them. They can also keep private notes about you there. Only that therapist can open their
+    notes in the app. The notes are theirs to keep: they stay after you stop sharing, and after
+    you delete your account, until the therapist deletes them. Ask your therapist if you want
+    to know what they have written.
+  </p>
   <h3>Signing in as a guest</h3>
   <p>
     Guest sign-in creates an account with no email address and no name attached. Sessions
@@ -180,7 +187,8 @@
   </p>
   <p>
     The database keeps a copy of your baseline and sessions in this browser too, so they still
-    open on a poor connection, and of results shared with you that you have opened. Signing out does not remove that copy. On a shared computer,
+    open on a poor connection, and of results shared with you that you have opened. The clinic site keeps neither: it signs
+    you out when the browser closes, or after 15 minutes without activity. Signing out does not remove that copy. On a shared computer,
     clear this site's data in the browser's settings when you are done.
   </p>
 
@@ -235,8 +243,8 @@
     Both live on the Account page, with no need to ask first:
   </p>
   <ul>
-    <li><strong>Export my data</strong> downloads a JSON file holding your account details, your saved calibration baseline, every session you have logged, each with its date, and who you share with. Guests can use it too.</li>
-    <li><strong>Delete account</strong> removes your session history, then your invites, everyone's access to your results, your access to theirs and any license details, then your profile record, then the account itself, and signs you out. If you signed in a while ago, you are asked to confirm it is you first. It cannot be undone.</li>
+    <li><strong>Export my data</strong> downloads a JSON file holding your account details, your saved calibration baseline, every session you have logged, each with its date, who you share with, and any notes you wrote as a therapist. Guests can use it too.</li>
+    <li><strong>Delete account</strong> removes your session history, then your invites, everyone's access to your results, your access to theirs, any license details and any notes you wrote as a therapist, then your profile record, then the account itself, and signs you out. If you signed in a while ago, you are asked to confirm it is you first. It cannot be undone.</li>
     <li><strong>Leave guest mode</strong> is how a guest does the same. It deletes the sessions and the profile record, baseline included, and closes the guest account.</li>
   </ul>
   <p>

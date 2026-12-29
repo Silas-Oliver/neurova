@@ -2,9 +2,9 @@ import { account, isStill } from './state.js';
 import { profile } from './profile.js';
 import { errorBlock } from './errors.js';
 import { emailOf, isGuest, memberSinceText } from './user.js';
-import { loadSharing, sharing } from '../sharing/store.js';
+import { loadSharing, sharing, therapistNotes } from '../sharing/store.js';
 
-function buildExportBlob(sessions){
+function buildExportBlob(sessions, notes){
   const exportObj = {
     email: emailOf(account.currentUser) || null,
     name: account.currentUser.displayName || (profile.cachedProfile && profile.cachedProfile.name) || null,
@@ -16,6 +16,7 @@ function buildExportBlob(sessions){
     canSeeMyResults: sharing.viewers.map(v => ({ name: v.viewerName, email: v.viewerEmail, verifiedTherapist: v.therapist, status: v.status })),
     sharedWithMe: sharing.following.map(f => ({ name: f.ownerName, status: f.status })),
     therapistLicense: sharing.therapist ? { name: sharing.therapist.name, clinic: sharing.therapist.clinic, state: sharing.therapist.state, license: sharing.therapist.license, status: sharing.therapist.status } : null,
+    therapistNotes: notes.map(n => ({ patient: n.patientName, text: n.text, writtenAt: n.at.toDate().toISOString(), editedAt: n.editedAt ? n.editedAt.toDate().toISOString() : null })),
     // The session history is the part of the account anyone would actually want back.
     sessions: sessions.map(ses => {
       const out = Object.assign({}, ses);
@@ -89,13 +90,15 @@ export async function exportMyData(){
     // instead of quietly holding only what this browser had kept.
     const snap = await account.db.collection('users').doc(uid).get({ source: 'server' });
     const sessions = await window.Neurova.loadSessions(5000);
+    let notes = [];
     if(!isGuest()){
       if(!await loadSharing()) throw new Error('Sharing could not be read');
+      notes = (await therapistNotes(uid).get({ source: 'server' })).docs.map(doc => doc.data());
     }
     if(!isStill(uid)) return;
     if(!Array.isArray(sessions)) throw new Error('Session history could not be read');
     profile.cachedProfile = snap.exists ? snap.data() : {};
-    await triggerDownload(buildExportBlob(sessions), 'neurova-account-data.json');
+    await triggerDownload(buildExportBlob(sessions, notes), 'neurova-account-data.json');
   }catch(e){
     console.error('Export failed:', e);
     if(isStill(uid)) showAccountError('Export failed — please check your connection and try again.');

@@ -4,7 +4,7 @@ compatibility_date = "2026-12-01"
 
 [vars]
 # The addresses the form may be sent from.
-SITES = "https://neurovatech.me"
+SITES = "https://neurovatech.me https://clinics.neurovatech.me"
 # In any 24 hours.
 MOST_PER_VISITOR = 5
 MOST_IN_ALL = 100

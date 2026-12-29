@@ -9,7 +9,8 @@ import {
   GOOGLE_ICON_SVG, beginSetup, failAuthAttempt, showUpgradedAccount, signInAsGuest,
   signInWithGoogle, startAuthAttempt
 } from './sign-in.js';
-import { PRIVACY_VERSION, TERMS_VERSION, rememberPendingConsent, requireConsent } from './consent.js';
+import { rememberPendingConsent, requireConsent } from './consent.js';
+import { PRIVACY_VERSION, TERMS_VERSION } from './versions.js';
 import { authShell, esc, focusOn } from './shell.js';
 import { askToLeaveGuest } from './guest.js';
 import { password } from './password.js';

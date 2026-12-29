@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" role="img" aria-label="Neurova">
+  <!-- Adaptive favicon. The mark is drawn dark for light surroundings and light for dark
+       ones, so it stays legible in either browser theme instead of relying on one colour
+       to survive both. Being SVG it is also resolution-independent, which is the other
+       half of the problem: a raster favicon is resampled at whatever size the browser,
+       the tab strip, a bookmark bar or a search result asks for, and small odd sizes are
+       where it looked pixelated.
+       The PNGs beside it are the fallback for anything that will not take an SVG icon,
+       and they stay brand green, which reads on light and dark alike. -->
+  <style>
+    .mark { stroke: #2f6e63; }
+    @media (prefers-color-scheme: dark) { .mark { stroke: #8ed8b7; } }
+  </style>
+  <g class="mark" fill="none" stroke-width="1.6" stroke-linecap="round">
+    <circle cx="6" cy="12" r="3"/>
+    <circle cx="18" cy="12" r="3"/>
+    <path d="M9 12H15"/>
+  </g>
+</svg>

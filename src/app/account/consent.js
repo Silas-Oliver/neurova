@@ -1,5 +1,6 @@
 import { account } from './state.js';
 import { emailOf } from './user.js';
+import { PRIVACY_VERSION, TERMS_VERSION } from './versions.js';
 
 // ---------------- consent gate ----------------
 //
@@ -7,12 +8,6 @@ import { emailOf } from './user.js';
 // raise it, because the agreement was given once already and asking again on every
 // visit trains people to click past it. Guest sign-in does not raise it either: it
 // creates no name, no address and nothing anyone could be held to.
-//
-// The version strings are what make the record meaningful. "They agreed" is worth very
-// little on its own; "they agreed to version 1.0 on this date" is a fact that survives
-// the documents being rewritten later.
-export const TERMS_VERSION = '1.0';
-export const PRIVACY_VERSION = '2026-12-29';
 const PENDING_CONSENT_KEY = 'neurovaPendingConsent';
 
 let consentOpen = false;

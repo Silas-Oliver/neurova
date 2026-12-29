@@ -1,0 +1,11 @@
+# The clinic site's own address. Nothing runs on the server: these are plain files.
+name = "neurova-clinics"
+compatibility_date = "2026-12-01"
+workers_dev = false
+
+[assets]
+directory = "./dist"
+
+[[routes]]
+pattern = "clinics.neurovatech.me"
+custom_domain = true

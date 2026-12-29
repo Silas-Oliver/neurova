@@ -5,7 +5,9 @@
   "scripts": {
     "dev": "vite",
     "build": "node scripts/build.mjs",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "build:clinics": "vite build clinics",
+    "preview:clinics": "vite preview clinics"
   },
   "dependencies": {
     "motion": "^12.43.0",

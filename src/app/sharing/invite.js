@@ -2,6 +2,7 @@ import { account } from '../account/state.js';
 import { renderAccountPanel } from '../account/panel.js';
 import { friendlyAuthError, reportAuthError } from '../account/errors.js';
 import { esc, focusOn } from '../account/shell.js';
+import { CLINICS } from './therapist.js';
 import { isGuest } from '../account/user.js';
 import { needsEmailStep, emailStep, startEmailStep, wireEmailStep } from './confirm-email.js';
 import { acceptInvite, loadSharing, readInvite, sharing } from './store.js';
@@ -76,9 +77,11 @@ export function drawInvite(){
     return;
   }
   const title = esc(invite.ownerName) + ' invited you to see their recovery.';
-  if(!account.currentUser){ slot.innerHTML = card(title, 'Sign in to accept.'); return; }
+  // A therapist accepts on the clinic site, where their patients are.
+  const clinic = `<a class="share-clinic" href="${CLINICS}?invite=${invite.id}">I'm their therapist</a>`;
+  if(!account.currentUser){ slot.innerHTML = card(title, 'Sign in to accept.', '', '', clinic); return; }
   if(isGuest()){
-    slot.innerHTML = card(title, 'Create an account to accept.');
+    slot.innerHTML = card(title, 'Create an account to accept.', '', '', clinic);
     return;
   }
   const close = '<button type="button" class="btn btn-ghost" id="inviteNoBtn"';
@@ -93,18 +96,19 @@ export function drawInvite(){
   } else {
     slot.innerHTML = card(title, esc(invite.ownerName) + ' will see your name and email address, and then let you in.',
       `<button type="button" class="btn btn-primary" id="inviteYesBtn" ${opened.busy ? 'disabled' : ''}>${opened.busy ? 'Accepting…' : 'Accept'}</button>
-       ${close} ${opened.busy ? 'disabled' : ''}>No thanks</button>`, opened.error);
+       ${close} ${opened.busy ? 'disabled' : ''}>No thanks</button>`, opened.error, clinic);
     document.getElementById('inviteYesBtn').addEventListener('click', () => { if(!startEmailStep('invite', drawInvite)) accept(); });
   }
   document.getElementById('inviteNoBtn').addEventListener('click', () => { putAway(); drawInvite(); });
 }
 
-function card(title, text, actions, error){
+function card(title, text, actions, error, link){
   return `<div class="auth-card account-card share-card share-invite" role="region" aria-label="Invite">
       <h2 id="inviteTitle" tabindex="-1">${title}</h2>
       ${text ? `<p class="share-text">${text}</p>` : ''}
       ${error ? `<div class="auth-error" role="alert">${esc(error)}</div>` : ''}
       ${actions ? `<div class="auth-actions">${actions}</div>` : ''}
+      ${link || ''}
     </div>`;
 }
 

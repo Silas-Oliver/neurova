@@ -6,7 +6,7 @@ import { NETWORK_TIMEOUT_MS, account, isStill, withTimeout } from '../account/st
 // Three small collections, all guarded by server/firestore/firestore.rules:
 //   invites     a link the owner has made and nobody has used
 //   shares      one viewer of one owner: 'waiting' until the owner lets them in
-//   therapists  a license sent in for us to check
+//   therapists  a license sent in for us to check, and that therapist's own notes: clinics/
 export const sharing = {
   uid: null,          // whose lists these are
   state: 'idle',      // 'idle' | 'loading' | 'ready' | 'failed'
@@ -143,19 +143,6 @@ export async function acceptInvite(invite){
   sharing.following.push(Object.assign({ id, atMs: Date.now() }, share));
 }
 
-// ---------------- a therapist's license ----------------
-
-export async function sendLicense(license){
-  const record = Object.assign({ email: account.currentUser.email, status: 'waiting' }, license);
-  await upToDateToken();
-  await inTime(account.db.collection('therapists').doc(account.currentUser.uid).set(Object.assign({ at: now() }, record)));
-  sharing.therapist = record;
-}
-export async function withdrawLicense(){
-  await inTime(account.db.collection('therapists').doc(account.currentUser.uid).delete());
-  sharing.therapist = null;
-}
-
 // ---------------- leaving ----------------
 
 // Everything above that names this account, for when it is deleted. Not limited to what is on
@@ -164,7 +151,8 @@ export async function deleteSharing(uid){
   const found = await inTime(Promise.all([
     invites().where('owner', '==', uid).get(FROM_SERVER),
     shares().where('owner', '==', uid).get(FROM_SERVER),
-    shares().where('viewer', '==', uid).get(FROM_SERVER)
+    shares().where('viewer', '==', uid).get(FROM_SERVER),
+    therapistNotes(uid).get(FROM_SERVER)
   ]));
   const refs = found.flatMap(snap => snap.docs.map(doc => doc.ref));
   refs.push(account.db.collection('therapists').doc(uid));
@@ -172,6 +160,9 @@ export async function deleteSharing(uid){
     await inTime(account.db.runTransaction(async tx => { refs.slice(i, i + 300).forEach(ref => tx.delete(ref)); }));
   }
 }
+
+// What a therapist has written about their patients on the clinic site.
+export const therapistNotes = uid => account.db.collection('therapists').doc(uid).collection('notes');
 
 // The recovery tests of someone who has let this account in, oldest first.
 export async function loadSharedSessions(uid){

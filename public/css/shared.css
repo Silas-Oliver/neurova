@@ -969,6 +969,7 @@
   .auth-split .share-invite h2{font-size:17px; margin-bottom:4px;}
   .share-card h2{font-size:18px; margin:0 0 6px; overflow-wrap:anywhere;}
   .share-card h2:focus, .share-name:focus{outline:none;}
+  .share-clinic{display:inline-block; margin-top:14px; font-size:13.5px; color:var(--primary); text-underline-offset:3px;}
   .share-text{margin:0 0 16px; color:var(--muted); font-size:13.5px; line-height:1.5; overflow-wrap:anywhere;}
   .share-text:last-child{margin-bottom:0;}
   .share-card .btn[hidden]{display:none;}

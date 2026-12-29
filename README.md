@@ -154,7 +154,8 @@ than showing a plausible number. A convincing wrong answer costs more than a bla
 
 ## The glove
 
-Fingerless compression, forearm to knuckles, with a thumb opening. The compression is
+Fingerless compression, from the forearm to the proximal interphalangeal (PIP) joint of each
+finger, with a thumb opening. The compression is
 firm rather than tight — enough to hold electrodes flush against skin without
 restricting blood flow, since a glove that restricts circulation changes the very thing
 it is trying to measure.

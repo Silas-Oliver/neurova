@@ -119,8 +119,8 @@ exercised end to end with no hardware present — which is how the interface get
 and tested independently of the bench.
 
 **The home page is React; everything else is plain JavaScript.** A Vite build draws the
-home page ahead of time, so it reads without scripts, then shortens the rest and stamps
-the release.
+home page ahead of time, so it reads without scripts, joins the files in `src/app` into
+one script, then shortens the rest and stamps the release.
 
 ## Design principles
 
@@ -179,12 +179,13 @@ rather than merely detaching it.
 
 ```
 index.html    The application. Its home page is drawn by src/ when the site is built
-src/          The home page, in React
-  home/       One file per section
+src/          The site's own code
+  home/       The home page, in React, one file per section
+  app/        Everything else: the glove, the tests, accounts, charting and routing
   reactbits/  Effects from React Bits, with their licence
 public/       Everything the site serves as it is, at the same address
   css/        Styling, layout and the motion system
-  js/         Transport seam, accounts, charting and routing
+  js/         Firebase settings and the dev mode panel
   img/        Artwork used inside the application
   icons/      Home screen icons
 scripts/      The build

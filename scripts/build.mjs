@@ -1,4 +1,5 @@
 // Builds the site into dist/, then finishes what Vite leaves alone:
+//   src/app is joined into the one script the page loads for everything but the home page;
 //   the home page is drawn into index.html, so its text is there for search engines and for
 //   the first paint;
 //   the pages, scripts and styles lose their comments, which nobody visiting needs;
@@ -11,6 +12,7 @@ import { cp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
 import { build, minifySync } from 'vite';
+import { joinApp } from './app.mjs';
 
 const SLOT = '<!--home-->';
 const PAGES = ['index.html', 'privacy.html', 'terms.html', '404.html'];
@@ -32,6 +34,7 @@ const minify = (file, text) => {
 };
 
 await build();
+await write('js/shared.js', await joinApp());
 
 // The pages' comments, except the slot. React needs the ones it leaves in the home page, so
 // this comes before that is drawn in.

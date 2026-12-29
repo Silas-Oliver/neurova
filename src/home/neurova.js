@@ -1,4 +1,4 @@
-// The home page's side of the line between React and public/js/shared.js, which still runs
+// The home page's side of the line between React and src/app, which runs
 // the glove, accounts and page switching. Everything that crosses goes through here.
 import { useEffect, useState, useSyncExternalStore } from 'react';
 

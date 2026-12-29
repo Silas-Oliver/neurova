@@ -10,7 +10,7 @@ the one script the page loads, `/js/shared.js`. `main.js` is where it starts.
 | `pages.js` | Which page is showing, moving between them, and scroll positions |
 | `motion.js`, `format.js`, `build.js` | Shared animation, wording of readings, and the version number |
 | `contact.js` | The contact form |
-| `glove/` | Connecting: `cable.js`, `bluetooth.js` and `simulator.js` each make a link, `lines.js` reads what the glove says |
+| `glove/` | Connecting: `cable.js`, `bluetooth.js` and `simulator.js` each make a link, `choose.js` asks which, `lines.js` reads what the glove says |
 | `tests/` | The test menu, with a file for each test |
 | `data/` | The Data page and its chart |
 | `account/` | Signing in, consent, guests, saved results, export and deletion |

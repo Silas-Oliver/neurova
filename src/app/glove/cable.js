@@ -2,6 +2,7 @@ import { glove, serialSupported, simulated } from './state.js';
 import { baudSelect, homeSub, setConnectedUI, setConnecting } from './status.js';
 import { bluetooth, bluetoothSupported, connectBluetooth, forceBle, handleBleDropped } from './bluetooth.js';
 import { connectSimulator } from './simulator.js';
+import { askHowToConnect } from './choose.js';
 import { sendCommand } from './connect.js';
 import { handleIncomingLine, incoming } from './lines.js';
 import { tests } from '../tests/state.js';
@@ -15,12 +16,14 @@ export const CANNOT_CONNECT = 'This browser can\'t connect to the glove. Use Chr
 export async function connectSerial(){
   if(glove.link || glove.connecting) return;
   if(simulated){ connectSimulator(); return; }
+  // Asked where the browser can do both. A phone has no Web Serial at all, so it goes to
+  // Bluetooth automatically; ?ble skips the question when testing a wireless board.
+  let how = forceBle || (!serialSupported && bluetoothSupported) ? 'bluetooth' : 'cable';
+  if(!forceBle && serialSupported && bluetoothSupported) how = await askHowToConnect();
+  if(!how || glove.link || glove.connecting) return;
   setConnecting(true);
   try{
-    // Desktop keeps the cable: Web Serial is what the board speaks today and what every
-    // existing instruction assumes. A phone has no Web Serial at all, so it goes to
-    // Bluetooth automatically; ?ble forces it on desktop for testing a wireless board.
-    if(forceBle || (!serialSupported && bluetoothSupported)) await connectBluetooth();
+    if(how === 'bluetooth') await connectBluetooth();
     else await connectCable();
   }finally{
     setConnecting(false);

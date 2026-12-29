@@ -1,10 +1,13 @@
-# The clinic site's own address. Nothing runs on the server: these are plain files.
+# The clinic site's own address. These are plain files; worker.js only insists on https.
 name = "neurova-clinics"
+main = "worker.js"
 compatibility_date = "2026-12-01"
 workers_dev = false
 
 [assets]
 directory = "./dist"
+binding = "FILES"
+run_worker_first = true
 
 [[routes]]
 pattern = "clinics.neurovatech.me"

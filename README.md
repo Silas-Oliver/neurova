@@ -1,10 +1,10 @@
 <p align="center">
   <a href="https://neurovatech.me">
-    <img src="design/brand/banner.svg" alt="Neurova Reach — electrode contact measurement for surface EMG" width="100%">
+    <img src="design/brand/banner.svg" alt="Neurova" width="100%">
   </a>
 </p>
 
-<h4 align="center">A compression glove that measures how well EMG electrodes are sitting against skin — and tracks it, session after session.</h4>
+<h4 align="center">Recovery you can see, not just feel.</h4>
 
 <p align="center">
   <a href="https://neurovatech.me"><img alt="Live site" src="https://img.shields.io/badge/live-neurovatech.me-2F6E63?style=for-the-badge"></a>

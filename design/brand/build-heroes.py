@@ -222,19 +222,12 @@ write("hero-lockup.svg", BASE
       + '<rect x="72" y="224" width="120" height="1.25" fill="#5FBF8F" fill-opacity="0.45"/>'
       + txt(tg_c, 72, 268, "#93AEA5"))
 
-# The chosen variant is copied to banner.svg, which is the file the README points at and
-# the only one committed. The hero-*.svg variants are build output kept out of git: run
-# this script to regenerate them all and compare before changing the choice.
-import shutil
-LIVE = "hero-lockup.svg"
-shutil.copyfile(os.path.join(OUT, LIVE), os.path.join(OUT, "banner.svg"))
-print(f"  banner.svg  <- {LIVE}")
+# The README's banner is drawn by build-banner.py. These variants are the older designs, kept
+# out of git.
 
 # ---------- 4. SOCIAL CARD : what a pasted link unfurls into ----------
-# Deliberately not the banner. The banner sits on a product repo, so it leads with the
-# product; this card represents the whole site, whose title and description lead with the
-# company, and a preview that argued the opposite would be the one inconsistency a reader
-# sees first. Hence NEUROVA alone, and a line about what the company builds.
+# NEUROVA alone, and a line about what the company builds, like the site's own title and
+# description.
 #
 # Sizing is set by where this is actually read, which is a preview card about 340px wide
 # on a phone. At that width the image is shown at roughly 0.28 scale, so the 21px tagline

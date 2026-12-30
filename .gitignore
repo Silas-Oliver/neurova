@@ -6,7 +6,7 @@ build/
 # Hero variants are build output; design/brand/banner.svg is the committed one.
 design/brand/hero-*.svg
 
-# Fonts are fetched on demand by build-heroes.py, never committed: they are OFL and
+# Fonts are fetched on demand by the scripts beside them, never committed: they are OFL and
 # redistributing them would mean carrying their licence text too.
 design/brand/*.ttf
 

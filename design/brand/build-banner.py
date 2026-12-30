@@ -2,7 +2,7 @@
 rippling as they go and each carrying its own colors, then slow down and settle into lines, and
 the orange stretches come to rest as the name. It plays once and stays.
 
-A picture on GitHub cannot tell when somebody scrolls to it, so it opens on several seconds of
+A picture on GitHub cannot tell when somebody scrolls to it, so it opens on two seconds of
 wind. Sliding along is one glide the browser draws itself. The rippling is written down every
 STEP seconds, close enough together that the browser's straight line between two of them is
 never a pixel out.
@@ -23,10 +23,10 @@ W, H = 1280, 400
 PAPER, FIBER, NAME = "#fbf7ee", "#2f6e63", "#d2603a"
 FIBERS, GAP = 65, 6.2
 LOOSE, THICK = 1.8, 4.9        # width of the orange in the wind, and in the finished name
-ROUND = 13.5                   # seconds until everything lies still
-CALM = 6                       # seconds of wind before the fibers begin to settle
-TRAVEL = 2500                  # how far a fiber flies before it reaches its place
-STEP = .25                     # seconds between two written ripples
+ROUND = 5.6                    # seconds until everything lies still
+CALM = 2                       # seconds of wind before the fibers begin to settle
+TRAVEL = 1300                  # how far a fiber flies before it reaches its place
+STEP = .2                      # seconds between two written ripples
 REACH = 160                    # a point on the curve this often, in pixels
 PIECE = 1000                   # a fiber is cut this often, so what is out of sight can lie still
 
@@ -102,8 +102,8 @@ class Fiber:
         self.own = [wave(7, 650, 1100, .9, 1.7), wave(6, 1100, 1900, .6, 1.2)]
         self.travel = TRAVEL + self.strand["far"] + random.uniform(-110, 110)
         self.end = 1280 + self.travel + 40
-        self.lands = random.uniform(ROUND - 1.3, ROUND)
-        self.calms = CALM + random.uniform(0, 1.3)
+        self.lands = random.uniform(ROUND - .6, ROUND)
+        self.calms = CALM + random.uniform(0, .4)
 
     def settled(self, x):
         loose = 24 * (1 - x / 560) ** 2.4 if x < 560 else 0
@@ -114,7 +114,7 @@ class Fiber:
 
     def height(self, x, t):
         # It quiets from the left to the right, and goes on rippling, less and less, until it lies still.
-        quiet = ease((t - self.calms - 1.1 * min(1, max(0, x / W))) / (self.lands - self.calms - 1.1))
+        quiet = ease((t - self.calms - .5 * min(1, max(0, x / W))) / (self.lands - self.calms - .5))
         if quiet == 1: return self.settled(x)
         fan = 58 * (.2 + .8 * (.5 + .5 * at(self.strand["fan"], x, t)))
         windy = self.strand["y"] + at(self.strand["path"], x, t) + self.place * fan + at(self.own, x, t)
@@ -188,7 +188,7 @@ for i in range(FIBERS):
             if not piece or not seen: continue
             first, last = max(0, seen[0] - 1), min(len(ticks) - 1, seen[-1] + 1)
             drawn = [f.written(lambda x: f.height(x, ticks[k]), piece) for k in range(first, last + 1)]
-            out += (f'<path {look} d="{drawn[0]}"><animate attributeName="d" begin="{ticks[first]}s" dur="{ticks[last] - ticks[first]}s" '
+            out += (f'<path {look} d="{drawn[0]}"><animate attributeName="d" begin="{ticks[first]:.1f}s" dur="{ticks[last] - ticks[first]:.1f}s" '
                     f'fill="freeze" values="{";".join(drawn)}"/></path>')
         return out
     fly = (f'<animateTransform attributeName="transform" type="translate" dur="{f.lands:.2f}s" fill="freeze" calcMode="spline" '
@@ -201,7 +201,7 @@ for i in range(FIBERS):
 
 # Fibers that carry a piece of the name are drawn last, so no green line crosses it.
 flying = "".join(g for _, g in sorted(flying, key=lambda pair: pair[0]))
-swell = (f'<animate attributeName="stroke-width" begin="{CALM + 1.5}s" dur="{ROUND - .8 - CALM - 1.5:.2f}s" fill="freeze" calcMode="spline" '
+swell = (f'<animate attributeName="stroke-width" begin="{CALM + .7}s" dur="{ROUND - .4 - CALM - .7:.2f}s" fill="freeze" calcMode="spline" '
          f'keyTimes="0;1" keySplines=".45 0 .3 1" values="{LOOSE * 4};{THICK * 4}"/>')
 svg = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" role="img" aria-label="Neurova">
 <style>.still{{display:none}}@media(prefers-reduced-motion:reduce){{.still{{display:inline}}.wind{{display:none}}}}</style>

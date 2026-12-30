@@ -1,10 +1,11 @@
-"""Draws banner.svg, the picture at the top of the README. Long fibers fly past on the wind,
-each carrying its own colors, then slow down and settle into lines, and the orange stretches
-come to rest as the name. It plays once and stays.
+"""Draws banner.svg, the picture at the top of the README. Long fibers ride past on the wind,
+rippling as they go and each carrying its own colors, then slow down and settle into lines, and
+the orange stretches come to rest as the name. It plays once and stays.
 
 A picture on GitHub cannot tell when somebody scrolls to it, so it opens on several seconds of
-wind. Every fiber makes just two moves, sliding along and flattening out, and the browser draws
-both itself, so there are no steps between them to see.
+wind. Sliding along is one glide the browser draws itself. The rippling is written down every
+STEP seconds, close enough together that the browser's straight line between two of them is
+never a pixel out.
 
 Run it from anywhere: python3 build-banner.py (needs fonttools)."""
 import math, os, random, urllib.request
@@ -24,8 +25,10 @@ FIBERS, GAP = 65, 6.2
 LOOSE, THICK = 1.8, 4.9        # width of the orange in the wind, and in the finished name
 ROUND = 13.5                   # seconds until everything lies still
 CALM = 6                       # seconds of wind before the fibers begin to settle
-TRAVEL = 2700                  # how far a fiber flies before it reaches its place
-REACH = 95                     # a point on the curve this often, in pixels
+TRAVEL = 2500                  # how far a fiber flies before it reaches its place
+STEP = .25                     # seconds between two written ripples
+REACH = 160                    # a point on the curve this often, in pixels
+PIECE = 1000                   # a fiber is cut this often, so what is out of sight can lie still
 
 # ---------- the name, as outlines a point can be tested against ----------
 def outlines(text, width, x, middle):
@@ -64,13 +67,31 @@ def in_name(x, y):
 
 # ---------- the shape of a fiber, in the wind and at rest ----------
 random.seed(23)
-def waves(count, size, shortest, longest):
-    return [(size * random.uniform(.6, 1), 2 * math.pi / random.uniform(shortest, longest), random.uniform(0, 6.28)) for _ in range(count)]
-def at(some, x):
-    return sum(a * math.sin(k * x + p) for a, k, p in some)
+def wave(size, shortest, longest, slowest, fastest):
+    """One ripple. Some overtake the fiber and some fall behind it, so no shape lasts."""
+    return (size * random.uniform(.75, 1), 2 * math.pi / random.uniform(shortest, longest),
+            random.uniform(slowest, fastest) * random.choice((-1, 1)), random.uniform(0, 6.28))
+def at(some, x, t):
+    return sum(a * math.sin(k * x - w * t + p) for a, k, w, p in some)
 
 # Fibers fly in five loose strands that swell, thin out and cross one another.
-STRANDS = [dict(y=45 + 78 * n, path=waves(2, 58, 1000, 2100), fan=waves(1, 1, 900, 1700), far=random.uniform(-260, 260)) for n in range(5)]
+STRANDS = [dict(y=45 + 78 * n, far=random.uniform(-220, 220), fan=[wave(1, 900, 1700, .5, .9)],
+                path=[wave(52, 1300, 2100, .8, 1.2), wave(38, 850, 1250, 1, 1.5), wave(16, 5000, 9000, .8, 1.1)]) for n in range(5)]
+
+def ease(v):
+    v = min(1, max(0, v))
+    return v * v * v * (v * (6 * v - 15) + 10)
+
+FLIGHT = (.34, .46, .46, 1)    # how a fiber slows down: steady for a while, then a long glide
+def flown(part):
+    """How much of its way a fiber has covered after this part of its flight."""
+    x1, y1, x2, y2 = FLIGHT
+    low, high = 0, 1
+    for _ in range(40):
+        t = (low + high) / 2
+        if 3 * (1-t)**2 * t * x1 + 3 * (1-t) * t*t * x2 + t**3 < part: low = t
+        else: high = t
+    return 3 * (1-t)**2 * t * y1 + 3 * (1-t) * t*t * y2 + t**3
 
 class Fiber:
     def __init__(self, i):
@@ -78,7 +99,7 @@ class Fiber:
         self.fray = [(random.uniform(-1, 1), random.uniform(.006, .02), random.uniform(0, 6.3)) for _ in range(3)]
         self.strand = STRANDS[min(4, max(0, round(i / FIBERS * 5 - .5 + random.gauss(0, .75))))]
         self.place = random.uniform(-1, 1)
-        self.own = waves(2, 8, 620, 1300)
+        self.own = [wave(7, 650, 1100, .9, 1.7), wave(6, 1100, 1900, .6, 1.2)]
         self.travel = TRAVEL + self.strand["far"] + random.uniform(-110, 110)
         self.end = 1280 + self.travel + 40
         self.lands = random.uniform(ROUND - 1.3, ROUND)
@@ -88,9 +109,16 @@ class Fiber:
         loose = 24 * (1 - x / 560) ** 2.4 if x < 560 else 0
         return self.rest + min(loose, 40) * sum(a * math.sin(x * f + p) for a, f, p in self.fray)
 
-    def windy(self, x):
-        fan = 58 * (.2 + .8 * (.5 + .5 * at(self.strand["fan"], x)))
-        return self.strand["y"] + at(self.strand["path"], x) + self.place * fan + at(self.own, x)
+    def shift(self, t):
+        return -self.travel * (1 - flown(min(1, t / self.lands)))
+
+    def height(self, x, t):
+        # It quiets from the left to the right, and goes on rippling, less and less, until it lies still.
+        quiet = ease((t - self.calms - 1.1 * min(1, max(0, x / W))) / (self.lands - self.calms - 1.1))
+        if quiet == 1: return self.settled(x)
+        fan = 58 * (.2 + .8 * (.5 + .5 * at(self.strand["fan"], x, t)))
+        windy = self.strand["y"] + at(self.strand["path"], x, t) + self.place * fan + at(self.own, x, t)
+        return windy + quiet * (self.settled(x) - windy)
 
     def written(self, height, runs):
         """These stretches of the fiber, in whole quarter-pixels, bending exactly as the shape does."""
@@ -104,25 +132,19 @@ class Fiber:
             for u, v in zip(xs, xs[1:]):
                 third = (v - u) / 3
                 nx, ny = r(v), r(height(v))
+                if v - u < 100:      # one handle is enough for a short piece
+                    middle = 2 * height((u + v) / 2) - (height(u) + height(v)) / 2
+                    out += "q" + " ".join(str(n) for n in (r((u + v) / 2) - x, r(middle) - y, nx - x, ny - y))
+                    x, y = nx, ny
+                    continue
                 out += "c" + " ".join(str(n) for n in (r(u + third) - x, r(height(u) + slope(u) * third) - y,
                                                        r(v - third) - x, r(height(v) - slope(v) * third) - y, nx - x, ny - y))
                 x, y = nx, ny
         return out.replace(" -", "-")
 
-FLIGHT = (.34, .46, .46, 1)    # how a fiber slows down: steady for a while, then a long glide
-def flown(part):
-    """How much of its way a fiber has covered after this part of its flight."""
-    x1, y1, x2, y2 = FLIGHT
-    low, high = 0, 1
-    for _ in range(40):
-        t = (low + high) / 2
-        if 3 * (1-t)**2 * t * x1 + 3 * (1-t) * t*t * x2 + t**3 < part: low = t
-        else: high = t
-    return 3 * (1-t)**2 * t * y1 + 3 * (1-t) * t*t * y2 + t**3
-
-def cut(runs, x):
-    """The same stretches, parted at x."""
-    return [(a, min(b, x)) for a, b in runs if a < x], [(max(a, x), b) for a, b in runs if b > x]
+def within(runs, low, high):
+    """The parts of these stretches that lie between low and high."""
+    return [(max(a, low), min(b, high)) for a, b in runs if a < high and b > low]
 
 # ---------- the picture ----------
 still_green, still_orange, flying = [], [], []
@@ -156,15 +178,18 @@ for i in range(FIBERS):
         green.append((x, min(f.end, x + on))); x += on
 
     faint = f'stroke-opacity="{random.uniform(.55, 1):.2f}"'
-    # What has flown out of sight by the time a fiber settles never has to bend, which keeps
-    # the picture light enough to move smoothly.
-    sight = W + 40 + f.travel * (1 - flown(f.calms / f.lands))
+    ticks = [k * STEP for k in range(round(ROUND / STEP) + 1)]
+    where = [f.shift(t) for t in ticks]
     def path(runs, look=""):
-        here, gone = cut(runs, sight)
-        out = f'<path {look} d="{f.written(f.windy, gone)}"/>' if gone else ""
-        if here:
-            out += (f'<path {look} d="{f.written(f.windy, here)}"><animate attributeName="d" begin="{f.calms:.2f}s" dur="{f.lands - f.calms:.2f}s" fill="freeze" '
-                    f'calcMode="spline" keyTimes="0;1" keySplines=".42 0 .3 1" values="{f.written(f.windy, here)};{f.written(f.settled, here)}"/></path>')
+        out = ""
+        for low in range(-40, int(f.end), PIECE):
+            piece = within(runs, low, low + PIECE)
+            seen = [k for k, x in enumerate(where) if low + x < W + 10 and low + PIECE + x > -10]
+            if not piece or not seen: continue
+            first, last = max(0, seen[0] - 1), min(len(ticks) - 1, seen[-1] + 1)
+            drawn = [f.written(lambda x: f.height(x, ticks[k]), piece) for k in range(first, last + 1)]
+            out += (f'<path {look} d="{drawn[0]}"><animate attributeName="d" begin="{ticks[first]}s" dur="{ticks[last] - ticks[first]}s" '
+                    f'fill="freeze" values="{";".join(drawn)}"/></path>')
         return out
     fly = (f'<animateTransform attributeName="transform" type="translate" dur="{f.lands:.2f}s" fill="freeze" calcMode="spline" '
            f'keyTimes="0;1" keySplines="{" ".join(map(str, FLIGHT))}" values="{-f.travel * 4:.0f} 0;0 0"/>')

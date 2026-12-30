@@ -1,9 +1,10 @@
-"""Draws banner.svg, the picture at the top of the README. Fibers drift loose in the wind,
-then settle into lines. Each one carries its colors with it the whole time, and once they are
-all in place the orange stretches spell the name. Then the wind takes them again.
+"""Draws banner.svg, the picture at the top of the README. Long fibers fly past on the wind,
+each carrying its own colors, then slow down and settle into lines, and the orange stretches
+come to rest as the name. It plays once and stays.
 
-A picture on GitHub cannot tell when somebody scrolls to it, so it opens on the wind and goes
-round for good: whoever arrives late sees it the next time.
+A picture on GitHub cannot tell when somebody scrolls to it, so it opens on several seconds of
+wind. Every fiber makes just two moves, sliding along and flattening out, and the browser draws
+both itself, so there are no steps between them to see.
 
 Run it from anywhere: python3 build-banner.py (needs fonttools)."""
 import math, os, random, urllib.request
@@ -20,10 +21,11 @@ if not os.path.exists(FONT):
 W, H = 1280, 400
 PAPER, FIBER, NAME = "#fbf7ee", "#2f6e63", "#d2603a"
 FIBERS, GAP = 65, 6.2
-LOOSE, THICK = 1.7, 4.9        # width of the orange in the wind, and in the finished name
-STEP = 0.5                     # seconds between two drawn positions; the browser fills in
-WIND, SETTLED, LEAVES, ROUND = 5.5, 11, 21, 24   # seconds: when each part of the round ends
-NODES = [-180 + 109 * k for k in range(16)]      # past both edges, so the ends stay out of sight
+LOOSE, THICK = 1.8, 4.9        # width of the orange in the wind, and in the finished name
+ROUND = 13.5                   # seconds until everything lies still
+CALM = 6                       # seconds of wind before the fibers begin to settle
+TRAVEL = 2700                  # how far a fiber flies before it reaches its place
+REACH = 95                     # a point on the curve this often, in pixels
 
 # ---------- the name, as outlines a point can be tested against ----------
 def outlines(text, width, x, middle):
@@ -60,118 +62,127 @@ def in_name(x, y):
                 turns += 1 if by > ay else -1
     return turns != 0
 
-# ---------- one fiber at one moment ----------
-random.seed(11)
-def waves(count, size, longest, shortest):
-    """Waves that run to the right and are back where they began after one round."""
-    return [(size * random.uniform(.5, 1), 2 * math.pi / random.uniform(shortest, longest),
-             2 * math.pi * random.randint(4, 7) / ROUND, random.uniform(0, 6.28)) for _ in range(count)]
-def at(some, x, t):
-    return sum(a * math.sin(k * x - w * t + p) for a, k, w, p in some)
+# ---------- the shape of a fiber, in the wind and at rest ----------
+random.seed(23)
+def waves(count, size, shortest, longest):
+    return [(size * random.uniform(.6, 1), 2 * math.pi / random.uniform(shortest, longest), random.uniform(0, 6.28)) for _ in range(count)]
+def at(some, x):
+    return sum(a * math.sin(k * x + p) for a, k, p in some)
 
-WISPS = [dict(y=40 + 80 * n, path=waves(2, 62, 1500, 800), fan=waves(1, 1, 1100, 600)) for n in range(5)]
-
-def ease(v):
-    v = min(1, max(0, v))
-    return v * v * v * (v * (6 * v - 15) + 10)
+# Fibers fly in five loose strands that swell, thin out and cross one another.
+STRANDS = [dict(y=45 + 78 * n, path=waves(2, 58, 1000, 2100), fan=waves(1, 1, 900, 1700), far=random.uniform(-260, 260)) for n in range(5)]
 
 class Fiber:
     def __init__(self, i):
         self.rest = i * GAP + 1.6
         self.fray = [(random.uniform(-1, 1), random.uniform(.006, .02), random.uniform(0, 6.3)) for _ in range(3)]
-        self.wisp = WISPS[min(4, max(0, round(i / FIBERS * 5 - .5 + random.gauss(0, .75))))]
+        self.strand = STRANDS[min(4, max(0, round(i / FIBERS * 5 - .5 + random.gauss(0, .75))))]
         self.place = random.uniform(-1, 1)
-        self.own, self.slide = waves(2, 9, 620, 300), waves(1, 70, 2600, 1500)
-        self.late, self.early = random.uniform(0, 1.5), random.uniform(0, .7)
+        self.own = waves(2, 8, 620, 1300)
+        self.travel = TRAVEL + self.strand["far"] + random.uniform(-110, 110)
+        self.end = 1280 + self.travel + 40
+        self.lands = random.uniform(ROUND - 1.3, ROUND)
+        self.calms = CALM + random.uniform(0, 1.3)
 
     def settled(self, x):
-        loose = 24 * max(0, 1 - x / 560) ** 2.4 if x < 560 else 0
+        loose = 24 * (1 - x / 560) ** 2.4 if x < 560 else 0
         return self.rest + min(loose, 40) * sum(a * math.sin(x * f + p) for a, f, p in self.fray)
 
-    def nodes(self, t):
-        out = []
-        for x in NODES:
-            far = min(1, max(0, x / W))
-            if t < SETTLED: hold = ease((t - WIND - self.late - .9 * far) / 3.1)
-            elif t <= LEAVES: hold = 1
-            else: hold = 1 - ease((t - LEAVES - self.early * .8 - .3 * far) / 2.1)
-            free = 1 - hold
-            fan = 58 * (.22 + .78 * (.5 + .5 * at(self.wisp["fan"], x, t)))
-            windy = self.wisp["y"] + at(self.wisp["path"], x, t) + self.place * fan + at(self.own, x, t)
-            y = self.settled(x)
-            out.append((x + free * at(self.slide, x, t), y + free * (windy - y)))
-        return out
+    def windy(self, x):
+        fan = 58 * (.2 + .8 * (.5 + .5 * at(self.strand["fan"], x)))
+        return self.strand["y"] + at(self.strand["path"], x) + self.place * fan + at(self.own, x)
 
-def curve(p):
-    """Smooth pieces through the nodes: start, two handles, end."""
-    q = [p[0]] + p + [p[-1]]
-    return [(q[k], tuple(q[k][n] + (q[k+1][n] - q[k-1][n]) / 6 for n in (0, 1)),
-             tuple(q[k+1][n] - (q[k+2][n] - q[k][n]) / 6 for n in (0, 1)), q[k+1]) for k in range(1, len(p))]
+    def written(self, height, runs):
+        """These stretches of the fiber, in whole quarter-pixels, bending exactly as the shape does."""
+        out, r = "", lambda v: round(v * 4)
+        slope = lambda x: (height(x + .5) - height(x - .5))
+        for a, b in runs:
+            steps = max(1, math.ceil((b - a) / (REACH if a > 560 else 48)))
+            xs = [a + (b - a) * k / steps for k in range(steps + 1)]
+            x, y = r(a), r(height(a))
+            out += f"M{x} {y}"
+            for u, v in zip(xs, xs[1:]):
+                third = (v - u) / 3
+                nx, ny = r(v), r(height(v))
+                out += "c" + " ".join(str(n) for n in (r(u + third) - x, r(height(u) + slope(u) * third) - y,
+                                                       r(v - third) - x, r(height(v) - slope(v) * third) - y, nx - x, ny - y))
+                x, y = nx, ny
+        return out.replace(" -", "-")
 
-def written(p):
-    """The path in whole half-pixels, each piece measured from the end of the last."""
-    r = lambda v: round(v * 2)
-    pieces = curve(p)
-    x, y = r(p[0][0]), r(p[0][1])
-    out = f"M{x} {y}"
-    for a, b, c, d in pieces:
-        out += "c" + " ".join(str(v) for v in (r(b[0]) - x, r(b[1]) - y, r(c[0]) - x, r(c[1]) - y, r(d[0]) - x, r(d[1]) - y))
-        x, y = r(d[0]), r(d[1])
-    return out.replace(" -", "-")
+FLIGHT = (.34, .46, .46, 1)    # how a fiber slows down: steady for a while, then a long glide
+def flown(part):
+    """How much of its way a fiber has covered after this part of its flight."""
+    x1, y1, x2, y2 = FLIGHT
+    low, high = 0, 1
+    for _ in range(40):
+        t = (low + high) / 2
+        if 3 * (1-t)**2 * t * x1 + 3 * (1-t) * t*t * x2 + t**3 < part: low = t
+        else: high = t
+    return 3 * (1-t)**2 * t * y1 + 3 * (1-t) * t*t * y2 + t**3
 
-def dashes(runs):
-    """Dash lengths that draw only these stretches."""
-    out, end = [0], 0
-    for a, b in runs:
-        out += [a - end, b - a]
-        end = b
-    return " ".join(f"{v:.1f}".removesuffix(".0") for v in out + [9999])
+def cut(runs, x):
+    """The same stretches, parted at x."""
+    return [(a, min(b, x)) for a, b in runs if a < x], [(max(a, x), b) for a, b in runs if b > x]
 
 # ---------- the picture ----------
-moments = [k * STEP for k in range(round(SETTLED / STEP) + 1)] + [LEAVES + k * STEP for k in range(round((ROUND - LEAVES) / STEP) + 1)]
-times = ";".join(f"{t / ROUND:.4f}".rstrip("0").rstrip(".") for t in moments)
-moving, still, green, orange = [], [], [], []
+still_green, still_orange, flying = [], [], []
 for i in range(FIBERS):
     f = Fiber(i)
-    drawn = [written(f.nodes(t)) for t in moments]
-    rest = f.nodes(SETTLED)
 
-    # Walk along the settled fiber to find where it crosses the name.
-    length, last, runs, inside = 0, None, [], False
-    for a, b, c, d in curve(rest):
-        for k in range(110):
-            t = k / 110
-            point = tuple((1-t)**3*a[n] + 3*(1-t)**2*t*b[n] + 3*(1-t)*t*t*c[n] + t**3*d[n] for n in (0, 1))
-            if last: length += math.dist(last, point)
-            last = point
-            if in_name(*point) != inside:
-                inside = not inside
-                runs.append([length, length]) if inside else runs[-1].__setitem__(1, length)
-    # The green is broken on the left and whole by the middle.
-    whole, at_ = [], 0
-    while at_ < 700:
-        on, off = random.uniform(10, 60) + at_ * .35, max(1, random.uniform(6, 34) * (1 - at_ / 740))
-        whole.append((at_, at_ + on)); at_ += on + off
-    whole.append((at_, length + 9))
+    # Orange where the settled fiber crosses the name, and here and there on the part that flies past.
+    name, inside, x = [], False, 280.0
+    while x < 1230:
+        if in_name(x, f.settled(x)) != inside:
+            inside = not inside
+            name.append([x, x]) if inside else name[-1].__setitem__(1, x)
+        x += .5
+    passing, x = [], 1280 + random.uniform(60, 900)
+    while x < f.end - 400:
+        length = random.uniform(70, 330)
+        if random.random() < .5: passing.append((x, x + length))
+        x += length + random.uniform(260, 1100)
 
-    final = written(rest)
-    moving.append(f'<path id="f{i}" pathLength="{length:.0f}" d="{final}"><animate attributeName="d" dur="{ROUND}s" repeatCount="indefinite" keyTimes="{times}" values="{";".join(drawn)}"/></path>')
-    still.append(f'<path id="s{i}" pathLength="{length:.0f}" d="{final}"/>')
-    green.append(f'<use href="#f{i}" stroke-dasharray="{dashes(whole)}" stroke-opacity="{random.uniform(.55, 1):.2f}"/>')
-    if runs: orange.append(f'<use href="#f{i}" stroke-dasharray="{dashes(runs)}"/>')
+    # The green is broken on the left, whole across the name, and long in the part that flies past.
+    green, x = [], -20.0
+    while x < 680:
+        on, off = random.uniform(10, 60) + max(0, x) * .35, max(1, random.uniform(6, 34) * (1 - x / 740))
+        green.append((x, x + on)); x += on + off
+    first = x
+    x = 1280 + random.uniform(0, 700)
+    green.append((first, x))
+    while x < f.end:
+        x += random.uniform(12, 70)
+        on = random.uniform(500, 1500)
+        green.append((x, min(f.end, x + on))); x += on
 
-def layers(swell=""):
-    return (f'<g fill="none" transform="scale(.5)"><g stroke="{FIBER}" stroke-width="2.1">{"".join(green)}</g>'
-            f'<g stroke="{NAME}" stroke-width="{THICK * 2}">{swell}{"".join(orange)}</g></g>')
-swell = (f'<animate attributeName="stroke-width" dur="{ROUND}s" repeatCount="indefinite" calcMode="spline" '
-         f'keyTimes="0;{(WIND + 1.6) / ROUND:.4f};{SETTLED / ROUND:.4f};{LEAVES / ROUND:.4f};{(LEAVES + 2) / ROUND:.4f};1" '
-         f'keySplines="0 0 1 1;.4 0 .2 1;0 0 1 1;.4 0 .2 1;0 0 1 1" values="{LOOSE*2};{LOOSE*2};{THICK*2};{THICK*2};{LOOSE*2};{LOOSE*2}"/>')
+    faint = f'stroke-opacity="{random.uniform(.55, 1):.2f}"'
+    # What has flown out of sight by the time a fiber settles never has to bend, which keeps
+    # the picture light enough to move smoothly.
+    sight = W + 40 + f.travel * (1 - flown(f.calms / f.lands))
+    def path(runs, look=""):
+        here, gone = cut(runs, sight)
+        out = f'<path {look} d="{f.written(f.windy, gone)}"/>' if gone else ""
+        if here:
+            out += (f'<path {look} d="{f.written(f.windy, here)}"><animate attributeName="d" begin="{f.calms:.2f}s" dur="{f.lands - f.calms:.2f}s" fill="freeze" '
+                    f'calcMode="spline" keyTimes="0;1" keySplines=".42 0 .3 1" values="{f.written(f.windy, here)};{f.written(f.settled, here)}"/></path>')
+        return out
+    fly = (f'<animateTransform attributeName="transform" type="translate" dur="{f.lands:.2f}s" fill="freeze" calcMode="spline" '
+           f'keyTimes="0;1" keySplines="{" ".join(map(str, FLIGHT))}" values="{-f.travel * 4:.0f} 0;0 0"/>')
+    bits = path(green, faint) + (f'<g class="n">{path(name + passing)}</g>' if name or passing else "")
+    flying.append((bool(name), f"<g>{fly}{bits}</g>"))
+    near = [(a, min(b, 1320)) for a, b in green if a < 1300]
+    still_green.append(f'<path {faint} d="{f.written(f.settled, near)}"/>')
+    if name: still_orange.append(f'<path d="{f.written(f.settled, name)}"/>')
+
+# Fibers that carry a piece of the name are drawn last, so no green line crosses it.
+flying = "".join(g for _, g in sorted(flying, key=lambda pair: pair[0]))
+swell = (f'<animate attributeName="stroke-width" begin="{CALM + 1.5}s" dur="{ROUND - .8 - CALM - 1.5:.2f}s" fill="freeze" calcMode="spline" '
+         f'keyTimes="0;1" keySplines=".45 0 .3 1" values="{LOOSE * 4};{THICK * 4}"/>')
 svg = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" role="img" aria-label="Neurova">
 <style>.still{{display:none}}@media(prefers-reduced-motion:reduce){{.still{{display:inline}}.wind{{display:none}}}}</style>
-<defs>{"".join(moving)}{"".join(still)}</defs>
 <rect width="{W}" height="{H}" fill="{PAPER}"/>
-<g class="wind">{layers(swell)}</g>
-<g class="still">{layers().replace('href="#f', 'href="#s')}</g>
+<g class="wind" fill="none" transform="scale(.25)" stroke="{FIBER}" stroke-width="4.2">{flying.replace('<g class="n">', f'<g stroke="{NAME}" stroke-width="{LOOSE * 4}">{swell}')}</g>
+<g class="still" fill="none" transform="scale(.25)" stroke="{FIBER}" stroke-width="4.2">{"".join(still_green)}<g stroke="{NAME}" stroke-width="{THICK * 4}">{"".join(still_orange)}</g></g>
 </svg>
 """
 open("banner.svg", "w").write(svg)

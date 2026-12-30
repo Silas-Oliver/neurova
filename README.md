@@ -1,6 +1,6 @@
 <p align="center">
   <a href="https://neurovatech.me">
-    <img src="design/brand/banner.svg" alt="Neurova" width="100%">
+    <img src="https://neurova-banner.silastian522.workers.dev/banner.svg" alt="Neurova" width="100%">
   </a>
 </p>
 

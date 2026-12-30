@@ -1,0 +1,10 @@
+# The picture at the top of the README, for browsers to play afresh each time.
+name = "neurova-banner"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[[rules]]
+type = "Text"
+globs = ["**/*.svg"]
+fallthrough = true

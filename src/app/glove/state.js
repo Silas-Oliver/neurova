@@ -1,7 +1,14 @@
-import { DEV_SIM_KEY, devGet } from '../dev/capture.js';
+import { DEV_SIM_KEY, devGet, devSet } from '../dev/capture.js';
 
 // ---------------- serial support check ----------------
 export const serialSupported = 'serial' in navigator;
+
+// Neurova Helper, for the browsers built on Firefox: see helper.js. Its menu opens the site
+// with ?helper, which is remembered. Everyone else in those browsers is offered the cable
+// only, since a Bluetooth button could do nothing for them.
+const HELPER_KEY = 'nv.helper';
+if(/[?&]helper\b/.test(location.search)) devSet(HELPER_KEY, true);
+export const throughHelper = !navigator.bluetooth && /Macintosh.*Firefox\//.test(navigator.userAgent) && devGet(HELPER_KEY);
 
 export const glove = {
   port: null,

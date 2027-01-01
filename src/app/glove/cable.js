@@ -1,6 +1,7 @@
-import { glove, serialSupported, simulated } from './state.js';
+import { glove, serialSupported, simulated, throughHelper } from './state.js';
 import { baudSelect, homeSub, setConnectedUI, setConnecting } from './status.js';
 import { bluetooth, bluetoothSupported, connectBluetooth, forceBle, handleBleDropped } from './bluetooth.js';
+import { connectThroughHelper } from './helper.js';
 import { connectSimulator } from './simulator.js';
 import { askHowToConnect } from './choose.js';
 import { sendCommand } from './connect.js';
@@ -18,12 +19,13 @@ export async function connectSerial(){
   if(simulated){ connectSimulator(); return; }
   // Asked where the browser can do both. A phone has no Web Serial at all, so it goes to
   // Bluetooth automatically; ?ble skips the question when testing a wireless board.
-  let how = forceBle || (!serialSupported && bluetoothSupported) ? 'bluetooth' : 'cable';
-  if(!forceBle && serialSupported && bluetoothSupported) how = await askHowToConnect();
+  const wireless = bluetoothSupported || throughHelper;
+  let how = forceBle || (!serialSupported && wireless) ? 'bluetooth' : 'cable';
+  if(!forceBle && serialSupported && wireless) how = await askHowToConnect();
   if(!how || glove.link || glove.connecting) return;
   setConnecting(true);
   try{
-    if(how === 'bluetooth') await connectBluetooth();
+    if(how === 'bluetooth') await (throughHelper ? connectThroughHelper() : connectBluetooth());
     else await connectCable();
   }finally{
     setConnecting(false);

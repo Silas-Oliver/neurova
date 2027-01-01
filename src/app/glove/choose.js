@@ -1,5 +1,5 @@
 // ---------------- bluetooth or cable ----------------
-// Asked only where the browser can do both, which is Chrome and Edge on a computer. The
+// Asked only where both can be had: Chrome and Edge on a computer, and Firefox with our helper. The
 // browser's own list of gloves opens straight after, and it needs a click to do so: the
 // click on one of these buttons is that click.
 //

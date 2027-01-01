@@ -1,4 +1,4 @@
-import { glove, serialSupported, simulated } from './state.js';
+import { glove, serialSupported, simulated, throughHelper } from './state.js';
 import { DEV_BLE_KEY, devGet } from '../dev/capture.js';
 import { setConnectedUI } from './status.js';
 import { CANNOT_CONNECT, cable, gloveGone } from './cable.js';
@@ -20,8 +20,8 @@ export const forceBle = /[?&#]ble\b/.test(location.href) || devGet(DEV_BLE_KEY);
 // The "unsupported" notice used to appear whenever Web Serial was missing, which meant
 // every phone saw it. That was right when a cable was the only way in; with Bluetooth
 // it would be telling an Android user to go and find a desktop for no reason. Shown
-// now only when neither transport exists: Safari and Firefox, on a computer or a phone.
-export const cannotConnect = !serialSupported && !bluetoothSupported && !simulated;
+// now only when neither transport exists: Safari, and Firefox on a phone or before its 151.
+export const cannotConnect = !serialSupported && !bluetoothSupported && !throughHelper && !simulated;
 
 // A phone or tablet shows an explanation where the test panel would be. Going by the
 // window's width instead took the panel from anyone on a computer with a narrow window
